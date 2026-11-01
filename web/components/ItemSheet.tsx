@@ -3,15 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
+import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { toHome, type Item, type Trip } from '../../shared/trip'
 import { Chip } from './Chip'
 import { Icon } from './Icon'
 
 export type Edit = (item: Item, column: string, value: string) => void
-
-const mapsLink = (item: Item) =>
-  item.mapsUrl || `https://maps.apple.com/?q=${encodeURIComponent(item.where || item.plan)}`
 
 const button = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line text-[15px] font-bold'
 const field = 'mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
@@ -106,7 +104,7 @@ function Page({ trip, item, onTick, onEdit, onSwap }: { trip: Trip; item: Item; 
             </div>
           )}
           <div className={`mt-5 grid gap-2 ${item.link ? 'grid-cols-2' : ''}`}>
-            <a href={mapsLink(item)} target="_blank" rel="noreferrer" className={button}><Icon name="directions" size={18} />Directions</a>
+            <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={button}><Icon name="directions" size={18} />Directions</a>
             {item.link && <a href={item.link} target="_blank" rel="noreferrer" className={button}><Icon name="link" size={18} />Open link</a>}
           </div>
         </>

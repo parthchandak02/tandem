@@ -23,9 +23,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,pbf,json}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/],
+        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/, /^\/maps/],
         runtimeCaching: [
           {
             urlPattern: /\/photos\//,
@@ -36,5 +37,6 @@ export default defineConfig({
       },
     }),
   ],
+  worker: { format: 'es' },
   server: { proxy: { '/api': 'http://127.0.0.1:8793' } },
 })

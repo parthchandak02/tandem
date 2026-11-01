@@ -14,7 +14,7 @@ const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 
-await page.goto(base + now)
+await page.goto(base + now + "#Today")
 await page.getByRole('button', { name: 'Alex' }).click()
 await page.getByRole('heading', { name: 'Temples and tofu' }).waitFor()
 await page.waitForFunction(() => navigator.serviceWorker.ready.then((r) => !!r.active))
@@ -57,7 +57,7 @@ await ctx.close()
 
 const dark = await browser.newContext({ ...phone, colorScheme: 'dark' })
 const p2 = await dark.newPage()
-await p2.goto(base + now)
+await p2.goto(base + now + "#Today")
 await p2.getByRole('button', { name: 'Sam' }).click()
 await p2.getByRole('heading', { name: 'Temples and tofu' }).waitFor()
 await p2.screenshot({ path: `${out}/today-dark.png` })

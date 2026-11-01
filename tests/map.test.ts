@@ -1,0 +1,96 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildDoc } from '../shared/doc'
+import { autoMode, dayStops, directionsUrl, tripLegs, tripPins } from '../shared/map'
+import { parseTrip } from '../shared/trip'
+import { sampleRaw } from '../sample/sample-trip'
+import { createApi } from '../server/app'
+import { LineBuilder, simplify } from '../server/lines'
+import { Store } from '../server/store'
+
+const trip = () => parseTrip(buildDoc('sample', '', sampleRaw(), '2027-01-01T00:00:00Z'))
+
+describe('modes', () => {
+  it('plans until the trip starts, then becomes the trip', () => {
+    expect(autoMode(trip(), Date.parse('2027-04-01T00:00:00Z'))).toBe('plan')
+    expect(autoMode(trip(), Date.parse('2027-04-10T12:00:00Z'))).toBe('trip')
+  })
+})
+
+describe('route', () => {
+  it('runs through the day in order and skips repeated stops', () => {
+    expect(dayStops(trip(), 2).map((p) => p.id)).toEqual(['pl-fushimi', 'pl-gion'])
+  })
+  it('drops places with no coordinates', () => {
+    const raw = sampleRaw()
+    const rows = raw.Places!
+    const latAt = rows[0].indexOf('Lat')
+    rows.find((r) => r[0] === 'pl-gion')![latAt] = ''
+    const t = parseTrip(buildDoc('sample', '', raw, '2027-01-01T00:00:00Z'))
+    expect(t.places.map((p) => p.id)).not.toContain('pl-gion')
+    expect(dayStops(t, 2).map((p) => p.id)).toEqual(['pl-fushimi'])
+  })
+  it('keeps the first day each pin appears and its most urgent state', () => {
+    const gion = tripPins(trip()).find((p) => p.place.id === 'pl-gion')!
+    expect(gion.days).toEqual([1, 2])
+    expect(gion.state).toBe('todo')
+  })
+  it('falls back to the pin for directions', () => {
+    const t = trip()
+    const item = { ...t.items.find((i) => i.placeId === 'pl-gion')!, mapsUrl: '' }
+    expect(directionsUrl(t, item)).toContain('ll=35.0037,135.7788')
+  })
+})
+
+describe('simplify', () => {
+  it('keeps both ends and drops points on a straight line', () => {
+    const line: [number, number][] = [[0, 0], [1, 0.00001], [2, 0], [3, 1], [4, 0]]
+    expect(simplify(line)).toEqual([[0, 0], [2, 0], [3, 1], [4, 0]])
+  })
+})
+
+describe('line builder', () => {
+  const setup = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-lines-'))
+    const store = new Store(':memory:')
+    const doc = buildDoc('sample', '', sampleRaw(), '2027-01-01T00:00:00Z')
+    store.putTrip('sample', doc.settings, doc.tabs, '2027-01-01T00:00:00Z')
+    let calls = 0
+    const fake = (async () => {
+      calls++
+      return new Response(JSON.stringify({ routes: [{ duration: 600, distance: 12_300, geometry: { coordinates: [[1, 2], [3, 4]] } }] }))
+    }) as typeof fetch
+    return { store, lines: new LineBuilder(store, dir, fake, 0, 0), count: () => calls }
+  }
+
+  it('fetches each leg once and refetches only a moved pin', async () => {
+    const { store, lines, count } = setup()
+    await lines.build('sample')
+    const first = count()
+    expect(first).toBeGreaterThan(0)
+    await lines.build('sample')
+    expect(count()).toBe(first)
+    store.applyChanges('sample', 'Sam', [{ op: 'set', id: 'c', tripId: 'sample', tab: 'Places', rowId: 'pl-gion', column: 'Lat', newValue: '35.1', oldValue: '35.0037', at: '2027-01-02T00:00:00Z' }])
+    await lines.build('sample')
+    expect(count()).toBeGreaterThan(first)
+  })
+
+  it('serves saved lines with an etag', async () => {
+    const { store, lines } = setup()
+    await lines.build('sample')
+    const api = createApi(store, lines)
+    const res = await api.request('/trips/sample/lines')
+    const body = (await res.json()) as Record<string, { minutes: number; km: number }>
+    const leg = Object.values(body)[0]
+    expect(leg.minutes).toBe(10)
+    expect(leg.km).toBe(12.3)
+    const again = await api.request('/trips/sample/lines', { headers: { 'If-None-Match': res.headers.get('etag')! } })
+    expect(again.status).toBe(304)
+  })
+
+  it('keeps a trip with no legs quiet', () => {
+    expect(tripLegs(trip()).every((l) => l.from.id !== l.to.id)).toBe(true)
+  })
+})

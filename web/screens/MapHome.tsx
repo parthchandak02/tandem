@@ -1,0 +1,372 @@
+// Tandem's home. The map fills the screen, and a sheet over it changes with the mode. Pull the
+// sheet up and the days scroll past while the map above follows the one you are reading.
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel } from '../../shared/time'
+import { dayStops, directionsUrl, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
+import type { Day, Item, Place, Trip } from '../../shared/trip'
+import { Icon } from '../components/Icon'
+import { ItemRow } from '../components/ItemRow'
+import { ItemSheet } from '../components/ItemSheet'
+import { MapView, type MapHandle } from '../components/MapView'
+import { db } from '../lib/db'
+import { mapState, saveMap, type MapState } from '../lib/offlineMap'
+import { ToDo, type TodayActions } from './Today'
+
+export interface MapActions extends TodayActions {
+  onPlace: (place: Place, cells: Record<string, string>) => void
+}
+
+const NO_LINES: Lines = {}
+const NAV = 54
+type Snap = 'peek' | 'half' | 'tall'
+
+function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
+  return (
+    <div role="group" aria-label="Mode" className="glass shadow-card flex rounded-full p-1 text-sm font-bold">
+      {(['plan', 'trip'] as const).map((m) => (
+        <button key={m} onClick={() => onMode(m)} aria-pressed={m === mode} className={`press min-h-9 rounded-full px-4 ${m === mode ? 'bg-teal text-on-teal' : 'text-muted'}`}>
+          {m === 'plan' ? 'Plan' : 'Trip'}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
+
+function OfflinePanel({ state, onState, onClose }: { state: MapState; onState: (s: MapState) => void; onClose: () => void }) {
+  const [share, setShare] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const start = () => {
+    setError('')
+    setShare(0)
+    saveMap(setShare).then(onState).catch((e: Error) => setError(e.message)).finally(() => setShare(null))
+  }
+  return (
+    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-[20px] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-lg font-extrabold">Offline map</h2>
+        <button onClick={onClose} aria-label="Close" className="press -mt-2 -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
+      </div>
+      {!state.supported && <p className="text-[15px] font-medium">This browser can't save the map. Add Tandem to your Home Screen and try again.</p>}
+      {state.supported && state.saved && <p className="text-[15px] font-medium">Saved on this phone, {size(state.bytes)}. Works with no signal.</p>}
+      {state.supported && !state.saved && <p className="text-[15px] font-medium">Saves the trip area from Christchurch and Kaikōura to Milford and Te Anau. About 180 MB, so use Wi-Fi.</p>}
+      {state.saved && !state.persisted && <p className="mt-1 text-sm font-semibold text-hot">This phone hasn't promised to keep it. Open Tandem from the Home Screen.</p>}
+      {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}. Try again and it will pick up where it stopped.</p>}
+      {share !== null ? (
+        <div className="mt-3" role="status" aria-label={`Saving, ${Math.round(share * 100)} percent`}>
+          <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d]" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
+          <p className="mt-1 text-sm font-semibold text-muted">Keep Tandem open while it saves.</p>
+        </div>
+      ) : (
+        state.supported && !state.saved && <button onClick={start} className="press mt-3 min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Save map to this phone</button>
+      )}
+    </div>
+  )
+}
+
+function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Trip; pin: Pin; onClose: () => void; onOpen: (item: Item) => void; onMove: () => void; onConfirm: () => void }) {
+  const place = trip.places.find((p) => p.id === pin.place.id) ?? pin.place
+  const stays = trip.stays.filter((s) => s.placeId === place.id && s.pick === 'Pick')
+  return (
+    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
+      <div role="dialog" aria-label={place.name} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto max-h-[72dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-card px-5 pt-5">
+        <p className="text-sm font-semibold text-muted">{place.kind}{pin.days.length ? `, Day ${pin.days.join(', ')}` : ''}</p>
+        <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{place.name}</h2>
+        {stays.map((s) => <p key={s.id} className="mt-1 font-medium text-muted">Night stay, {s.checkIn ? dayLabel(s.checkIn) : s.base}</p>)}
+        {pin.items.length > 0 && (
+          <ul className="mt-3 rounded-2xl border-2 border-line">
+            {pin.items.map((i) => (
+              <li key={i.id} className="border-b-2 border-dashed border-line last:border-b-0">
+                <button onClick={() => onOpen(i)} className="press min-h-14 w-full px-3 py-2 text-left">
+                  <span className="block text-[13px] font-semibold text-muted">Day {i.day}{whenLabel(i) ? `, ${whenLabel(i)}` : ''}</span>
+                  <span className="block leading-snug font-semibold">{i.plan}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!place.checked && (
+          <div className="mt-3 rounded-2xl border-2 border-dashed border-sun p-3">
+            <p className="text-[15px] font-semibold">{place.source === 'Estimate' ? 'This pin is an estimate.' : 'This pin came from a map search.'} Is it in the right spot?</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button onClick={onConfirm} className="press min-h-11 rounded-xl border-2 border-line font-bold">Looks right</button>
+              <button onClick={onMove} className="press min-h-11 rounded-xl bg-hot font-bold text-white">Move pin</button>
+            </div>
+          </div>
+        )}
+        <div className="mt-3 mb-5 grid grid-cols-2 gap-2">
+          <a href={`https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}`} target="_blank" rel="noreferrer" className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="directions" size={18} />Directions</a>
+          {place.checked ? <button onClick={onMove} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="pin" size={18} />Move pin</button> : <button onClick={onClose} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Close</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; lines: Lines; onOpen: (i: Item) => void; onTick: (i: Item) => void }) {
+  const items = dayItems(trip, day.day)
+  const stay = trip.stays.find((s) => s.id === day.nightAt)
+  const drive = useMemo(() => tripLegs(trip).filter((l) => l.day === day.day).reduce((sum, l) => sum + (lines[l.key]?.minutes ?? 0), 0), [trip, lines, day.day])
+  return (
+    <section data-day={day.day} aria-label={`Day ${day.day}`} className="shadow-card overflow-hidden rounded-[20px] bg-card">
+      <div className="relative flex h-32 flex-col justify-end bg-gradient-to-br from-[#0b6e69] to-[#10304a] text-white">
+        {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
+        <div className="relative px-4 pb-2.5">
+          <p className="text-sm font-semibold">Day {day.day}, {dayLabel(day.date)}{day.weather ? ` · ${day.weather}` : ''}</p>
+          <h3 className="font-hand text-[32px] leading-none">{day.title}</h3>
+        </div>
+      </div>
+      {(drive > 0 || stay) && (
+        <p className="px-4 pt-2.5 text-[13px] font-semibold text-muted">
+          {drive > 0 ? `${countdown(drive * 60_000).replace('in ', '')} on the road` : ''}
+          {drive > 0 && stay ? ', ' : ''}
+          {stay ? `night at ${stay.place}` : ''}
+        </p>
+      )}
+      {items.length > 0 ? (
+        <ul>{items.map((i) => <ItemRow key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}</ul>
+      ) : (
+        <p className="px-4 py-3 font-medium text-muted">Nothing planned yet.</p>
+      )}
+    </section>
+  )
+}
+
+function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
+  const days = daysUntil(trip.startDate, localDate(now, trip.timeZone))
+  const booked = trip.bookings.filter((b) => b.booked).length
+  const total = trip.bookings.length
+  return (
+    <div className="px-5">
+      <p className="text-[26px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[28px] font-bold text-teal">to go</span></> : trip.name}</p>
+      <div className="mt-2 flex items-center gap-3">
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d]" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
+        <p className="text-sm font-semibold text-muted">{booked} of {total} booked</p>
+      </div>
+    </div>
+  )
+}
+
+function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; onOpen: (i: Item) => void; onTick: (i: Item) => void }) {
+  const view = todayView(trip, now)
+  const item = view.now ?? view.next
+  if (view.phase === 'before') return <div className="px-5"><p className="text-[22px] leading-tight font-extrabold">Trip starts {dayLabel(trip.startDate)}</p></div>
+  if (!item) return <div className="px-5"><p className="text-[22px] leading-tight font-extrabold">{view.phase === 'after' ? 'Trip finished' : 'Nothing else today'}</p></div>
+  const label = view.now ? 'Now' : `Next, ${view.nextAt ? countdown(view.nextAt - now) : ''}`
+  return (
+    <div className="px-5">
+      <button onClick={() => onOpen(item)} className="press block w-full text-left">
+        <span className="block text-sm font-bold text-hot">{label}</span>
+        <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{item.plan}</span>
+        <span className="block truncate text-sm font-medium text-muted">{whenLabel(item)}{item.where ? `, ${item.where}` : ''}</span>
+      </button>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
+        <button onClick={() => onTick(item)} className="press min-h-11 rounded-xl border-2 border-line text-sm font-bold">{item.done ? 'Not done' : 'Done'}</button>
+      </div>
+    </div>
+  )
+}
+
+function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
+  const stay = trip.stays.find((s) => s.id === day.nightAt)
+  const tomorrow = dayItems(trip, day.day + 1).find((i) => i.start && i.kind !== 'Alternative')
+  if (!stay && !tomorrow) return null
+  return (
+    <section className="shadow-card rounded-[20px] bg-card px-5 py-4">
+      {stay && <><h3 className="text-[13px] font-semibold text-muted">Tonight</h3><p className="text-lg leading-tight font-extrabold">{stay.place}</p></>}
+      {tomorrow && <><h3 className="mt-2 text-[13px] font-semibold text-muted">Tomorrow starts</h3><p className="leading-tight font-bold">{tomorrow.start}, {tomorrow.plan}</p></>}
+    </section>
+  )
+}
+
+export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: Trip; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean }) {
+  const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
+  const lines = stored?.lines ?? NO_LINES
+  const root = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  const header = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapHandle>(null)
+  const [height, setHeight] = useState(0)
+  const [peek, setPeek] = useState(190)
+  const [snap, setSnap] = useState<Snap>('peek')
+  const today = mode === 'trip' ? (todayView(trip, now).day?.day ?? null) : null
+  const [picked, setPicked] = useState<number | null | undefined>(undefined)
+  const activeDay = picked === undefined ? today : picked
+  const [open, setOpen] = useState<Item | null>(null)
+  const [pin, setPin] = useState<Pin | null>(null)
+  const [moving, setMoving] = useState<Place | null>(null)
+  const [offline, setOffline] = useState<MapState | null>(null)
+  const [panel, setPanel] = useState(false)
+
+  useEffect(() => void mapState().then(setOffline), [])
+  useEffect(() => setPicked(undefined), [mode])
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (root.current?.clientHeight) setHeight(root.current.clientHeight)
+      if (header.current) setPeek(header.current.offsetHeight + NAV + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0))
+    }
+    measure()
+    const seen = new ResizeObserver(measure)
+    if (root.current) seen.observe(root.current)
+    if (header.current) seen.observe(header.current)
+    return () => seen.disconnect()
+  }, [])
+
+  const heights: Record<Snap, number> = { peek, half: Math.round(height * 0.56), tall: Math.max(height - 170, peek) }
+  const offset = heights.tall - heights[snap]
+  const shown = moving ? 0 : heights[snap]
+
+  const fit = useMemo(() => {
+    if (moving) return []
+    if (activeDay !== null) {
+      const stops = dayStops(trip, activeDay)
+      if (stops.length) return stops
+    }
+    return tripPins(trip).map((p) => p.place)
+  }, [trip, activeDay, moving])
+
+  const drag = useRef<{ y: number; base: number; at: number; moved: boolean; id: number } | null>(null)
+  const down = (e: React.PointerEvent) => {
+    drag.current = { y: e.clientY, base: offset, at: e.timeStamp, moved: false, id: e.pointerId }
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || !sheet.current) return
+    const dy = e.clientY - d.y
+    if (!d.moved && Math.abs(dy) < 6) return
+    if (!d.moved) {
+      d.moved = true
+      header.current?.setPointerCapture(d.id)
+      sheet.current.style.transition = 'none'
+    }
+    sheet.current.style.transform = `translateY(${Math.min(Math.max(d.base + dy, 0), heights.tall - heights.peek)}px)`
+  }
+  const up = (e: React.PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.moved || !sheet.current) return
+    const dy = e.clientY - d.y
+    const speed = dy / Math.max(e.timeStamp - d.at, 1)
+    const goal = heights.tall - Math.min(Math.max(d.base + dy + speed * 180, 0), heights.tall - heights.peek)
+    const next = (['peek', 'half', 'tall'] as const).reduce((best, s) => (Math.abs(heights[s] - goal) < Math.abs(heights[best] - goal) ? s : best), 'peek' as Snap)
+    sheet.current.style.transition = ''
+    sheet.current.style.transform = ''
+    setSnap(next)
+  }
+
+  const frame = useRef(0)
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      const el = body.current
+      if (!el) return
+      const line = el.getBoundingClientRect().top + 72
+      const cards = [...el.querySelectorAll<HTMLElement>('[data-day]')]
+      const current = cards.filter((c) => c.getBoundingClientRect().top <= line).at(-1)
+      setPicked(current ? Number(current.dataset.day) : undefined)
+    })
+  }
+
+  const showDay = (day: number | null) => {
+    setPicked(day ?? (mode === 'trip' ? null : undefined))
+    if (snap === 'peek') return
+    const el = body.current
+    if (day === null) el?.scrollTo({ top: 0, behavior: 'smooth' })
+    else el?.querySelector(`[data-day="${day}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const openPin = (p: Pin) => setPin(p)
+  const startMove = () => {
+    if (!pin) return
+    const place = trip.places.find((p) => p.id === pin.place.id) ?? pin.place
+    setPin(null)
+    setMoving(place)
+    mapRef.current?.focus(place)
+  }
+  const saveMove = () => {
+    const c = mapRef.current?.center()
+    if (moving && c) actions.onPlace(moving, { Lat: c.lat.toFixed(5), Lng: c.lng.toFixed(5), Source: 'You', Checked: 'TRUE' })
+    setMoving(null)
+  }
+
+  const days = open ? dayItems(trip, open.day) : []
+  const view = todayView(trip, now)
+  const todayRow = trip.days.find((d) => d.day === today)
+
+  return (
+    <div ref={root} className="relative h-full overflow-hidden">
+      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={{ top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} />
+
+      <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10">
+        <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
+          <ModeSwitch mode={mode} onMode={onMode} />
+          <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
+            <Icon name={offline?.saved ? 'check' : 'offline'} size={16} />{offline?.saved ? 'Map saved' : 'Save map'}
+          </button>
+        </div>
+      </div>
+      {panel && offline && <OfflinePanel state={offline} onState={setOffline} onClose={() => setPanel(false)} />}
+
+      {moving ? (
+        <>
+          <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -mt-[38px] -ml-[19px] text-hot"><Icon name="pin" size={38} /></div>
+          <div className="pb-safe absolute inset-x-3 bottom-[70px] z-20">
+            <div className="glass shadow-card rounded-[20px] p-4">
+              <p className="font-bold">Drag the map until the pin sits on {moving.name}</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button onClick={() => setMoving(null)} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Cancel</button>
+                <button onClick={saveMove} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Save here</button>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div
+          ref={sheet}
+          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-[28px] bg-paper shadow-[0_-8px_28px_rgb(16_48_74/0.18)] transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
+        >
+          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2">
+            <div className="flex justify-center pt-2.5 pb-2"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
+            {mode === 'plan' ? <PlanHeader trip={trip} now={now} /> : <TripHeader trip={trip} now={now} onOpen={setOpen} onTick={actions.onTick} />}
+            <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2.5 flex touch-pan-x gap-1.5 overflow-x-auto px-5">
+              <button onClick={() => showDay(null)} aria-pressed={activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
+              {trip.days.map((d) => (
+                <button key={d.id} onClick={() => showDay(d.day)} aria-pressed={activeDay === d.day} aria-label={`Day ${d.day}, ${d.title}`} className={`press min-h-9 min-w-9 shrink-0 rounded-full text-[13px] font-bold ${activeDay === d.day ? 'bg-hot text-white' : 'bg-card text-muted'}`}>{d.day}</button>
+              ))}
+            </div>
+          </div>
+          <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-4 pt-2" style={{ paddingBottom: NAV + 40 + (heights.tall - heights[snap]) }}>
+            {/* An inner grid, because a height-limited grid would squash the cards instead of scrolling. */}
+            <div className="grid gap-4">
+            {mode === 'plan' ? (
+              <ToDo trip={trip} now={now} actions={actions} />
+            ) : (
+              <>
+                {view.rest.length > 0 && (
+                  <section>
+                    <h3 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h3>
+                    <ul className="shadow-card rounded-[20px] bg-card">{view.rest.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
+                  </section>
+                )}
+                {todayRow && <TonightTomorrow trip={trip} day={todayRow} />}
+              </>
+            )}
+            <h3 className="font-hand -mb-3 px-1 text-[28px] leading-none text-teal">The journey</h3>
+            {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} />)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
+      {open && <ItemSheet trip={trip} items={days} startId={open.id} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />}
+    </div>
+  )
+}

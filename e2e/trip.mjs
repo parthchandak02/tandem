@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 const base = `http://127.0.0.1:${process.env.PORT ?? 8796}`
-const url = base + '/?now=2027-04-12T00:00:00Z#Trip'
+const url = base + '/?now=2027-04-12T00:00:00Z#Plan'
 const out = process.env.SHOTS ?? 'local/shots'
 fs.mkdirSync(out, { recursive: true })
 const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) process.exitCode = 1 }

@@ -2,6 +2,7 @@
 import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/changes'
 import type { Row } from '../../shared/doc'
 import type { DataTab } from '../../shared/format'
+import type { Lines } from '../../shared/map'
 import { db, getPref, setPref, type StoredDoc } from './db'
 
 export type NetState = 'online' | 'offline' | 'password'
@@ -52,6 +53,15 @@ export async function refresh(tripId: string): Promise<void> {
   if (res.status === 304 && stored) await db.docs.put({ ...stored, fetchedAt: at })
   else if (res.ok) await db.docs.put((await res.json()) as StoredDoc)
   await setPref('lastSync', at)
+  await refreshLines(tripId)
+}
+
+/** Road shapes for the map. A failure just leaves the last ones in place. */
+async function refreshLines(tripId: string) {
+  const stored = await db.lines.get(tripId)
+  const res = await call(`/api/trips/${tripId}/lines`, { headers: stored ? { 'If-None-Match': stored.etag } : {} })
+  if (res?.status !== 200) return
+  await db.lines.put({ tripId, etag: res.headers.get('etag') ?? '', lines: (await res.json()) as Lines })
 }
 
 let flushing = false

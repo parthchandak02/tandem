@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { computeBudget } from '../../shared/budget'
+import { directionsUrl } from '../../shared/map'
 import { countdown, dayItems, dayLabel, daysUntil, itemEnd, localDate, todayView, whenLabel } from '../../shared/time'
 import type { Booking, ChecklistItem, Item, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
@@ -15,9 +16,7 @@ export interface TodayActions {
   onChecklist: (c: ChecklistItem) => void
 }
 
-const maps = (item: Item) => item.mapsUrl || `https://maps.apple.com/?q=${encodeURIComponent(item.where || item.plan)}`
-
-function Ticket({ label, item, note, onOpen, now }: { label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
+function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
   return (
     <div className={`ticket rounded-[20px] ${now ? 'bg-hot text-white' : 'bg-card'}`}>
       <button onClick={onOpen} className="press w-full px-5 pt-4 pb-3 text-left">
@@ -32,7 +31,7 @@ function Ticket({ label, item, note, onOpen, now }: { label: string; item: Item;
         </span>
       </button>
       <div className="flex gap-5 px-5 pb-4 text-sm font-bold">
-        <a href={maps(item)} target="_blank" rel="noreferrer" className={`press flex min-h-9 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
+        <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={`press flex min-h-9 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
           <Icon name="directions" size={18} /> Directions
         </a>
         {item.link && (
@@ -53,50 +52,16 @@ function deadline(iso: string, today: string): { text: string; urgent: boolean }
   return { text: `in ${n} day${n === 1 ? '' : 's'}`, urgent: n <= 7 }
 }
 
-function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: TodayActions }) {
+/** What needs doing before the trip. The same lists show on the map sheet and in Today. */
+export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions: Pick<TodayActions, 'onBooked' | 'onChecklist'> }) {
   const today = localDate(now, trip.timeZone)
-  const days = daysUntil(trip.startDate, today)
-  const booked = trip.bookings.filter((b) => b.booked).length
-  const total = trip.bookings.length
-  const budget = computeBudget(trip)
   const next = trip.bookings
     .filter((b) => !b.booked)
     .sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999'))
     .slice(0, 6)
   const prep = trip.checklist.filter((c) => !c.done).slice(0, 4)
-  const cover = trip.coverPhoto || trip.days.find((d) => d.photo)?.photo
-  const credit = trip.days.find((d) => d.photo === cover)?.photoCredit
-
   return (
-    <Screen
-      title={trip.name}
-      hero={
-        <Hero photo={cover} credit={credit}>
-          <p className="text-[15px] font-semibold">
-            {dayLabel(trip.startDate)} to {dayLabel(trip.endDate)}
-          </p>
-          <h1 className="text-[76px] leading-[.95] font-extrabold tracking-tight">
-            {days} <span className="text-[44px]">days</span>
-          </h1>
-          <p className="font-hand mt-1 text-4xl leading-none">until {trip.name}</p>
-        </Hero>
-      }
-    >
-      <div className="enter grid gap-4 px-4 pt-4">
-        <section className="ticket rounded-[20px] bg-card px-5 py-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-extrabold">
-              {booked} of {total} booked
-            </h2>
-            <p className="text-sm font-semibold text-muted">
-              {budget.committed.local.toLocaleString()} of {budget.total.local.toLocaleString()} {trip.localCurrency}
-            </p>
-          </div>
-          <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d] transition-[width] duration-500" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} />
-          </div>
-        </section>
-
+    <>
         <section>
           <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Book next</h2>
           <ul className="shadow-card rounded-[20px] bg-card">
@@ -134,6 +99,49 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
             </ul>
           </section>
         )}
+    </>
+  )
+}
+
+function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: TodayActions }) {
+  const days = daysUntil(trip.startDate, localDate(now, trip.timeZone))
+  const booked = trip.bookings.filter((b) => b.booked).length
+  const total = trip.bookings.length
+  const budget = computeBudget(trip)
+  const cover = trip.coverPhoto || trip.days.find((d) => d.photo)?.photo
+  const credit = trip.days.find((d) => d.photo === cover)?.photoCredit
+
+  return (
+    <Screen
+      title={trip.name}
+      hero={
+        <Hero photo={cover} credit={credit}>
+          <p className="text-[15px] font-semibold">
+            {dayLabel(trip.startDate)} to {dayLabel(trip.endDate)}
+          </p>
+          <h1 className="text-[76px] leading-[.95] font-extrabold tracking-tight">
+            {days} <span className="text-[44px]">days</span>
+          </h1>
+          <p className="font-hand mt-1 text-4xl leading-none">until {trip.name}</p>
+        </Hero>
+      }
+    >
+      <div className="enter grid gap-4 px-4 pt-4">
+        <section className="ticket rounded-[20px] bg-card px-5 py-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-extrabold">
+              {booked} of {total} booked
+            </h2>
+            <p className="text-sm font-semibold text-muted">
+              {budget.committed.local.toLocaleString()} of {budget.total.local.toLocaleString()} {trip.localCurrency}
+            </p>
+          </div>
+          <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d] transition-[width] duration-500" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} />
+          </div>
+        </section>
+
+        <ToDo trip={trip} now={now} actions={actions} />
       </div>
     </Screen>
   )
@@ -172,9 +180,9 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
       }
     >
       <div className="enter grid gap-4 px-4 pt-4">
-        {view.now && <Ticket now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />}
+        {view.now && <Ticket trip={trip} now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />}
         {view.next && (
-          <Ticket now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />
+          <Ticket trip={trip} now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />
         )}
 
         {view.rest.length > 0 && (

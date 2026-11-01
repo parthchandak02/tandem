@@ -12,6 +12,7 @@ export const DATA_TABS = [
   'Expenses',
   'Checklist',
   'Wishlist',
+  'Places',
 ] as const
 export type DataTab = (typeof DATA_TABS)[number]
 
@@ -24,6 +25,7 @@ export const ID_PREFIX: Record<DataTab, string> = {
   Expenses: 'ex',
   Checklist: 'ck',
   Wishlist: 'wi',
+  Places: 'pl',
 }
 
 const AUDIT = ['Updated at', 'Updated by']
@@ -33,7 +35,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
-    'Notes', 'Plan B', 'Done', ...AUDIT,
+    'Notes', 'Plan B', 'Done', 'Place ID', ...AUDIT,
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
@@ -41,7 +43,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
-    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', ...AUDIT,
+    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', ...AUDIT,
   ],
   Flights: [
     'ID', 'Flight number', 'Airline', 'From', 'To', 'Depart', 'Arrive', 'Seat', 'Confirmation',
@@ -52,6 +54,8 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
+  // One place can serve many items, so moving a pin fixes all of them.
+  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', ...AUDIT],
 }
 
 /** Tick columns always merge: a tick from either person wins. */
@@ -71,6 +75,9 @@ export const COLUMN_TYPES: Record<string, 'date' | 'time' | 'number' | 'bool' | 
   'Price per night': 'number',
   Total: 'number',
   Amount: 'number',
+  Lat: 'number',
+  Lng: 'number',
+  Checked: 'bool',
   Done: 'bool',
   Booked: 'bool',
 }
