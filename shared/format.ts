@@ -1,0 +1,111 @@
+// Trip Sheet Format v1: the contract between the sheet, the app and Claude.
+// Columns are matched by header name, never by position. Unknown columns are ignored.
+
+export const FORMAT_VERSION = '1'
+
+export const DATA_TABS = [
+  'Days',
+  'Itinerary',
+  'Bookings',
+  'Stays',
+  'Flights',
+  'Expenses',
+  'Checklist',
+  'Wishlist',
+] as const
+export type DataTab = (typeof DATA_TABS)[number]
+
+export const ID_PREFIX: Record<DataTab, string> = {
+  Days: 'dy',
+  Itinerary: 'it',
+  Bookings: 'bk',
+  Stays: 'st',
+  Flights: 'fl',
+  Expenses: 'ex',
+  Checklist: 'ck',
+  Wishlist: 'wi',
+}
+
+const AUDIT = ['Updated at', 'Updated by']
+
+export const COLUMNS: Record<DataTab, string[]> = {
+  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', ...AUDIT],
+  Itinerary: [
+    'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
+    'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
+    'Notes', 'Plan B', 'Done', ...AUDIT,
+  ],
+  Bookings: [
+    'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
+    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', ...AUDIT,
+  ],
+  Stays: [
+    'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
+    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', ...AUDIT,
+  ],
+  Flights: [
+    'ID', 'Flight number', 'Airline', 'From', 'To', 'Depart', 'Arrive', 'Seat', 'Confirmation',
+    'Booking ID', ...AUDIT,
+  ],
+  Expenses: [
+    'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', ...AUDIT,
+  ],
+  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', ...AUDIT],
+  Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
+}
+
+/** Tick columns always merge: a tick from either person wins. */
+export const TICK_COLUMNS = new Set(['Done', 'Booked'])
+
+export const COLUMN_TYPES: Record<string, 'date' | 'time' | 'number' | 'bool' | 'text'> = {
+  Date: 'date',
+  'Book by': 'date',
+  'Cancel by': 'date',
+  'Check-in': 'date',
+  'Check-out': 'date',
+  Due: 'date',
+  Start: 'time',
+  End: 'time',
+  'Cost per person': 'number',
+  'Cost total': 'number',
+  'Price per night': 'number',
+  Total: 'number',
+  Amount: 'number',
+  Done: 'bool',
+  Booked: 'bool',
+}
+
+export const ENUMS = {
+  status: ['To book', 'Booked', 'Verify', 'Optional', 'No booking', 'Skip'],
+  energy: ['Easy', 'Moderate', 'Hard'],
+  kind: ['Activity', 'Hike', 'Drive', 'Flight', 'Meal', 'Stay', 'Free time', 'Alternative'],
+  slot: ['Early morning', 'Morning', 'Afternoon', 'Evening', 'Night', 'All day'],
+  priority: ['Now', 'Early Dec', 'Late Dec', 'Early Jan', 'Optional', 'Watch'],
+  stayType: ['Value', 'Splurge'],
+  pick: ['Pick', 'Backup', 'Alternative'],
+  wishPriority: ['Must', 'Maybe', 'Added', 'Considered', 'Plan cut', 'Skip'],
+  inPlan: ['In plan', 'Skip'],
+  expenseCategory: ['Food', 'Fuel', 'Activity', 'Stay', 'Transport', 'Fees', 'Shopping', 'Other'],
+} as const
+
+/** Clock time used to order an item that has a Slot but no Start. */
+export const SLOT_MINUTES: Record<string, number> = {
+  'Early morning': 6 * 60,
+  Morning: 9 * 60,
+  'All day': 9 * 60,
+  Afternoon: 13 * 60,
+  Evening: 18 * 60,
+  Night: 21 * 60,
+}
+
+/** Default length of an item with a Start but no End, for overlap checks. */
+export const DEFAULT_MINUTES: Record<string, number> = {
+  Activity: 120,
+  Hike: 180,
+  Drive: 60,
+  Flight: 120,
+  Meal: 60,
+  Stay: 30,
+  'Free time': 60,
+  Alternative: 0,
+}

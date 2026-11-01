@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { countdown, dayItems, todayView, zonedInstant } from '../shared/time'
+import { trip, setCell } from './helpers'
+
+const at = (s: string) => Date.parse(s)
+
+describe('time zones', () => {
+  it('converts wall clock to an instant, across DST', () => {
+    expect(new Date(zonedInstant('2027-01-22', 23 * 60 + 35, 'Asia/Kolkata')).toISOString()).toBe('2027-01-22T18:05:00.000Z')
+    expect(new Date(zonedInstant('2027-01-24', 9 * 60, 'Pacific/Auckland')).toISOString()).toBe('2027-01-23T20:00:00.000Z') // NZDT
+    expect(new Date(zonedInstant('2027-07-01', 9 * 60, 'Pacific/Auckland')).toISOString()).toBe('2027-06-30T21:00:00.000Z') // NZST
+  })
+})
+
+describe('Today', () => {
+  it('shows now and next during an item', () => {
+    const v = todayView(trip(), zonedInstant('2027-04-12', 9 * 60, 'Asia/Tokyo'))
+    expect(v.phase).toBe('during')
+    expect(v.day?.day).toBe(2)
+    expect(v.now?.id).toBe('it-0004')
+    expect(v.next?.id).toBe('it-0005')
+    expect(v.rest.map((i) => i.id)).toEqual(['it-0006'])
+  })
+
+  it('late evening stays on the same day, not the next item day', () => {
+    const v = todayView(trip(), zonedInstant('2027-04-11', 23 * 60, 'Asia/Tokyo'))
+    expect(v.day?.day).toBe(1)
+    expect(v.next?.id).toBe('it-0004')
+  })
+
+  it('stays on Day 0 while still at home, even if the trip zone is already on Day 1', () => {
+    // Seattle morning of 10 Apr, Tokyo is already the evening of 10 Apr; at 21:00 Seattle, Tokyo is 11 Apr.
+    const v = todayView(trip(), at('2027-04-11T04:00:00Z'))
+    expect(v.day?.day).toBe(0)
+    expect(v.next?.id).toBe('it-0001')
+  })
+
+  it('before and after the trip', () => {
+    expect(todayView(trip(), at('2027-01-01T00:00:00Z')).phase).toBe('before')
+    expect(todayView(trip(), at('2027-04-20T00:00:00Z')).phase).toBe('after')
+  })
+
+  it('a ticked item drops out of now', () => {
+    const t = trip((r) => setCell(r, 'Itinerary', 'it-0004', 'Done', 'TRUE'))
+    const v = todayView(t, zonedInstant('2027-04-12', 9 * 60, 'Asia/Tokyo'))
+    expect(v.now).toBeNull()
+    expect(v.next?.id).toBe('it-0005')
+  })
+
+  it('orders a slot-only item among timed ones and hides skipped items', () => {
+    const t = trip((r) => setCell(r, 'Itinerary', 'it-0005', 'Status', 'Skip'))
+    expect(dayItems(t, 2).map((i) => i.id)).toEqual(['it-0004', 'it-0006'])
+  })
+
+  it('formats a countdown', () => {
+    expect(countdown(25 * 60_000)).toBe('in 25 min')
+    expect(countdown(90 * 60_000)).toBe('in 1 h 30 min')
+    expect(countdown(3 * 86_400_000)).toBe('in 3 days')
+  })
+})
