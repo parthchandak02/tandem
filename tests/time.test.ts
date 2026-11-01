@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countdown, dayItems, todayView, zonedInstant } from '../shared/time'
+import { countdown, dayItems, itemEnd, itemStart, todayView, zonedInstant } from '../shared/time'
 import { trip, setCell } from './helpers'
 
 const at = (s: string) => Date.parse(s)
@@ -9,6 +9,24 @@ describe('time zones', () => {
     expect(new Date(zonedInstant('2027-01-22', 23 * 60 + 35, 'Asia/Kolkata')).toISOString()).toBe('2027-01-22T18:05:00.000Z')
     expect(new Date(zonedInstant('2027-01-24', 9 * 60, 'Pacific/Auckland')).toISOString()).toBe('2027-01-23T20:00:00.000Z') // NZDT
     expect(new Date(zonedInstant('2027-07-01', 9 * 60, 'Pacific/Auckland')).toISOString()).toBe('2027-06-30T21:00:00.000Z') // NZST
+  })
+})
+
+describe('item end', () => {
+  const end = (start: string, finish: string, kind = 'Activity') => {
+    const t = trip((r) => {
+      setCell(r, 'Itinerary', 'it-0005', 'Start', start)
+      setCell(r, 'Itinerary', 'it-0005', 'End', finish)
+      setCell(r, 'Itinerary', 'it-0005', 'Kind', kind)
+    })
+    const item = t.items.find((i) => i.id === 'it-0005')!
+    return (itemEnd(t, item)! - itemStart(t, item)!) / 60_000
+  }
+  it('uses End when it makes sense', () => expect(end('13:00', '15:00')).toBe(120))
+  it('allows a short overnight item', () => expect(end('23:00', '00:30')).toBe(90))
+  it('falls back to the default length when Start was moved past End', () => {
+    expect(end('16:00', '15:00')).toBe(120)
+    expect(end('15:00', '15:00')).toBe(120)
   })
 })
 

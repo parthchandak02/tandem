@@ -1,7 +1,11 @@
 import { whenLabel } from '../../shared/time'
 import type { Item } from '../../shared/trip'
+import { Chip } from './Chip'
 
-export function ItemRow({ item, onOpen, onTick }: { item: Item; onOpen: () => void; onTick: () => void }) {
+const QUIET = new Set(['No booking', ''])
+
+export function ItemRow({ item, onOpen, onTick, showStatus }: { item: Item; onOpen: () => void; onTick: () => void; showStatus?: boolean }) {
+  const alternative = item.kind === 'Alternative'
   return (
     <li className="flex items-stretch border-b border-line last:border-b-0">
       <button
@@ -18,9 +22,18 @@ export function ItemRow({ item, onOpen, onTick }: { item: Item; onOpen: () => vo
           {item.done ? '✓' : ''}
         </span>
       </button>
-      <button onClick={onOpen} className="min-h-14 flex-1 py-3 pr-3 text-left">
-        <span className="block text-xs text-muted">{whenLabel(item)}</span>
-        <span className={`block text-[15px] leading-snug ${item.done ? 'text-muted line-through' : ''}`}>{item.plan}</span>
+      <button onClick={onOpen} className="min-h-14 min-w-0 flex-1 py-3 pr-3 text-left">
+        <span className="block text-xs text-muted">
+          {alternative ? 'Alternative' : whenLabel(item)}
+        </span>
+        <span className={`block text-[15px] leading-snug ${item.done ? 'text-muted line-through' : ''} ${alternative ? 'text-muted' : ''}`}>
+          {item.plan}
+        </span>
+        {showStatus && !QUIET.has(item.status) && (
+          <span className="mt-1 block">
+            <Chip label={item.status} />
+          </span>
+        )}
       </button>
     </li>
   )
