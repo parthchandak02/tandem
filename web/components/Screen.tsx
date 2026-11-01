@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 export function Hero({ photo, credit, children, height = 'h-[46dvh] min-h-80' }: { photo?: string; credit?: string; children: ReactNode; height?: string }) {
   return (
-    <header className={`relative flex ${height} flex-col justify-end overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#0b6e69] to-[#10304a] text-white`}>
+    <header className={`relative flex ${height} flex-col justify-end overflow-hidden rounded-b-sheet bg-gradient-to-br from-photo-a to-photo-b text-white`}>
       {photo && <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/35" />
       <div className="relative px-5 pb-5">{children}</div>

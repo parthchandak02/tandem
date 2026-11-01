@@ -1,0 +1,26 @@
+// The Claude connector: sign-in plus the MCP endpoint. Runs on its own port, so nothing else in
+// the app can be reached this way, and it serves only the routes below.
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { Hono } from 'hono'
+import type { LineBuilder } from './lines'
+import { OAuth } from './oauth'
+import type { Store } from './store'
+import { createTools } from './tools'
+
+export function createConnector({ store, lines, passphrase, issuer, authFile }: { store: Store; lines?: LineBuilder; passphrase: string; issuer: string; authFile: string }) {
+  const oauth = new OAuth(issuer, passphrase, authFile)
+  const app = new Hono()
+  app.route('/', oauth.routes)
+
+  app.all('/mcp', async (c) => {
+    if (!oauth.check(c.req.header('authorization'))) {
+      return c.json({ error: 'unauthorized' }, 401, { 'WWW-Authenticate': `Bearer resource_metadata="${oauth.metadataUrl}", scope="tandem offline_access"` })
+    }
+    // A fresh server per request: no session state to lose when the Mac restarts.
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    await createTools(store, lines).connect(transport)
+    return transport.handleRequest(c.req.raw)
+  })
+
+  return app
+}

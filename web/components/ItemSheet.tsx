@@ -180,7 +180,7 @@ export function ItemSheet({ trip, items, startId, onClose, onTick, onEdit, onSwa
         aria-modal="true"
         aria-label="Activity details"
         onClick={(e) => e.stopPropagation()}
-        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-card ${closing ? 'closing' : ''}`}
+        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-sheet bg-card ${closing ? 'closing' : ''}`}
       >
         <div
           className="flex shrink-0 touch-none flex-col items-center pt-3 pb-2"

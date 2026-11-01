@@ -4,8 +4,15 @@ import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { createApi } from './app'
+import { createConnector } from './connector'
 import { LineBuilder } from './lines'
 import { Store } from './store'
+
+try {
+  process.loadEnvFile('.env')
+} catch {
+  // No .env file: the Claude connector simply stays off.
+}
 
 const dataDir = process.env.TANDEM_DATA_DIR ?? 'data'
 const port = Number(process.env.PORT ?? 8793)
@@ -28,3 +35,18 @@ app.get('/*', serveStatic({ path: 'dist/index.html' }))
 
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => console.log(`tandem on 127.0.0.1:${port}`))
 for (const t of store.listTrips()) lines.schedule(t.id)
+
+// The Claude connector listens on its own port with its own sign-in, and the tunnel sends it only
+// these paths. The app and its data stay behind the site password.
+const passphrase = process.env.TANDEM_CONNECTOR_PASSPHRASE
+if (passphrase) {
+  const connector = createConnector({
+    store,
+    lines,
+    passphrase,
+    issuer: process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.parthchandak.info',
+    authFile: path.join(dataDir, 'connector.sqlite'),
+  })
+  const connectorPort = Number(process.env.CONNECTOR_PORT ?? 8795)
+  serve({ fetch: connector.fetch, port: connectorPort, hostname: '127.0.0.1' }, () => console.log(`connector on 127.0.0.1:${connectorPort}`))
+}

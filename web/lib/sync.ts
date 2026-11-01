@@ -43,6 +43,22 @@ export async function pickTrip(): Promise<string | null> {
   return id
 }
 
+export interface TripChoice {
+  id: string
+  name: string
+}
+
+/** Every trip on the server, kept so the picker still works with no signal. */
+export async function listTrips(): Promise<TripChoice[]> {
+  const res = await call('/api/trips')
+  if (res?.ok) {
+    const trips = (await res.json()) as TripChoice[]
+    await setPref('trips', JSON.stringify(trips))
+    return trips
+  }
+  return JSON.parse((await getPref('trips')) ?? '[]') as TripChoice[]
+}
+
 export async function refresh(tripId: string): Promise<void> {
   const stored = await db.docs.get(tripId)
   const res = await call(`/api/trips/${tripId}`, {
@@ -71,7 +87,8 @@ export async function flush(tripId: string): Promise<void> {
   flushing = true
   try {
     const who = (await getPref('who')) ?? 'App'
-    const changes = await db.outbox.where('at').above('').sortBy('at')
+    // Only this trip's edits: each trip's changes go to its own address.
+    const changes = (await db.outbox.where('at').above('').sortBy('at')).filter((c) => c.tripId === tripId)
     if (changes.length) {
       const res = await call(`/api/trips/${tripId}/changes`, {
         method: 'POST',
