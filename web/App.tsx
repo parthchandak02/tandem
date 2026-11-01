@@ -1,17 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { autoMode, type Mode } from '../shared/map'
 import { agoLabel } from '../shared/time'
 import type { Day, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, pickTrip, setCell, startSync } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { Icon } from './components/Icon'
-import { Today, type TodayActions } from './screens/Today'
+import { MapHome, type MapActions } from './screens/MapHome'
+import { Today } from './screens/Today'
 import { Trip } from './screens/Trip'
 
-const TABS = ['Today', 'Trip', 'Bookings', 'Stays', 'More']
-
-const ICONS: Record<string, string> = { Today: 'today', Trip: 'trip', Bookings: 'bookings', Stays: 'stays', More: 'more' }
+// Each mode shows three tabs. All stay mounted, so a link or a mode flip never loses your place.
+const TABS = ['Map', 'Plan', 'Money', 'Today', 'Wallet']
+const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Money'], trip: ['Map', 'Today', 'Wallet'] }
+const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Money: 'money', Today: 'today', Wallet: 'wallet' }
+const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'Map')
 
 function SyncPill({ synced, queued }: { synced: string | null; queued: number }) {
   const net = useNet()
@@ -86,16 +90,18 @@ export function App() {
   const { trip, doc, queued } = useTrip(tripId)
   const now = useNow()
   const conflicts = useLiveQuery(() => db.conflicts.toArray(), [])
-  const [tab, setTab] = useState(() => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'Today'))
+  const [tab, setTab] = useState(tabFromHash)
+  const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
 
   useEffect(() => {
-    const onHash = () => setTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'Today')
+    const onHash = () => setTab(tabFromHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   useEffect(() => {
     void getPref('who').then(setWho)
+    void getPref('mode').then((m) => setChosen((m as Mode) || null))
     void pickTrip().then(setTripId)
   }, [])
 
@@ -106,7 +112,7 @@ export function App() {
     for (const d of trip?.days ?? []) if (d.photo) new Image().src = d.photo
   }, [trip?.days])
 
-  if (!trip || !doc || who === undefined) {
+  if (!trip || !doc || who === undefined || chosen === undefined) {
     return (
       <main className="flex h-full flex-col justify-end bg-gradient-to-br from-[#0b6e69] to-[#10304a] p-8 pb-24 text-white">
         <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
@@ -134,12 +140,24 @@ export function App() {
     void setCell(doc, 'Itinerary', item.id, 'Plan B', item.plan)
     void setCell(doc, 'Itinerary', item.id, 'Status', 'Verify')
   }
-  const actions: TodayActions = {
+  const auto = autoMode(trip, now)
+  const mode = chosen ?? auto
+  // Choosing what the date already says clears the choice, so Trip mode still starts by itself.
+  const pickMode = (m: Mode) => {
+    const keep = m === auto ? null : m
+    setChosen(keep)
+    void setPref('mode', keep ?? '')
+    if (!MODE_TABS[m].includes(tab)) location.hash = 'Map'
+  }
+  const actions: MapActions = {
     onTick: tick,
     onEdit: edit,
     onSwap: swap,
     onBooked: (b) => void setCell(doc, 'Bookings', b.id, 'Booked', b.booked ? 'FALSE' : 'TRUE'),
     onChecklist: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
+    onPlace: (place, cells) => {
+      for (const [column, value] of Object.entries(cells)) void setCell(doc, 'Places', place.id, column, value)
+    },
   }
 
   return (
@@ -153,14 +171,15 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 flex-1">
+          {t === 'Map' && <MapHome trip={trip} now={now} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
-          {t === 'Trip' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Trip'} />}
-          {t !== 'Today' && t !== 'Trip' && <Soon name={t} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
+          {(t === 'Money' || t === 'Wallet') && <Soon name={t} />}
         </div>
       ))}
       <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line">
         <ul className="mx-auto flex max-w-xl">
-          {TABS.map((t) => (
+          {MODE_TABS[mode].map((t) => (
             <li key={t} className="flex-1">
               <a
                 href={`#${t}`}

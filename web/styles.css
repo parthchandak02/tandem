@@ -26,6 +26,7 @@
   --on-teal: #ffffff;
   --glass: rgb(255 255 255 / 0.78);
   --shadow: 0 8px 24px rgb(16 48 74 / 0.12);
+  --safe-bottom: env(safe-area-inset-bottom);
   color-scheme: light;
 }
 
@@ -106,6 +107,8 @@ a {
 
 .pt-safe { padding-top: env(safe-area-inset-top); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top) + 44px); }
+.maplibregl-ctrl-group { border-radius: 999px; overflow: hidden; }
 .glass {
   background: var(--glass);
   -webkit-backdrop-filter: saturate(170%) blur(18px);

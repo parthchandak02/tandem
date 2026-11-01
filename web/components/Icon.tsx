@@ -9,6 +9,13 @@ const PATHS: Record<string, string> = {
   moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z',
   swap: 'M4 8h13l-3-3M20 16H7l3 3',
   check: 'M5 12.5 10 17 19 7',
+  map: 'M9 4 3 6.5v14L9 18l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v14M15 6.5v14',
+  plan: 'M7 3v3M17 3v3M4 8.5h16M5 5.5h14a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1ZM8 13h3M8 17h6',
+  money: 'M3 7h18v11H3V7ZM7 7V5h10v2M12 15.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  wallet: 'M4 7.5A2.5 2.5 0 0 1 6.5 5H19v3M4 7.5V18a2 2 0 0 0 2 2h14V8H6.5A2.5 2.5 0 0 1 4 7.5ZM16.5 14h.01',
+  pin: 'M12 21s7-6.2 7-11.5A7 7 0 1 0 5 9.5C5 14.8 12 21 12 21ZM12 11.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  offline: 'M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14',
+  close: 'M6 6l12 12M18 6 6 18',
 }
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {

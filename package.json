@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Turn a Google Sheet into an offline trip app for two.",
+  "description": "An offline trip app for two, built around a map.",
   "scripts": {
     "dev": "tsx scripts/seed.ts && (tsx watch server/main.ts & vite)",
     "seed": "tsx scripts/seed.ts",
@@ -18,9 +18,12 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource/caveat": "^5.3.0",
+    "@protomaps/basemaps": "^5.7.2",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "hono": "^4.13.16",
+    "maplibre-gl": "^6.16.0",
+    "pmtiles": "^4.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

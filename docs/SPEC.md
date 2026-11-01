@@ -361,6 +361,10 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | MVP must be field-tested by 10 Jan 2027 | Leaves 12 days of buffer before the 22 Jan flight | Building during the trip |
 | 1 Nov 2026 | Claude builds most of the code; Parth reviews and owns | Parth is happy to invest time with Claude doing the build | Hiring out, no-code |
 | 1 Nov 2026 | Host on Cloudflare (Pages, Worker, KV, Access) | Free, reliable while we are abroad, built-in private login | Mac mini via Tailscale (fails if the home machine goes down mid-trip) |
+| 1 Nov 2026 | Map-first home with Plan and Trip modes; Plan tabs Map, Plan, Money; Trip tabs Map, Today, Wallet | The map is the point of the app in both phases; auto switch on Day 0, manual switch kept | Five tabs, a photo-led Journey home, a swipe deck of days |
+| 1 Nov 2026 | MapLibre with one PMTiles extract, 179 MB, hosted on the Mac mini and saved to the phone | Works with no signal and takes our own colours. Corridor bbox 167.3,-45.7,174.1,-42.1 at zoom 15, cut from a Protomaps daily build with `pmtiles extract` | Mapbox, Google Maps, Apple MapKit JS |
+| 1 Nov 2026 | Places tab holds coordinates; items and stays point at it by Place ID | Moving one pin fixes every plan there. Every pin starts unchecked | Latitude and longitude on each row |
+| 1 Nov 2026 | Road lines live in data/lines, built on the Mac mini from the public OSRM router | Generated data, never edited, so it stays out of sync. No account needed | A Routes tab, openrouteservice, self-hosted routing |
 | 1 Nov 2026 | Installable web app (PWA), not a native iOS app | Both on iPhone but prefer web; one codebase for phone and laptop | Native Swift app, Expo |
 | 1 Nov 2026 | Define Trip Sheet Format v1 with stable IDs | Lets the sheet act as a database and survive edits by people and Claude | Row-number addressing |
 | 1 Nov 2026 | Google Sheets stays the source of truth | Keeps planning flexible and keeps Claude's Sheets connector working | Moving data to a database (D1, Postgres) |
@@ -383,6 +387,7 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 1 Nov 2026 | 0.4 | Map-first redesign: Plan and Trip modes, Places tab, offline map file, road lines. Screens section above is superseded where it disagrees |
 | 1 Nov 2026 | 0.3 | Sheet backend replaced by SQLite on the Mac mini; site-gate password; MCP tools moved before the trip. Sections above that describe Sheets, Cloudflare Workers and Access are superseded |
 | 1 Nov 2026 | 0.2 | Named Tandem; Google sign-in via Cloudflare Access; domain tandem.parthchandak.info; migrate a copy first; Claude Code owns M0 |
 | 1 Nov 2026 | 0.1 | First draft: architecture, Trip Sheet Format v1, features, validation rules, intake questionnaire, milestones, decision log |

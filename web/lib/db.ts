@@ -2,6 +2,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Change } from '../../shared/changes'
 import type { TripDoc } from '../../shared/doc'
+import type { Lines } from '../../shared/map'
 
 export type StoredDoc = TripDoc & { version: number }
 
@@ -12,15 +13,23 @@ export interface Conflict {
   by: string
 }
 
+export interface StoredLines {
+  tripId: string
+  etag: string
+  lines: Lines
+}
+
 class TandemDb extends Dexie {
   docs!: Table<StoredDoc, string>
   outbox!: Table<Change, string>
   conflicts!: Table<Conflict, string>
   prefs!: Table<{ key: string; value: string }, string>
+  lines!: Table<StoredLines, string>
 
   constructor() {
     super('tandem')
     this.version(1).stores({ docs: 'tripId', outbox: 'id, at', conflicts: 'id', prefs: 'key' })
+    this.version(2).stores({ lines: 'tripId' })
   }
 }
 

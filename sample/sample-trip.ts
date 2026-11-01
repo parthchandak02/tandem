@@ -31,13 +31,13 @@ export const sampleRaw = (): RawValues => ({
   ]),
   Itinerary: table('Itinerary', [
     { ID: 'it-0001', Day: 'Day 0', Date: '2027-04-10', Start: '22:30', Kind: 'Flight', Plan: 'Fly ZZ101 Seattle to Osaka', Where: 'SEA to KIX', Status: 'To book', 'Cost total': '200000', 'Cost per person': '100000', Currency: 'JPY', 'Booking ID': 'bk-0001', 'Time zone': 'America/Los_Angeles', ...by },
-    { ID: 'it-0002', Day: 'Day 1', Date: '2027-04-11', Start: '15:00', End: '16:30', Kind: 'Drive', Plan: 'Train to Kyoto', Where: 'KIX to Kyoto', Status: 'No booking', Energy: 'Easy', ...by },
-    { ID: 'it-0003', Day: 'Day 1', Date: '2027-04-11', Start: '18:30', End: '20:00', Kind: 'Meal', Plan: 'Dinner at Nishiki Market', Where: 'Nishiki', Status: 'No booking', Energy: 'Easy', 'Plan B': 'Ramen near the hotel', ...by },
-    { ID: 'it-0004', Day: 'Day 2', Date: '2027-04-12', Start: '08:00', End: '11:00', Kind: 'Hike', Plan: 'Fushimi Inari to the summit', Where: 'Fushimi', Status: 'No booking', Energy: 'Moderate', ...by },
-    { ID: 'it-0005', Day: 'Day 2', Date: '2027-04-12', Start: '13:00', End: '15:00', Kind: 'Activity', Plan: 'Tea ceremony in Gion', Where: 'Gion', Status: 'To book', Energy: 'Easy', 'Cost per person': '6000', 'Cost total': '12000', Currency: 'JPY', 'Booking ID': 'bk-0002', Notes: 'Wear socks.', 'Plan B': 'Walk the Philosopher Path', ...by },
+    { ID: 'it-0002', 'Place ID': 'pl-gion', Day: 'Day 1', Date: '2027-04-11', Start: '15:00', End: '16:30', Kind: 'Drive', Plan: 'Train to Kyoto', Where: 'KIX to Kyoto', Status: 'No booking', Energy: 'Easy', ...by },
+    { ID: 'it-0003', 'Place ID': 'pl-gion', Day: 'Day 1', Date: '2027-04-11', Start: '18:30', End: '20:00', Kind: 'Meal', Plan: 'Dinner at Nishiki Market', Where: 'Nishiki', Status: 'No booking', Energy: 'Easy', 'Plan B': 'Ramen near the hotel', ...by },
+    { ID: 'it-0004', 'Place ID': 'pl-fushimi', Day: 'Day 2', Date: '2027-04-12', Start: '08:00', End: '11:00', Kind: 'Hike', Plan: 'Fushimi Inari to the summit', Where: 'Fushimi', Status: 'No booking', Energy: 'Moderate', ...by },
+    { ID: 'it-0005', 'Place ID': 'pl-gion', Day: 'Day 2', Date: '2027-04-12', Start: '13:00', End: '15:00', Kind: 'Activity', Plan: 'Tea ceremony in Gion', Where: 'Gion', Status: 'To book', Energy: 'Easy', 'Cost per person': '6000', 'Cost total': '12000', Currency: 'JPY', 'Booking ID': 'bk-0002', Notes: 'Wear socks.', 'Plan B': 'Walk the Philosopher Path', ...by },
     { ID: 'it-0006', Day: 'Day 2', Slot: 'Evening', Date: '2027-04-12', Kind: 'Free time', Plan: 'Riverside stroll', Where: 'Kamo River', Status: 'Optional', Energy: 'Easy', ...by },
-    { ID: 'it-0007', Day: 'Day 3', Date: '2027-04-13', Start: '09:00', End: '12:00', Kind: 'Drive', Plan: 'Shinkansen to Odawara, bus to Hakone', Where: 'Kyoto to Hakone', Status: 'No booking', Energy: 'Easy', ...by },
-    { ID: 'it-0008', Day: 'Day 3', Date: '2027-04-13', Start: '16:00', End: '18:00', Kind: 'Activity', Plan: 'Private onsen', Where: 'Hakone', Status: 'No booking', Energy: 'Easy', ...by },
+    { ID: 'it-0007', 'Place ID': 'pl-hakone', Day: 'Day 3', Date: '2027-04-13', Start: '09:00', End: '12:00', Kind: 'Drive', Plan: 'Shinkansen to Odawara, bus to Hakone', Where: 'Kyoto to Hakone', Status: 'No booking', Energy: 'Easy', ...by },
+    { ID: 'it-0008', 'Place ID': 'pl-hakone', Day: 'Day 3', Date: '2027-04-13', Start: '16:00', End: '18:00', Kind: 'Activity', Plan: 'Private onsen', Where: 'Hakone', Status: 'No booking', Energy: 'Easy', ...by },
     { ID: 'it-0009', Day: 'Day 4', Date: '2027-04-14', Start: '17:00', Kind: 'Flight', Plan: 'Fly ZZ102 Tokyo to Seattle', Where: 'HND to SEA', Status: 'To book', 'Booking ID': 'bk-0001', ...by },
   ]),
   Bookings: table('Bookings', [
@@ -66,6 +66,12 @@ export const sampleRaw = (): RawValues => ({
   Wishlist: table('Wishlist', [
     { ID: 'wi-0001', Wish: 'Tea ceremony', Priority: 'Must', 'In plan': 'In plan', 'Item IDs': 'it-0005', 'Where and why': 'Day 2', ...by },
     { ID: 'wi-0002', Wish: 'Skydiving', Priority: 'Skip', 'In plan': 'Skip', ...by },
+  ]),
+  Places: table('Places', [
+    { ID: 'pl-kix', Name: 'Kansai Airport', Lat: '34.4347', Lng: '135.2441', Kind: 'Airport', Source: 'Sample', Checked: 'TRUE', ...by },
+    { ID: 'pl-gion', Name: 'Gion', Lat: '35.0037', Lng: '135.7788', Kind: 'Town', Source: 'Sample', Checked: 'FALSE', ...by },
+    { ID: 'pl-fushimi', Name: 'Fushimi Inari', Lat: '34.9671', Lng: '135.7727', Kind: 'Sight', Source: 'Sample', Checked: 'TRUE', ...by },
+    { ID: 'pl-hakone', Name: 'Hakone', Lat: '35.2324', Lng: '139.1069', Kind: 'Town', Source: 'Sample', Checked: 'FALSE', ...by },
   ]),
   Overview: [['Budget'], ['Item', 'JPY'], ['Total', '¥386,000']],
 })

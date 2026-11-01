@@ -38,6 +38,7 @@ export interface Item extends Audit {
   notes: string
   planB: string
   done: boolean
+  placeId: string
 }
 export interface Booking extends Audit {
   id: string
@@ -71,6 +72,7 @@ export interface Stay extends Audit {
   address: string
   link: string
   bookingId: string
+  placeId: string
 }
 export interface Flight extends Audit {
   id: string
@@ -110,6 +112,15 @@ export interface Wish extends Audit {
   itemIds: string[]
   whereWhy: string
 }
+export interface Place extends Audit {
+  id: string
+  name: string
+  lat: number
+  lng: number
+  kind: string
+  source: string
+  checked: boolean
+}
 
 export interface Trip {
   id: string
@@ -133,6 +144,7 @@ export interface Trip {
   expenses: Expense[]
   checklist: ChecklistItem[]
   wishlist: Wish[]
+  places: Place[]
   doc: TripDoc
 }
 
@@ -200,6 +212,7 @@ export function parseTrip(doc: TripDoc): Trip {
       notes: r.Notes ?? '',
       planB: r['Plan B'] ?? '',
       done: toBool(r.Done),
+      placeId: r['Place ID'] ?? '',
     })),
     bookings: t.Bookings.map((r) => ({
       ...audit(r),
@@ -235,6 +248,7 @@ export function parseTrip(doc: TripDoc): Trip {
       address: r.Address ?? '',
       link: r.Link ?? '',
       bookingId: r['Booking ID'] ?? '',
+      placeId: r['Place ID'] ?? '',
     })),
     flights: t.Flights.map((r) => ({
       ...audit(r),
@@ -278,6 +292,13 @@ export function parseTrip(doc: TripDoc): Trip {
       itemIds: list(r['Item IDs']),
       whereWhy: r['Where and why'] ?? '',
     })),
+    // A place without usable coordinates has no pin, so it never reaches the map.
+    places: t.Places.flatMap((r) => {
+      const lat = toNumber(r.Lat)
+      const lng = toNumber(r.Lng)
+      if (lat === null || lng === null) return []
+      return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked) }]
+    }),
     doc,
   }
 }
