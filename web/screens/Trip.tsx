@@ -1,29 +1,26 @@
-// Day strip on top, one page per day below. Swipe between days; the strip follows.
+// Photo day strip on top, one page per day below. Swipe between days; the strip follows.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { ItemRow } from '../components/ItemRow'
 import { ItemSheet, type Edit } from '../components/ItemSheet'
 
-const ENERGY_RANK = ['Easy', 'Moderate', 'Hard']
-const ENERGY_DOT: Record<string, string> = { Easy: '#3f9a6b', Moderate: '#d9a21b', Hard: '#d3473a' }
+const RANK = ['Easy', 'Moderate', 'Hard']
+const RING: Record<string, string> = { Easy: '#3fb37f', Moderate: '#ffb020', Hard: '#e5482d' }
 
 const dayEnergy = (trip: TripData, day: number) =>
   trip.items
     .filter((i) => i.day === day && i.status !== 'Skip' && i.status !== 'Optional' && i.kind !== 'Alternative')
-    .reduce((top, i) => (ENERGY_RANK.indexOf(i.energy) > ENERGY_RANK.indexOf(top) ? i.energy : top), '')
+    .reduce((top, i) => (RANK.indexOf(i.energy) > RANK.indexOf(top) ? i.energy : top), '')
 
 function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => void }) {
   const [text, setText] = useState('')
-  const submit = () => {
-    if (text.trim()) onAdd(day, text.trim())
-    setText('')
-  }
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        submit()
+        if (text.trim()) onAdd(day, text.trim())
+        setText('')
       }}
       className="mt-3 flex gap-2"
     >
@@ -32,9 +29,9 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => 
         onChange={(e) => setText(e.target.value)}
         placeholder="Add something to this day"
         aria-label={`Add something to Day ${day.day}`}
-        className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-card px-3 text-base text-ink placeholder:text-muted"
+        className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-line bg-transparent px-4 font-medium text-ink placeholder:text-muted"
       />
-      {text.trim() && <button className="min-h-11 rounded-xl bg-accent px-4 font-medium text-on-accent">Add</button>}
+      {text.trim() && <button className="press min-h-12 rounded-2xl bg-hot px-5 font-bold text-white">Add</button>}
     </form>
   )
 }
@@ -49,33 +46,41 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
   const items = dayItems(trip, day.day)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   return (
-    <section className="w-full shrink-0 snap-center snap-always overflow-y-auto px-5 pb-6" aria-label={`Day ${day.day}`}>
-      <p className="text-sm text-muted">
-        Day {day.day}, {dayLabel(day.date)}
-        {day.weather ? `, ${day.weather}` : ''}
-      </p>
-      <h1 className="mt-0.5 mb-3 font-serif text-[28px] leading-tight">{day.title}</h1>
+    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28" aria-label={`Day ${day.day}`}>
+      <div className="relative mb-3 flex h-40 flex-col justify-end overflow-hidden rounded-[20px] bg-gradient-to-br from-[#0b6e69] to-[#10304a] text-white">
+        {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
+        <div className="relative px-4 pb-3">
+          <p className="text-sm font-semibold">
+            Day {day.day}, {dayLabel(day.date)}
+            {day.weather ? ` · ${day.weather}` : ''}
+          </p>
+          <h1 className="font-hand text-[34px] leading-none">{day.title}</h1>
+        </div>
+      </div>
       {items.length > 0 ? (
-        <ul className="rounded-2xl border border-line bg-card">
+        <ul className="shadow-card rounded-[20px] bg-card">
           {items.map((i) => (
             <ItemRow key={i.id} item={i} showStatus onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />
           ))}
         </ul>
       ) : (
-        <p className="text-muted">Nothing planned yet.</p>
+        <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
       )}
       <AddItem day={day} onAdd={onAdd} />
-      {stay && <p className="mt-4 text-sm text-muted">Night at {stay.place}</p>}
+      {stay && <p className="mt-4 px-1 text-sm font-semibold text-muted">Night at {stay.place}</p>}
     </section>
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
   trip: TripData
   now: number
   onTick: (item: Item) => void
   onEdit: Edit
   onAdd: (day: Day, plan: string) => void
+  onSwap: (item: Item) => void
+  visible: boolean
 }) {
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
@@ -83,14 +88,25 @@ export function Trip({ trip, now, onTick, onEdit, onAdd }: {
   const pager = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
 
+  // A hidden tab has no width, so the pager is placed when the tab shows, and scroll events
+  // are ignored until that placement has settled.
+  const placed = useRef(false)
   useLayoutEffect(() => {
-    if (pager.current) pager.current.scrollLeft = pager.current.clientWidth * startIndex
+    if (!visible || !pager.current) return
+    placed.current = false
+    const el = pager.current
+    el.scrollLeft = el.clientWidth * index
+    const frame = requestAnimationFrame(() => {
+      el.scrollLeft = el.clientWidth * index
+      placed.current = true
+    })
+    return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [visible])
 
   useEffect(() => {
     strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [index])
+  }, [index, visible])
 
   const go = (i: number) => {
     const el = pager.current
@@ -98,8 +114,9 @@ export function Trip({ trip, now, onTick, onEdit, onAdd }: {
   }
 
   return (
-    <main>
-      <div ref={strip} className="flex gap-1 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
+    <main className="pt-safe flex h-full flex-col">
+      <p className="h-11 shrink-0 truncate pr-44 pl-5 text-[15px] leading-[44px] font-bold">{trip.name}</p>
+      <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-4 pt-1 pb-3">
         {trip.days.map((d, i) => {
           const energy = dayEnergy(trip, d.day)
           return (
@@ -108,31 +125,33 @@ export function Trip({ trip, now, onTick, onEdit, onAdd }: {
               onClick={() => go(i)}
               aria-current={i === index ? 'true' : undefined}
               aria-label={`Day ${d.day}, ${dayLabel(d.date)}${energy ? `, ${energy}` : ''}`}
-              className={`flex min-h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl text-xs ${
-                i === index ? 'bg-accent text-on-accent' : 'text-muted'
-              }`}
+              className="press relative size-[60px] shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
+              style={{ outline: i === index ? `3px solid ${RING[energy] ?? '#ff9a3d'}` : 'none', outlineOffset: 2 }}
             >
-              <span className="text-base font-semibold">{d.day}</span>
-              <span>{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
-              <span className="mt-0.5 size-1.5 rounded-full" style={{ background: energy ? ENERGY_DOT[energy] : 'transparent' }} />
+              {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+              <span className="absolute inset-0 bg-black/40" />
+              <span className="relative block text-xl leading-6 font-extrabold">{d.day}</span>
+              <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
+              {energy && <span className="absolute top-1 right-1 size-2 rounded-full ring-1 ring-white" style={{ background: RING[energy] }} />}
             </button>
           )
         })}
       </div>
       <div
         ref={pager}
+        data-day-pager
         onScroll={(e) => {
           const el = e.currentTarget
-          setIndex(Math.round(el.scrollLeft / el.clientWidth))
+          if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth))
         }}
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
       >
         {trip.days.map((d) => (
           <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} />
         ))}
       </div>
       {open && (
-        <ItemSheet trip={trip} items={dayItems(trip, open.day)} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} />
+        <ItemSheet trip={trip} items={dayItems(trip, open.day)} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} />
       )}
     </main>
   )

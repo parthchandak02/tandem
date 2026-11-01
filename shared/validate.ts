@@ -97,7 +97,7 @@ const dateMismatch: Rule = (trip) => {
 }
 
 const CHEAP_KINDS = new Set(['Meal', 'Free time'])
-const CHEAP_LIMIT = 300
+const CHEAP_LIMIT = 500 // Above a tasting menu (NZ$490), below a mislabelled activity (NZ$805)
 
 const costDisagrees: Rule = (trip) =>
   trip.items

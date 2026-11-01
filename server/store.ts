@@ -66,6 +66,10 @@ export class Store {
     })
   }
 
+  deleteTrip(id: string) {
+    this.db.prepare('DELETE FROM trips WHERE id = ?').run(id)
+  }
+
   listTrips(): TripSummary[] {
     const rows = this.db.prepare('SELECT id, settings FROM trips').all() as { id: string; settings: string }[]
     return rows

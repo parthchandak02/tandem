@@ -15,7 +15,7 @@ export function Chip({ label }: { label: string }) {
   if (!label) return null
   const [bg, fg] = STYLES[label] ?? ['#E6E6E6', '#3C3C3C']
   return (
-    <span className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ background: bg, color: fg }}>
+    <span className="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: bg, color: fg }}>
       {label}
     </span>
   )

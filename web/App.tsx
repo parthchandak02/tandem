@@ -5,27 +5,30 @@ import type { Day, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, pickTrip, setCell, startSync } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
-import { Today } from './screens/Today'
+import { Icon } from './components/Icon'
+import { Today, type TodayActions } from './screens/Today'
 import { Trip } from './screens/Trip'
 
 const TABS = ['Today', 'Trip', 'Bookings', 'Stays', 'More']
 
-function StatusBar({ synced, queued }: { synced: string | null; queued: number }) {
+const ICONS: Record<string, string> = { Today: 'today', Trip: 'trip', Bookings: 'bookings', Stays: 'stays', More: 'more' }
+
+function SyncPill({ synced, queued }: { synced: string | null; queued: number }) {
   const net = useNet()
-  const text =
-    net === 'password' ? 'Password needed to sync' : net === 'offline' ? 'Offline' : agoLabel(synced, Date.now())
+  const text = net === 'password' ? 'Password needed' : net === 'offline' ? 'Offline' : agoLabel(synced, Date.now())
+  const dot = net === 'online' ? '#3fb37f' : net === 'offline' ? '#ffb020' : '#e5482d'
+  const body = (
+    <>
+      <span className="size-2 rounded-full" style={{ background: dot }} />
+      {text}
+      {queued > 0 ? `, ${queued} to send` : ''}
+    </>
+  )
+  const style = 'glass flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   return (
-    <div className="safe-top sticky top-0 z-20 bg-paper/95">
-      <div className="flex h-9 items-center justify-between px-5 text-xs text-muted">
-        <span className="font-serif text-sm text-ink">Tandem</span>
-        <span>
-          {net === 'password' ? (
-            <a className="font-medium text-warn underline" href="/">{text}</a>
-          ) : (
-            text
-          )}
-          {queued > 0 ? `, ${queued} to send` : ''}
-        </span>
+    <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3">
+      <div className="pointer-events-auto mt-2">
+        {net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
       </div>
     </div>
   )
@@ -42,13 +45,13 @@ function ConflictBanner({ conflict, doc, who }: { conflict: Conflict; doc: Store
     await setCell(doc, c.tab, c.rowId, c.column, c.newValue)
   }
   return (
-    <div role="status" className="mx-5 mb-3 rounded-xl border border-line bg-card p-3 text-sm">
+    <div role="status" className="enter shadow-card mx-3 mb-2 rounded-2xl border-2 border-hot bg-card p-3 text-sm font-semibold">
       <p>
         {person === who ? 'Your other phone' : person} changed {c.column} to {conflict.current || 'blank'}. You wrote {c.newValue || 'blank'}.
       </p>
       <div className="mt-2 flex gap-2">
-        <button onClick={keep} className="min-h-10 flex-1 rounded-lg border border-line font-medium">Keep {theirs}</button>
-        <button onClick={() => void mine()} className="min-h-10 flex-1 rounded-lg bg-accent font-medium text-on-accent">Use mine</button>
+        <button onClick={keep} className="press min-h-11 flex-1 rounded-xl border-2 border-line font-bold">Keep {theirs}</button>
+        <button onClick={() => void mine()} className="press min-h-11 flex-1 rounded-xl bg-hot font-bold text-white">Use mine</button>
       </div>
     </div>
   )
@@ -56,20 +59,20 @@ function ConflictBanner({ conflict, doc, who }: { conflict: Conflict; doc: Store
 
 function Soon({ name }: { name: string }) {
   return (
-    <main className="px-5 pt-6">
-      <h1 className="font-serif text-3xl">{name}</h1>
-      <p className="mt-2 text-muted">Not built yet.</p>
+    <main className="pt-safe px-5">
+      <h1 className="mt-4 text-[44px] leading-none font-extrabold tracking-tight">{name}</h1>
+      <p className="font-hand mt-2 text-3xl text-teal">coming soon</p>
     </main>
   )
 }
 
 function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => void }) {
   return (
-    <main className="flex min-h-dvh flex-col justify-center gap-3 px-8">
-      <h1 className="font-serif text-3xl">Who's using this phone?</h1>
-      <p className="text-muted">Your name shows on the edits you make.</p>
+    <main className="flex h-full flex-col justify-center gap-3 px-8">
+      <h1 className="text-[40px] leading-[1.02] font-extrabold tracking-tight">Who's on this phone?</h1>
+      <p className="font-medium text-muted">Your name shows on the edits you make.</p>
       {names.map((n) => (
-        <button key={n} onClick={() => onPick(n)} className="min-h-12 rounded-xl bg-accent font-medium text-on-accent">
+        <button key={n} onClick={() => onPick(n)} className="press min-h-14 rounded-2xl bg-hot text-lg font-bold text-white">
           {n}
         </button>
       ))}
@@ -98,10 +101,20 @@ export function App() {
 
   useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
 
+  // Warm the photo cache so every day has its picture offline.
+  useEffect(() => {
+    for (const d of trip?.days ?? []) if (d.photo) new Image().src = d.photo
+  }, [trip?.days])
+
   if (!trip || !doc || who === undefined) {
-    return <main className="p-8 text-muted">Loading your trip...</main>
+    return (
+      <main className="flex h-full flex-col justify-end bg-gradient-to-br from-[#0b6e69] to-[#10304a] p-8 pb-24 text-white">
+        <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
+        <p className="font-hand mt-1 text-3xl">packing your trip...</p>
+      </main>
+    )
   }
-  if (!who) {
+  if (!who || !trip.travellers.includes(who)) {
     return (
       <WhoPicker
         names={trip.travellers}
@@ -116,23 +129,45 @@ export function App() {
   const edit = (item: Item, column: string, value: string) => void setCell(doc, 'Itinerary', item.id, column, value)
   const add = (day: Day, plan: string) =>
     void addRow(doc.tripId, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: 'No booking', Done: 'FALSE' })
+  const swap = (item: Item) => {
+    void setCell(doc, 'Itinerary', item.id, 'Plan', item.planB)
+    void setCell(doc, 'Itinerary', item.id, 'Plan B', item.plan)
+    void setCell(doc, 'Itinerary', item.id, 'Status', 'Verify')
+  }
+  const actions: TodayActions = {
+    onTick: tick,
+    onEdit: edit,
+    onSwap: swap,
+    onBooked: (b) => void setCell(doc, 'Bookings', b.id, 'Booked', b.booked ? 'FALSE' : 'TRUE'),
+    onChecklist: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
+  }
 
   return (
-    <div className="mx-auto min-h-dvh max-w-xl pb-20">
-      <StatusBar synced={doc.fetchedAt} queued={queued} />
-      {conflicts?.map((c) => <ConflictBanner key={c.id} conflict={c} doc={doc} who={who} />)}
-      {tab === 'Today' && <Today trip={trip} now={now} onTick={tick} onEdit={edit} />}
-      {tab === 'Trip' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} />}
-      {tab !== 'Today' && tab !== 'Trip' && <Soon name={tab} />}
-      <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card">
+    <div className="relative mx-auto flex h-full max-w-xl flex-col">
+      <SyncPill synced={doc.fetchedAt} queued={queued} />
+      {conflicts?.length ? (
+        <div className="pt-safe absolute inset-x-0 top-0 z-40 pt-10">
+          {conflicts.map((c) => <ConflictBanner key={c.id} conflict={c} doc={doc} who={who} />)}
+        </div>
+      ) : null}
+      {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
+      {TABS.map((t) => (
+        <div key={t} hidden={t !== tab} className="min-h-0 flex-1">
+          {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
+          {t === 'Trip' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Trip'} />}
+          {t !== 'Today' && t !== 'Trip' && <Soon name={t} />}
+        </div>
+      ))}
+      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line">
         <ul className="mx-auto flex max-w-xl">
           {TABS.map((t) => (
             <li key={t} className="flex-1">
               <a
                 href={`#${t}`}
                 aria-current={t === tab ? 'page' : undefined}
-                className={`flex h-14 items-center justify-center text-[13px] ${t === tab ? 'font-semibold text-accent' : 'text-muted'}`}
+                className={`press flex h-[54px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
               >
+                <Icon name={ICONS[t]} size={23} />
                 {t}
               </a>
             </li>

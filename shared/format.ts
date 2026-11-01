@@ -29,7 +29,7 @@ export const ID_PREFIX: Record<DataTab, string> = {
 const AUDIT = ['Updated at', 'Updated by']
 
 export const COLUMNS: Record<DataTab, string[]> = {
-  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', ...AUDIT],
+  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', ...AUDIT],
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',

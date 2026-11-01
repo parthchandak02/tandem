@@ -12,6 +12,11 @@ fs.mkdirSync(dataDir, { recursive: true })
 
 const app = new Hono()
 app.route('/api', createApi(new Store(path.join(dataDir, 'tandem.sqlite'))))
+app.use('/photos/*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'public, max-age=31536000, immutable')
+})
+app.use('/photos/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
 app.use('/*', serveStatic({ root: 'dist' }))
 app.get('/*', serveStatic({ path: 'dist/index.html' }))
 
