@@ -11,6 +11,7 @@ import { ItemSheet } from '../components/ItemSheet'
 import { MapView, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapState, saveMap, type MapState } from '../lib/offlineMap'
+import type { TripChoice } from '../lib/sync'
 import { ToDo, type TodayActions } from './Today'
 
 export interface MapActions extends TodayActions {
@@ -44,7 +45,7 @@ function OfflinePanel({ state, onState, onClose }: { state: MapState; onState: (
     saveMap(setShare).then(onState).catch((e: Error) => setError(e.message)).finally(() => setShare(null))
   }
   return (
-    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-[20px] p-4">
+    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-card p-4">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-extrabold">Offline map</h2>
         <button onClick={onClose} aria-label="Close" className="press -mt-2 -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
@@ -56,7 +57,7 @@ function OfflinePanel({ state, onState, onClose }: { state: MapState; onState: (
       {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}. Try again and it will pick up where it stopped.</p>}
       {share !== null ? (
         <div className="mt-3" role="status" aria-label={`Saving, ${Math.round(share * 100)} percent`}>
-          <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d]" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
           <p className="mt-1 text-sm font-semibold text-muted">Keep Tandem open while it saves.</p>
         </div>
       ) : (
@@ -71,7 +72,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
   const stays = trip.stays.filter((s) => s.placeId === place.id && s.pick === 'Pick')
   return (
     <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
-      <div role="dialog" aria-label={place.name} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto max-h-[72dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-card px-5 pt-5">
+      <div role="dialog" aria-label={place.name} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto max-h-[72dvh] w-full max-w-xl overflow-y-auto rounded-t-sheet bg-card px-5 pt-5">
         <p className="text-sm font-semibold text-muted">{place.kind}{pin.days.length ? `, Day ${pin.days.join(', ')}` : ''}</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{place.name}</h2>
         {stays.map((s) => <p key={s.id} className="mt-1 font-medium text-muted">Night stay, {s.checkIn ? dayLabel(s.checkIn) : s.base}</p>)}
@@ -110,8 +111,8 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const drive = useMemo(() => tripLegs(trip).filter((l) => l.day === day.day).reduce((sum, l) => sum + (lines[l.key]?.minutes ?? 0), 0), [trip, lines, day.day])
   return (
-    <section data-day={day.day} aria-label={`Day ${day.day}`} className="shadow-card overflow-hidden rounded-[20px] bg-card">
-      <div className="relative flex h-32 flex-col justify-end bg-gradient-to-br from-[#0b6e69] to-[#10304a] text-white">
+    <section data-day={day.day} aria-label={`Day ${day.day}`} className="shadow-card overflow-hidden rounded-card bg-card">
+      <div className="relative flex h-32 flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b text-white">
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="relative px-4 pb-2.5">
@@ -143,7 +144,7 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
     <div className="px-5">
       <p className="text-[26px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[28px] font-bold text-teal">to go</span></> : trip.name}</p>
       <div className="mt-2 flex items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d]" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
         <p className="text-sm font-semibold text-muted">{booked} of {total} booked</p>
       </div>
     </div>
@@ -176,14 +177,14 @@ function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
   const tomorrow = dayItems(trip, day.day + 1).find((i) => i.start && i.kind !== 'Alternative')
   if (!stay && !tomorrow) return null
   return (
-    <section className="shadow-card rounded-[20px] bg-card px-5 py-4">
+    <section className="shadow-card rounded-card bg-card px-5 py-4">
       {stay && <><h3 className="text-[13px] font-semibold text-muted">Tonight</h3><p className="text-lg leading-tight font-extrabold">{stay.place}</p></>}
       {tomorrow && <><h3 className="mt-2 text-[13px] font-semibold text-muted">Tomorrow starts</h3><p className="leading-tight font-bold">{tomorrow.start}, {tomorrow.plan}</p></>}
     </section>
   )
 }
 
-export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: Trip; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean }) {
+export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
@@ -306,6 +307,11 @@ export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: T
       <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
           <ModeSwitch mode={mode} onMode={onMode} />
+          {trips.length > 1 && (
+            <select aria-label="Trip" value={trip.id} onChange={(e) => onTrip(e.target.value)} className="glass shadow-card min-h-9 max-w-48 rounded-full border-0 px-3 text-[13px] font-bold text-ink">
+              {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          )}
           <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
             <Icon name={offline?.saved ? 'check' : 'offline'} size={16} />{offline?.saved ? 'Map saved' : 'Save map'}
           </button>
@@ -317,7 +323,7 @@ export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: T
         <>
           <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -mt-[38px] -ml-[19px] text-hot"><Icon name="pin" size={38} /></div>
           <div className="pb-safe absolute inset-x-3 bottom-[70px] z-20">
-            <div className="glass shadow-card rounded-[20px] p-4">
+            <div className="glass shadow-card rounded-card p-4">
               <p className="font-bold">Drag the map until the pin sits on {moving.name}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button onClick={() => setMoving(null)} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Cancel</button>
@@ -329,7 +335,7 @@ export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: T
       ) : (
         <div
           ref={sheet}
-          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-[28px] bg-paper shadow-[0_-8px_28px_rgb(16_48_74/0.18)] transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)]"
           style={{ height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
         >
           <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2">
@@ -352,7 +358,7 @@ export function MapHome({ trip, now, mode, onMode, actions, visible }: { trip: T
                 {view.rest.length > 0 && (
                   <section>
                     <h3 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h3>
-                    <ul className="shadow-card rounded-[20px] bg-card">{view.rest.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
+                    <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
                   </section>
                 )}
                 {todayRow && <TonightTomorrow trip={trip} day={todayRow} />}

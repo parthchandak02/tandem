@@ -47,7 +47,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28" aria-label={`Day ${day.day}`}>
-      <div className="relative mb-3 flex h-40 flex-col justify-end overflow-hidden rounded-[20px] bg-gradient-to-br from-[#0b6e69] to-[#10304a] text-white">
+      <div className="relative mb-3 flex h-40 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="relative px-4 pb-3">
@@ -59,7 +59,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
         </div>
       </div>
       {items.length > 0 ? (
-        <ul className="shadow-card rounded-[20px] bg-card">
+        <ul className="shadow-card rounded-card bg-card">
           {items.map((i) => (
             <ItemRow key={i.id} item={i} showStatus onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />
           ))}
@@ -126,7 +126,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
               aria-current={i === index ? 'true' : undefined}
               aria-label={`Day ${d.day}, ${dayLabel(d.date)}${energy ? `, ${energy}` : ''}`}
               className="press relative size-[60px] shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
-              style={{ outline: i === index ? `3px solid ${RING[energy] ?? '#ff9a3d'}` : 'none', outlineOffset: 2 }}
+              style={{ outline: i === index ? `3px solid ${RING[energy] ?? 'var(--sun)'}` : 'none', outlineOffset: 2 }}
             >
               {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
               <span className="absolute inset-0 bg-black/40" />

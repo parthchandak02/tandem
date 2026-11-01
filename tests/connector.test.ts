@@ -1,0 +1,137 @@
+import crypto from 'node:crypto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { buildDoc } from '../shared/doc'
+import { sampleRaw } from '../sample/sample-trip'
+import { createConnector } from '../server/connector'
+import { Store } from '../server/store'
+
+const ISSUER = 'https://tandem.test'
+const PASS = 'correct horse battery staple'
+const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
+const verifier = 'v'.repeat(64)
+const challenge = crypto.createHash('sha256').update(verifier).digest('base64url')
+
+let store: Store
+let app: ReturnType<typeof createConnector>
+
+const form = (body: Record<string, string>) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() })
+const register = async (uris = [CALLBACK]) => {
+  const res = await app.request('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude', redirect_uris: uris }) })
+  return { status: res.status, id: ((await res.json()) as { client_id?: string }).client_id! }
+}
+const ask = (client: string, passphrase = PASS, redirect = CALLBACK) =>
+  app.request('/oauth/authorize', form({ client_id: client, redirect_uri: redirect, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', state: 'abc', passphrase, resource: `${ISSUER}/mcp` }))
+const codeFrom = (res: Response) => new URL(res.headers.get('location')!).searchParams.get('code')!
+const exchange = (client: string, code: string, v = verifier) =>
+  app.request('/oauth/token', form({ grant_type: 'authorization_code', client_id: client, code, redirect_uri: CALLBACK, code_verifier: v }))
+const signIn = async () => {
+  const { id } = await register()
+  const res = await exchange(id, codeFrom(await ask(id)))
+  return { client: id, ...((await res.json()) as { access_token: string; refresh_token: string }) }
+}
+const rpc = async (accessToken: string, method: string, params: unknown = {}) => {
+  const res = await app.request('/mcp', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+  return (await res.json()) as { result: { content?: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }
+}
+const call = (t: string, name: string, args: unknown) => rpc(t, 'tools/call', { name, arguments: args })
+
+beforeEach(() => {
+  store = new Store(':memory:')
+  const doc = buildDoc('sample', '', sampleRaw(), '2027-01-01T00:00:00Z')
+  store.putTrip('sample', doc.settings, doc.tabs, '2027-01-01T00:00:00Z')
+  app = createConnector({ store, passphrase: PASS, issuer: ISSUER, authFile: ':memory:' })
+})
+
+describe('sign-in', () => {
+  it('turns an anonymous call away and says where to sign in', async () => {
+    const res = await app.request('/mcp', { method: 'POST' })
+    expect(res.status).toBe(401)
+    expect(res.headers.get('www-authenticate')).toContain(`resource_metadata="${ISSUER}/.well-known/oauth-protected-resource"`)
+  })
+  it('publishes what Claude needs to find the sign-in', async () => {
+    const resource = (await (await app.request('/.well-known/oauth-protected-resource')).json()) as { resource: string; authorization_servers: string[] }
+    expect(resource.resource).toBe(`${ISSUER}/mcp`)
+    expect(resource.authorization_servers).toEqual([ISSUER])
+    const server = (await (await app.request('/.well-known/oauth-authorization-server')).json()) as { code_challenge_methods_supported: string[]; registration_endpoint: string }
+    expect(server.code_challenge_methods_supported).toEqual(['S256'])
+    expect(server.registration_endpoint).toBe(`${ISSUER}/oauth/register`)
+  })
+  it('only registers return addresses that belong to Claude', async () => {
+    expect((await register(['https://evil.example/cb'])).status).toBe(400)
+    expect((await register(['http://localhost:3118/callback'])).status).toBe(201)
+  })
+  it('accepts a local Claude Code return address on a new port', async () => {
+    const { id } = await register(['http://localhost:1111/callback'])
+    expect((await ask(id, PASS, 'http://localhost:2222/callback')).status).toBe(302)
+    expect((await ask(id, PASS, 'http://localhost:2222/other')).status).toBe(400)
+  })
+  it('refuses a wrong passphrase, then locks after 10 tries', async () => {
+    const { id } = await register()
+    for (let i = 0; i < 10; i++) expect((await ask(id, 'nope')).status).toBe(401)
+    expect((await ask(id)).status).toBe(429)
+  })
+  it('escapes the app name on the consent page', async () => {
+    const res = await app.request('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: '<script>x</script>', redirect_uris: [CALLBACK] }) })
+    const { client_id } = (await res.json()) as { client_id: string }
+    const page = await app.request(`/oauth/authorize?client_id=${client_id}&redirect_uri=${encodeURIComponent(CALLBACK)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256`)
+    expect(await page.text()).not.toContain('<script>x')
+  })
+  it('needs the matching code verifier, and a code works once', async () => {
+    const { id } = await register()
+    const code = codeFrom(await ask(id))
+    expect((await exchange(id, code, 'wrong')).status).toBe(400)
+    expect((await exchange(id, code)).status).toBe(400)
+  })
+  it('rotates refresh tokens and rejects the old one with invalid_grant', async () => {
+    const { client, refresh_token } = await signIn()
+    const first = await app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: client, refresh_token }))
+    expect(first.status).toBe(200)
+    const again = await app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: client, refresh_token }))
+    expect(((await again.json()) as { error: string }).error).toBe('invalid_grant')
+  })
+})
+
+describe('tools', () => {
+  it('lists the tools', async () => {
+    const { access_token } = await signIn()
+    const names = (await rpc(access_token, 'tools/list')).result.tools!.map((t) => t.name)
+    expect(names).toEqual(expect.arrayContaining(['get_trip', 'new_trip', 'add_item', 'check_trip', 'add_place', 'log_booking']))
+  })
+  it('builds a trip from nothing, end to end', async () => {
+    const { access_token: t } = await signIn()
+    await call(t, 'new_trip', { id: 'japan', name: 'Japan', travellers: ['Alex', 'Sam'], start_date: '2028-03-01', end_date: '2028-03-03', time_zone: 'Asia/Tokyo', home_currency: 'usd', local_currency: 'jpy', fx_rate: 0.007 })
+    const place = (await call(t, 'add_place', { trip_id: 'japan', name: 'Gion', lat: 35.0037, lng: 135.7788, kind: 'Town' })).result.content![0].text
+    const stay = (await call(t, 'add_stay', { trip_id: 'japan', base: 'Kyoto', place: 'Hotel Gion', check_in: '2028-03-01', check_out: '2028-03-03', pick: 'Pick', place_id: place })).result.content![0].text
+    await call(t, 'update_day', { trip_id: 'japan', day: 1, title: 'Temples', night_at: stay })
+    await call(t, 'add_item', { trip_id: 'japan', day: 1, plan: 'Walk Gion', start: '10:00', place_id: place })
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'japan' })).result.content![0].text)
+    expect(trip.days).toHaveLength(3)
+    expect(trip.days[1].title).toBe('Temples')
+    expect(trip.days[1].route).toEqual(['Gion'])
+    expect(trip.items[0].date).toBe('2028-03-02')
+    expect(trip.items[0].updatedAt).toBeUndefined()
+    expect(store.getDoc('japan', 'x')!.tabs.Itinerary[0]['Updated by']).toBe('Claude')
+  })
+  it('refuses to replace an existing trip', async () => {
+    const { access_token: t } = await signIn()
+    const out = await call(t, 'new_trip', { id: 'sample', name: 'X', travellers: ['A'], start_date: '2028-03-01', end_date: '2028-03-02', time_zone: 'UTC', home_currency: 'USD', local_currency: 'USD', fx_rate: 1 })
+    expect(out.result.isError).toBe(true)
+    expect(store.getDoc('sample', 'x')!.settings.name).toContain('Sample')
+  })
+  it('checks a trip and logs a booking', async () => {
+    const { access_token: t } = await signIn()
+    expect(JSON.parse((await call(t, 'check_trip', { trip_id: 'sample' })).result.content![0].text)).toBeInstanceOf(Array)
+    await call(t, 'log_booking', { trip_id: 'sample', booking_id: 'bk-0002', confirmation: 'ABC123' })
+    const row = store.getDoc('sample', 'x')!.tabs.Bookings.find((r) => r.ID === 'bk-0002')!
+    expect(row.Booked).toBe('TRUE')
+    expect(row.Confirmation).toBe('ABC123')
+  })
+  it('says so when an update finds nothing', async () => {
+    const { access_token: t } = await signIn()
+    expect((await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-9999', notes: 'x' })).result.isError).toBe(true)
+  })
+})

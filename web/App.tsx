@@ -4,7 +4,7 @@ import { autoMode, type Mode } from '../shared/map'
 import { agoLabel } from '../shared/time'
 import type { Day, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
-import { addRow, pickTrip, setCell, startSync } from './lib/sync'
+import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { Icon } from './components/Icon'
 import { MapHome, type MapActions } from './screens/MapHome'
@@ -92,6 +92,7 @@ export function App() {
   const conflicts = useLiveQuery(() => db.conflicts.toArray(), [])
   const [tab, setTab] = useState(tabFromHash)
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
+  const [trips, setTrips] = useState<TripChoice[]>([])
 
   useEffect(() => {
     const onHash = () => setTab(tabFromHash())
@@ -103,6 +104,7 @@ export function App() {
     void getPref('who').then(setWho)
     void getPref('mode').then((m) => setChosen((m as Mode) || null))
     void pickTrip().then(setTripId)
+    void listTrips().then(setTrips)
   }, [])
 
   useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
@@ -114,7 +116,7 @@ export function App() {
 
   if (!trip || !doc || who === undefined || chosen === undefined) {
     return (
-      <main className="flex h-full flex-col justify-end bg-gradient-to-br from-[#0b6e69] to-[#10304a] p-8 pb-24 text-white">
+      <main className="flex h-full flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b p-8 pb-24 text-white">
         <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
         <p className="font-hand mt-1 text-3xl">packing your trip...</p>
       </main>
@@ -171,7 +173,7 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 flex-1">
-          {t === 'Map' && <MapHome trip={trip} now={now} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
           {(t === 'Money' || t === 'Wallet') && <Soon name={t} />}

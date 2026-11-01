@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Tandem',
         description: 'Our trips, offline.',
         display: 'standalone',
-        background_color: '#0c1b27',
-        theme_color: '#0b6e69',
+        background_color: '#efe6d2',
+        theme_color: '#2f5d3a',
         icons: [
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
@@ -26,7 +26,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,pbf,json}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/, /^\/maps/],
+        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/, /^\/maps/, /^\/oauth/, /^\/mcp/, /^\/\.well-known/],
         runtimeCaching: [
           {
             urlPattern: /\/photos\//,

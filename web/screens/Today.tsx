@@ -18,7 +18,7 @@ export interface TodayActions {
 
 function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
   return (
-    <div className={`ticket rounded-[20px] ${now ? 'bg-hot text-white' : 'bg-card'}`}>
+    <div className={`ticket rounded-card ${now ? 'bg-hot text-white' : 'bg-card'}`}>
       <button onClick={onOpen} className="press w-full px-5 pt-4 pb-3 text-left">
         <span className="flex justify-between text-sm font-bold">
           <span>{label}</span>
@@ -64,7 +64,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
     <>
         <section>
           <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Book next</h2>
-          <ul className="shadow-card rounded-[20px] bg-card">
+          <ul className="shadow-card rounded-card bg-card">
             {next.map((b) => {
               const when = deadline(b.bookBy, today)
               return (
@@ -86,7 +86,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
         {prep.length > 0 && (
           <section>
             <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Get ready</h2>
-            <ul className="shadow-card rounded-[20px] bg-card">
+            <ul className="shadow-card rounded-card bg-card">
               {prep.map((c) => (
                 <li key={c.id} className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
                   <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
@@ -127,7 +127,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
       }
     >
       <div className="enter grid gap-4 px-4 pt-4">
-        <section className="ticket rounded-[20px] bg-card px-5 py-4">
+        <section className="ticket rounded-card bg-card px-5 py-4">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-extrabold">
               {booked} of {total} booked
@@ -137,7 +137,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
             </p>
           </div>
           <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#0b6e69] to-[#ff9a3d] transition-[width] duration-500" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-teal to-sun transition-[width] duration-500" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} />
           </div>
         </section>
 
@@ -188,7 +188,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         {view.rest.length > 0 && (
           <section>
             <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h2>
-            <ul className="shadow-card rounded-[20px] bg-card">
+            <ul className="shadow-card rounded-card bg-card">
               {view.rest.map((i) => (
                 <ItemRow key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
               ))}
@@ -197,7 +197,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         )}
 
         {stay && (
-          <section className="shadow-card flex items-center gap-3 rounded-[20px] bg-card px-5 py-4">
+          <section className="shadow-card flex items-center gap-3 rounded-card bg-card px-5 py-4">
             <span className="text-teal"><Icon name="moon" size={26} /></span>
             <div className="min-w-0">
               <h2 className="text-[13px] font-semibold text-muted">Tonight</h2>
