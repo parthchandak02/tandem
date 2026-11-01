@@ -348,6 +348,7 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Decision | Why | Alternatives rejected |
 | --- | --- | --- | --- |
+| 2 Nov 2026 | The app database is the only source of truth; the Google Sheet is retired, with nightly backups to the Mac's internal disk | Parth: the sheet is irrelevant now that the app holds the real trip | Keeping Sam's sheet as master until cutover |
 | 1 Nov 2026 | Data lives in SQLite on the Mac mini; the app is the editor, no sheet backend. Replaces the Sheets source-of-truth, Cloudflare Worker, KV and Pages decisions below | Quickest to build: password gate, tunnel, launchd and deploy pattern already exist from Wedding Looks. Risk accepted: if the Mac mini goes down abroad, phones work offline but stop syncing. SQL stays plain so a later move to D1 is small | Cloudflare D1 (recommended at the time), Durable Objects, Firestore, Supabase, Turso, Sheets |
 | 1 Nov 2026 | Claude edits through MCP tools, built right after the first screens | With no sheet, Claude needs its own way in before the trip | Tools after the app; import files |
 | 1 Nov 2026 | Shared password via site-gate, and each phone picks a name once. Replaces Cloudflare Access | Same pattern as the other sites; to be strengthened later | Google sign-in, separate passwords |
