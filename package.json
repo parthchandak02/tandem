@@ -9,7 +9,8 @@
     "seed": "tsx scripts/seed.ts",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "start": "tsx server/main.ts"
+    "start": "tsx server/main.ts",
+    "deploy": "sh scripts/deploy.sh"
   },
   "engines": {
     "node": ">=22.5"

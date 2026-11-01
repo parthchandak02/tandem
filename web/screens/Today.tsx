@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { countdown, dayLabel, itemEnd, todayView, whenLabel } from '../../shared/time'
+import { countdown, dayItems, dayLabel, itemEnd, todayView, whenLabel } from '../../shared/time'
 import type { Item, Trip } from '../../shared/trip'
 import { ItemRow } from '../components/ItemRow'
-import { ItemSheet } from '../components/ItemSheet'
+import { ItemSheet, type Edit } from '../components/ItemSheet'
 
 function Card({ label, item, note, onOpen, primary }: { label: string; item: Item; note: string; onOpen: () => void; primary?: boolean }) {
   return (
@@ -23,10 +23,9 @@ function Card({ label, item, note, onOpen, primary }: { label: string; item: Ite
   )
 }
 
-export function Today({ trip, now, onTick }: { trip: Trip; now: number; onTick: (item: Item) => void }) {
+export function Today({ trip, now, onTick, onEdit }: { trip: Trip; now: number; onTick: (item: Item) => void; onEdit: Edit }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const view = todayView(trip, now)
-  const open = trip.items.find((i) => i.id === openId) ?? null
 
   if (view.phase !== 'during' || !view.day) {
     const first = trip.days[0]
@@ -84,7 +83,9 @@ export function Today({ trip, now, onTick }: { trip: Trip; now: number; onTick: 
         </section>
       )}
 
-      {open && <ItemSheet trip={trip} item={open} onClose={() => setOpenId(null)} onTick={() => onTick(open)} />}
+      {openId && (
+        <ItemSheet trip={trip} items={dayItems(trip, day.day)} startId={openId} onClose={() => setOpenId(null)} onTick={onTick} onEdit={onEdit} />
+      )}
     </main>
   )
 }

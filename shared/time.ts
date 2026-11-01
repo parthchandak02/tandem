@@ -60,7 +60,8 @@ export function itemEnd(trip: Trip, item: Item): number | null {
   if (item.start && item.end) {
     let minutes = hm(item.end) - hm(item.start)
     if (minutes < 0) minutes += 24 * 60
-    return start + minutes * 60_000
+    // A short overnight item is real. A 13 h "overnight" means Start was moved past End.
+    if (minutes > 0 && minutes <= 12 * 60) return start + minutes * 60_000
   }
   return start + (DEFAULT_MINUTES[item.kind] ?? 60) * 60_000
 }
