@@ -9,7 +9,7 @@ const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); i
 const doc = async () => (await fetch(`${base}/api/trips/sample`)).json()
 const item = (d, id) => d.tabs.Itinerary.find((r) => r.ID === id)
 
-const openRow = (p, text) => p.locator('li button:not([aria-pressed])', { hasText: text }).first().click()
+const openRow = (p, text) => p.locator('li button:not([aria-pressed]):visible', { hasText: text }).first().click()
 
 const browser = await chromium.launch()
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
@@ -29,7 +29,7 @@ await page.screenshot({ path: `${out}/trip-light.png` })
 check('opens on the current day', (await page.locator('[aria-current="true"]').getAttribute('aria-label')).startsWith('Day 2'))
 
 const swipeDay = (i) => page.evaluate((i) => {
-  const el = [...document.querySelectorAll('main > div')].find((d) => d.className.includes('snap-x'))
+  const el = document.querySelector('[data-day-pager]')
   el.scrollTo({ left: el.clientWidth * i })
 }, i)
 await swipeDay(3)

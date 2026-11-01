@@ -1,41 +1,55 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource/caveat/700.css';
 
 @theme {
-  --font-serif: 'Fraunces Variable', Georgia, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Bricolage Grotesque Variable', -apple-system, system-ui, sans-serif;
+  --font-hand: 'Caveat', cursive;
   --color-paper: var(--paper);
   --color-card: var(--card);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
-  --color-warn: var(--warn);
+  --color-teal: var(--teal);
+  --color-on-teal: var(--on-teal);
+  --color-hot: #c8410f;
+  --color-sun: #ff9a3d;
 }
 
 :root {
-  --paper: #f6f3ec;
-  --card: #fffdf9;
-  --ink: #1f2624;
-  --muted: #5e6864;
-  --line: #e2ddd1;
-  --accent: #356854;
-  --on-accent: #ffffff;
-  --warn: #9a3412;
+  --paper: #f1f7f8;
+  --card: #ffffff;
+  --ink: #10304a;
+  --muted: #456073;
+  --line: #d3e3e8;
+  --teal: #0b6e69;
+  --on-teal: #ffffff;
+  --glass: rgb(255 255 255 / 0.78);
+  --shadow: 0 8px 24px rgb(16 48 74 / 0.12);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #14181a;
-    --card: #1d2326;
-    --ink: #eef0ec;
-    --muted: #a3aca7;
-    --line: #2f3739;
-    --accent: #7fc4a4;
-    --on-accent: #10201a;
-    --warn: #fdba74;
+    --paper: #0c1b27;
+    --card: #16293a;
+    --ink: #eaf4f6;
+    --muted: #a9c2cc;
+    --line: #2c465a;
+    --teal: #6fd8cf;
+    --on-teal: #07302d;
+    --glass: rgb(16 34 48 / 0.78);
+    --shadow: none;
+    color-scheme: dark;
   }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 html {
@@ -47,9 +61,92 @@ html {
 
 body {
   margin: 0;
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.safe-top { padding-top: env(safe-area-inset-top); }
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 16px; /* iOS zooms the page on anything smaller */
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.press {
+  transition: transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.16s;
+}
+.press:active {
+  transform: scale(0.965);
+  opacity: 0.86;
+}
+
+.scroller {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroller::-webkit-scrollbar,
+.pager::-webkit-scrollbar {
+  display: none;
+}
+.pager {
+  scrollbar-width: none;
+}
+
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  backdrop-filter: saturate(170%) blur(18px);
+}
+.shadow-card { box-shadow: var(--shadow); }
+
+/* Boarding-pass notches */
+.ticket {
+  --notch: radial-gradient(circle 10px at 0 50%, #0000 98%, #000) left / 50.5% 100% no-repeat,
+    radial-gradient(circle 10px at 100% 50%, #0000 98%, #000) right / 50.5% 100% no-repeat;
+  -webkit-mask: var(--notch);
+  mask: var(--notch);
+}
+
+.stamp {
+  transform: rotate(-14deg);
+  animation: stamp 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes stamp {
+  from { transform: rotate(-14deg) scale(2.4); opacity: 0; }
+  to { transform: rotate(-14deg) scale(1); opacity: 1; }
+}
+
+.enter { animation: enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.sheet { animation: sheet-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet.closing { animation: sheet-out 0.22s ease-in both; }
+.scrim { animation: fade-in 0.24s both; }
+.scrim.closing { animation: fade-out 0.22s both; }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

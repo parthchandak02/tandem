@@ -34,13 +34,12 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
 
 export async function pickTrip(): Promise<string | null> {
   const saved = await getPref('trip')
-  if (saved) return saved
   const res = await call('/api/trips')
-  if (!res?.ok) return null
+  if (!res?.ok) return saved // Offline or locked: keep using the copy on this phone.
   const trips = (await res.json()) as { id: string }[]
-  if (!trips[0]) return null
-  await setPref('trip', trips[0].id)
-  return trips[0].id
+  const id = trips.find((t) => t.id === saved)?.id ?? trips[0]?.id ?? null
+  if (id) await setPref('trip', id)
+  return id
 }
 
 export async function refresh(tripId: string): Promise<void> {

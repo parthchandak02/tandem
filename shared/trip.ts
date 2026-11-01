@@ -13,6 +13,8 @@ export interface Day extends Audit {
   title: string
   nightAt: string
   weather: string
+  photo: string
+  photoCredit: string
 }
 export interface Item extends Audit {
   id: string
@@ -121,6 +123,7 @@ export interface Trip {
   fxRate: number
   timeZone: string
   formatVersion: string
+  coverPhoto: string
   plannedExtras: { label: string; amount: number }[]
   days: Day[]
   items: Item[]
@@ -161,6 +164,7 @@ export function parseTrip(doc: TripDoc): Trip {
     fxRate: toNumber(s['fx rate'] ?? '') ?? 1,
     timeZone: s['time zone'] ?? 'UTC',
     formatVersion: s['format version'] ?? '',
+    coverPhoto: s['cover photo'] ?? '',
     plannedExtras,
     days: t.Days.map((r) => ({
       ...audit(r),
@@ -170,6 +174,8 @@ export function parseTrip(doc: TripDoc): Trip {
       title: r.Title ?? '',
       nightAt: r['Night at'] ?? '',
       weather: r['Weather note'] ?? '',
+      photo: r.Photo ?? '',
+      photoCredit: r['Photo credit'] ?? '',
     })).sort((a, b) => a.day - b.day),
     items: t.Itinerary.map((r) => ({
       ...audit(r),
