@@ -1,0 +1,165 @@
+// Time zone logic. A trip can cross zones (NZ honeymoon leaves from Mumbai through
+// Singapore), so each item may override the trip zone. Everything is compared as instants.
+
+import { DEFAULT_MINUTES, SLOT_MINUTES } from './format'
+import type { Day, Item, Trip } from './trip'
+
+function offsetMs(instant: number, zone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(instant))
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value)
+  return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - instant
+}
+
+/** Local wall clock in `zone` to an instant. Second pass handles DST boundaries. */
+export function zonedInstant(date: string, minutes: number, zone: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  const wall = Date.UTC(y, m - 1, d, 0, minutes)
+  const guess = wall - offsetMs(wall, zone)
+  return wall - offsetMs(guess, zone)
+}
+
+export const localDate = (instant: number, zone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(instant))
+
+const hm = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+
+export const itemZone = (trip: Trip, item: Item) => item.timeZone || trip.timeZone
+
+export function itemDate(trip: Trip, item: Item): string {
+  return item.date || trip.days.find((d) => d.day === item.day)?.date || ''
+}
+
+/** Order within a day: real start, else slot, else as listed. */
+export function startMinutes(item: Item): number | null {
+  if (item.start) return hm(item.start)
+  return SLOT_MINUTES[item.slot] ?? null
+}
+
+export function itemStart(trip: Trip, item: Item): number | null {
+  const date = itemDate(trip, item)
+  const mins = startMinutes(item)
+  if (!date || mins === null) return null
+  return zonedInstant(date, mins, itemZone(trip, item))
+}
+
+export function itemEnd(trip: Trip, item: Item): number | null {
+  const start = itemStart(trip, item)
+  if (start === null) return null
+  if (item.start && item.end) {
+    let minutes = hm(item.end) - hm(item.start)
+    if (minutes < 0) minutes += 24 * 60
+    return start + minutes * 60_000
+  }
+  return start + (DEFAULT_MINUTES[item.kind] ?? 60) * 60_000
+}
+
+export function isActive(item: Item): boolean {
+  return item.status !== 'Skip' && item.kind !== 'Alternative'
+}
+
+export function dayItems(trip: Trip, day: number): Item[] {
+  // Stable sort on instants keeps sheet order for untimed items.
+  const items = trip.items.filter((i) => i.day === day && i.status !== 'Skip')
+  const placed = items.map((item, index) => ({ item, index, at: itemStart(trip, item) }))
+  let last = -Infinity
+  for (const p of placed) {
+    if (p.at === null) p.at = last
+    else last = p.at
+  }
+  return placed.sort((a, b) => (a.at as number) - (b.at as number) || a.index - b.index).map((p) => p.item)
+}
+
+export interface TodayView {
+  phase: 'before' | 'during' | 'after'
+  day: Day | null
+  now: Item | null
+  next: Item | null
+  rest: Item[]
+  nextAt: number | null
+}
+
+export function todayView(trip: Trip, at: number): TodayView {
+  const ordered = trip.days.flatMap((d) => dayItems(trip, d.day)).filter(isActive)
+  const timed = ordered
+    .map((item) => ({ item, start: itemStart(trip, item), end: itemEnd(trip, item) }))
+    .filter((x): x is { item: Item; start: number; end: number } => x.start !== null && x.end !== null)
+
+  const nextEntry = timed.find((x) => x.start > at && !x.item.done) ?? null
+  const nowEntry = [...timed].reverse().find((x) => x.start <= at && at < x.end && !x.item.done) ?? null
+
+  const first = trip.days[0]
+  const last = trip.days[trip.days.length - 1]
+  const date = localDate(at, trip.timeZone)
+  const calendarDay = trip.days.find((d) => d.date === date)
+
+  // The trip zone can be ahead of where we are on the way out (NZ is 7.5 h ahead of Mumbai),
+  // so the upcoming item holds Today back until we actually reach that day.
+  const upcoming = nextEntry?.item.day ?? null
+  let dayNumber: number | null = null
+  if (calendarDay) dayNumber = upcoming === null ? calendarDay.day : Math.min(calendarDay.day, upcoming)
+
+  const day = trip.days.find((d) => d.day === dayNumber) ?? null
+  const phase: TodayView['phase'] = day ? 'during' : last && date > last.date ? 'after' : 'before'
+  const rest = day
+    ? dayItems(trip, day.day).filter(
+        (i) => i.id !== nowEntry?.item.id && i.id !== nextEntry?.item.id && !i.done,
+      )
+    : []
+
+  return {
+    phase,
+    day,
+    now: nowEntry?.item ?? null,
+    next: nextEntry?.item ?? null,
+    rest,
+    nextAt: nextEntry?.start ?? null,
+  }
+}
+
+const dateFmt = (opts: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...opts })
+
+/** "Sun 24 Jan" */
+export function dayLabel(iso: string): string {
+  if (!iso) return ''
+  return dateFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`)).replace(',', '')
+}
+
+export function whenLabel(item: Item): string {
+  return item.start ? (item.end ? `${item.start} to ${item.end}` : item.start) : item.slot
+}
+
+export function countdown(ms: number): string {
+  const mins = Math.max(0, Math.round(ms / 60_000))
+  if (mins < 60) return `in ${mins} min`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `in ${hours} h ${mins % 60} min`
+  const days = Math.round(hours / 24)
+  return `in ${days} day${days === 1 ? '' : 's'}`
+}
+
+export function daysUntil(iso: string, today: string): number {
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+}
+
+export function agoLabel(iso: string | null, at: number): string {
+  if (!iso) return 'Not synced yet'
+  const mins = Math.floor((at - Date.parse(iso)) / 60_000)
+  if (mins < 1) return 'Synced just now'
+  if (mins < 60) return `Synced ${mins} min ago`
+  const h = Math.floor(mins / 60)
+  if (h < 48) return `Synced ${h} h ago`
+  return `Synced ${Math.floor(h / 24)} days ago`
+}

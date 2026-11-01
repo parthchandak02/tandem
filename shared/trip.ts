@@ -1,0 +1,284 @@
+// TripDoc -> typed Trip used by screens, budget and validation.
+
+import { canonical, toBool, toIsoDate, toNumber, toTime, type Row, type TripDoc } from './doc'
+
+export interface Audit {
+  updatedAt: string
+  updatedBy: string
+}
+export interface Day extends Audit {
+  id: string
+  day: number
+  date: string
+  title: string
+  nightAt: string
+  weather: string
+}
+export interface Item extends Audit {
+  id: string
+  day: number
+  date: string
+  start: string
+  end: string
+  slot: string
+  timeZone: string
+  kind: string
+  plan: string
+  where: string
+  mapsUrl: string
+  status: string
+  energy: string
+  costPerPerson: number | null
+  costTotal: number | null
+  currency: string
+  bookingId: string
+  link: string
+  notes: string
+  planB: string
+  done: boolean
+}
+export interface Booking extends Audit {
+  id: string
+  priority: string
+  bookBy: string
+  what: string
+  forWhen: string
+  itemIds: string[]
+  booked: boolean
+  confirmation: string
+  costTotal: number | null
+  currency: string
+  terms: string
+  cancelBy: string
+  link: string
+}
+export interface Stay extends Audit {
+  id: string
+  base: string
+  checkIn: string
+  checkOut: string
+  place: string
+  type: string
+  pick: string
+  pricePerNight: number | null
+  total: number | null
+  currency: string
+  why: string
+  tip: string
+  rating: string
+  address: string
+  link: string
+  bookingId: string
+}
+export interface Flight extends Audit {
+  id: string
+  flightNumber: string
+  airline: string
+  from: string
+  to: string
+  depart: string
+  arrive: string
+  seat: string
+  confirmation: string
+  bookingId: string
+}
+export interface Expense extends Audit {
+  id: string
+  date: string
+  description: string
+  category: string
+  amount: number | null
+  currency: string
+  paidBy: string
+  itemId: string
+}
+export interface ChecklistItem extends Audit {
+  id: string
+  category: string
+  due: string
+  task: string
+  done: boolean
+  notes: string
+}
+export interface Wish extends Audit {
+  id: string
+  wish: string
+  priority: string
+  inPlan: string
+  itemIds: string[]
+  whereWhy: string
+}
+
+export interface Trip {
+  id: string
+  sheetId: string
+  name: string
+  travellers: string[]
+  startDate: string
+  endDate: string
+  homeCurrency: string
+  localCurrency: string
+  fxRate: number
+  timeZone: string
+  formatVersion: string
+  plannedExtras: { label: string; amount: number }[]
+  days: Day[]
+  items: Item[]
+  bookings: Booking[]
+  stays: Stay[]
+  flights: Flight[]
+  expenses: Expense[]
+  checklist: ChecklistItem[]
+  wishlist: Wish[]
+  doc: TripDoc
+}
+
+const audit = (r: Row): Audit => ({ updatedAt: r['Updated at'] ?? '', updatedBy: r['Updated by'] ?? '' })
+const list = (s: string | undefined) => (s ?? '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean)
+const dayNum = (s: string | undefined) => {
+  const m = (s ?? '').match(/-?\d+/)
+  return m ? Number(m[0]) : NaN
+}
+
+export function parseTrip(doc: TripDoc): Trip {
+  const s = doc.settings
+  const local = s['local currency'] ?? ''
+  const t = doc.tabs
+
+  const plannedExtras = Object.entries(s)
+    .filter(([k]) => k.startsWith('planned '))
+    .map(([k, v]) => ({ label: k.slice(8).replace(/^./, (c) => c.toUpperCase()), amount: toNumber(v) ?? 0 }))
+
+  return {
+    id: doc.tripId,
+    sheetId: doc.sheetId,
+    name: s['name'] ?? 'Untitled trip',
+    travellers: (s['travellers'] ?? '').split(/,| and /).map((x) => x.trim()).filter(Boolean),
+    startDate: toIsoDate(s['start date'] ?? ''),
+    endDate: toIsoDate(s['end date'] ?? ''),
+    homeCurrency: s['home currency'] ?? 'USD',
+    localCurrency: local,
+    fxRate: toNumber(s['fx rate'] ?? '') ?? 1,
+    timeZone: s['time zone'] ?? 'UTC',
+    formatVersion: s['format version'] ?? '',
+    plannedExtras,
+    days: t.Days.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      day: dayNum(r.Day),
+      date: toIsoDate(r.Date),
+      title: r.Title ?? '',
+      nightAt: r['Night at'] ?? '',
+      weather: r['Weather note'] ?? '',
+    })).sort((a, b) => a.day - b.day),
+    items: t.Itinerary.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      day: dayNum(r.Day),
+      date: toIsoDate(r.Date),
+      start: toTime(r.Start),
+      end: toTime(r.End),
+      slot: r.Slot ?? '',
+      timeZone: r['Time zone'] ?? '',
+      kind: r.Kind ?? '',
+      plan: r.Plan ?? '',
+      where: r.Where ?? '',
+      mapsUrl: r['Maps URL'] ?? '',
+      status: r.Status ?? '',
+      energy: r.Energy ?? '',
+      costPerPerson: toNumber(r['Cost per person']),
+      costTotal: toNumber(r['Cost total']),
+      currency: r.Currency || local,
+      bookingId: r['Booking ID'] ?? '',
+      link: r.Link ?? '',
+      notes: r.Notes ?? '',
+      planB: r['Plan B'] ?? '',
+      done: toBool(r.Done),
+    })),
+    bookings: t.Bookings.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      priority: r.Priority ?? '',
+      bookBy: toIsoDate(r['Book by']),
+      what: r.What ?? '',
+      forWhen: r.For ?? '',
+      itemIds: list(r['Item IDs']),
+      booked: toBool(r.Booked),
+      confirmation: r.Confirmation ?? '',
+      costTotal: toNumber(r['Cost total']),
+      currency: r.Currency || local,
+      terms: r.Terms ?? '',
+      cancelBy: toIsoDate(r['Cancel by']),
+      link: r.Link ?? '',
+    })),
+    stays: t.Stays.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      base: r.Base ?? '',
+      checkIn: toIsoDate(r['Check-in']),
+      checkOut: toIsoDate(r['Check-out']),
+      place: r.Place ?? '',
+      type: r.Type ?? '',
+      pick: r.Pick ?? '',
+      pricePerNight: toNumber(r['Price per night']),
+      total: toNumber(r.Total),
+      currency: r.Currency || local,
+      why: r.Why ?? '',
+      tip: r.Tip ?? '',
+      rating: r.Rating ?? '',
+      address: r.Address ?? '',
+      link: r.Link ?? '',
+      bookingId: r['Booking ID'] ?? '',
+    })),
+    flights: t.Flights.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      flightNumber: r['Flight number'] ?? '',
+      airline: r.Airline ?? '',
+      from: r.From ?? '',
+      to: r.To ?? '',
+      depart: r.Depart ?? '',
+      arrive: r.Arrive ?? '',
+      seat: r.Seat ?? '',
+      confirmation: r.Confirmation ?? '',
+      bookingId: r['Booking ID'] ?? '',
+    })),
+    expenses: t.Expenses.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      date: toIsoDate(r.Date),
+      description: r.Description ?? '',
+      category: r.Category ?? '',
+      amount: toNumber(r.Amount),
+      currency: r.Currency || local,
+      paidBy: r['Paid by'] ?? '',
+      itemId: r['Item ID'] ?? '',
+    })),
+    checklist: t.Checklist.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      category: r.Category ?? '',
+      due: r.Due ?? '',
+      task: r.Task ?? '',
+      done: toBool(r.Done),
+      notes: r.Notes ?? '',
+    })),
+    wishlist: t.Wishlist.map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      wish: r.Wish ?? '',
+      priority: r.Priority ?? '',
+      inPlan: r['In plan'] ?? '',
+      itemIds: list(r['Item IDs']),
+      whereWhy: r['Where and why'] ?? '',
+    })),
+    doc,
+  }
+}
+
+/** Currency-aware conversion: amounts are local or home, nothing else in v1. */
+export function toHome(trip: Trip, amount: number, currency: string): number {
+  return currency === trip.homeCurrency ? amount : amount * trip.fxRate
+}
+
+export { canonical }

@@ -1,0 +1,382 @@
+# Tandem — Product & Technical Spec
+
+Nov 1, 2026 · @Parth Chandak
+
+## Summary
+
+Tandem is a mobile-first web app that turns a standard Google Sheet into a trip app you can view, edit and tick off on any phone or browser, offline. The sheet stays the single source of truth, so Claude keeps building and editing trips through its Google Sheets connector while the app gives Parth and Sam a clean UI.
+
+The idea in one line: **plan in the sheet, travel with the app, let Claude do the heavy lifting in both.**
+
+- **Backend:** Google Sheets in a fixed, documented layout (Trip Sheet Format v1). One sheet per trip.
+- **Frontend:** an installable web app (PWA) on Cloudflare at tandem.example.com, behind Google sign-in, built for iPhone first and desktop browsers second.
+- **Builder:** Claude, using the Google Sheets connector plus its travel connectors (Booking.com, Expedia, Tripadvisor, Viator, GetYourGuide, Gmail, Google Calendar) to research, fill and check trips.
+- **First real use:** the authors' own trip. After that it is reused for every future trip.
+
+## Goals and non-goals
+
+**Goals**
+
+1. Any trip planned in the standard sheet is usable on an iPhone or desktop browser with no extra setup.
+2. Both travellers can view, edit and tick items from the app; changes land in the sheet within seconds when online.
+3. The whole trip works offline (no signal on the Milford Road), and offline edits sync when signal returns.
+4. Claude can create, research, fill and check a trip using only the sheet and its connectors, with no app-specific steps.
+5. The app catches planning mistakes automatically: overlapping times, missing times, unbooked deadlines, nights without a stay.
+6. Reusable: a new trip = copy the template sheet, register it in the app.
+7. Open source, our own code, cheap to run (target: free tier of Cloudflare and Google).
+
+**Non-goals (for now)**
+
+- Booking or paying for anything inside the app. Links go out to the provider.
+- Live flight-status alerts. TripIt free covers this on the trip.
+- A native App Store app. The PWA is installed from Safari.
+- Public sharing or multi-household accounts. Two users, one private space.
+- Replacing the spreadsheet for planning. The sheet stays the planning tool.
+
+## Users and key scenarios
+
+Two users, both on iPhone and both happy on the web: Parth (builds and owns the system) and Sam (co-planner and co-traveller). Claude is the third "user": it edits the sheet through connectors.
+
+| Phase | Who | Scenario | What the app must do |
+| --- | --- | --- | --- |
+| Planning | Parth + Claude | "Plan our NZ honeymoon around this wishlist" | Nothing new: Claude builds the sheet; app shows it live |
+| Planning | Sam | Reviews the plan on their phone at lunch | Readable day-by-day view, comment or edit an item |
+| Booking | Either | "What do we still need to book, and by when?" | Bookings list sorted by deadline, tick Booked, paste confirmation |
+| Booking | Claude | Finds a confirmation email in Gmail | Writes confirmation number and status into Bookings |
+| Pre-trip | Either | Packing and documents checklist | Tick items, see what is left |
+| On trip | Either | "What's next today?" with no signal | Today view from the offline cache: now, next, directions, confirmation |
+| On trip | Either | Milford kayak cancelled by weather | One tap to swap to Plan B; edit syncs later |
+| On trip | Either | Paid for crayfish lunch | Log an expense in 3 taps, NZD auto-converted to USD |
+| After trip | Parth | Look back at what we actually did and spent | Trip archive: actual vs planned, expense totals |
+| Next trip | Parth + Claude | "Start a Japan trip for April" | Claude copies the template and runs the intake questionnaire |
+
+## Architecture
+
+The Google Sheet sits in the middle: the app reaches it through a small Cloudflare Worker, and Claude reaches it directly through its connector, so neither depends on the other.
+
+&#91;embedded content: architecture · app, Cloudflare, Google Sheets, Claude\]
+
+The phone renders from its own offline copy and queues edits in an outbox; the Worker is the only part holding Google credentials. The dashed line is the later MCP server, which lets Claude use app logic (health checks, clean JSON) instead of raw cells.
+
+## Trip Sheet Format v1
+
+Every trip is one Google Sheet with the tabs below, each holding one Google Sheets Table of the same name. The app reads columns by header name, never by position, so you can add your own columns and reorder freely. The current NZ sheet already matches about 70% of this.
+
+**Rules that make it a database**
+
+- **Stable IDs.** Every row in a data tab has an `ID` (for example `it-0042`, `bk-0007`). IDs never change and are never reused. Writes from the app target the ID, not the row number, so inserting rows never breaks sync.
+- **Real types.** Dates as real dates (ISO `2027-01-24`), times as 24-hour local time (`13:30`), money as plain numbers with a currency column. No "Now" or "Afternoon" in a date or time column.
+- **Raw URLs.** Link columns hold the full URL. A label like "Book" with a hidden hyperlink is not readable through the API.
+- **Enums from the list below.** Same spelling as the dropdowns.
+- **Audit columns.** `Updated at` and `Updated by` (Parth, Sam, Claude, App) on every data tab.
+- **Human tabs are read-only to the app.** Overview, Budget and Cost by day stay as formula-driven summaries for people. The app computes its own totals from the raw tabs.
+
+**Tabs**
+
+| Tab | One row per | Key columns (beyond ID and audit) | Status in NZ sheet |
+| --- | --- | --- | --- |
+| Trip | setting (key, value) | name, travellers, start date, end date, home currency (USD), local currency (NZD), FX rate, time zone, format version | New |
+| Days | day | Day number, Date, Title, Night at (Stay ID), Weather note | New: replaces the bold header rows in Itinerary |
+| Itinerary | plan item | Day, Start, End, Slot, Kind, Plan, Where, Maps URL, Status, Energy, Cost per person, Cost total, Currency, Booking ID, Link, Notes, Plan B, Done | Exists; needs IDs, Start/End/Slot split from Time, Kind, Done |
+| Bookings | thing to book | Priority, Book by (date), What, For (date), Item IDs, Booked, Confirmation, Cost total, Currency, Terms, Cancel by (date), Link | Exists; needs real dates and item links |
+| Stays | stay option | Base, Check-in, Check-out, Place, Type, Pick, Price per night, Total, Why, Tip, Rating, Address, Link, Booking ID | Exists; needs dates and address |
+| Flights | flight leg | Flight number, Airline, From, To, Depart (local), Arrive (local), Seat, Confirmation, Booking ID | Tab exists, empty |
+| Expenses | money actually spent | Date, Description, Category, Amount, Currency, Paid by, Item ID | New |
+| Checklist | prep task | Category, Due (date), Task, Done, Notes | Exists as "Before you go" |
+| Wishlist | wish | Wish, Priority, In plan, Item IDs, Where and why | Exists; needs item links |
+
+**Enums**
+
+| Column | Values |
+| --- | --- |
+| Itinerary · Status | To book, Booked, Verify, Optional, No booking, Skip |
+| Itinerary · Energy | Easy, Moderate, Hard |
+| Itinerary · Kind | Activity, Hike, Drive, Flight, Meal, Stay, Free time, Alternative |
+| Itinerary · Slot | Early morning, Morning, Afternoon, Evening, Night, All day |
+| Bookings · Priority | Now, Early Dec, Late Dec, Early Jan, Optional, Watch (trip-specific labels allowed; Book by date drives sorting) |
+| Stays · Type | Value, Splurge |
+| Stays · Pick | Pick, Backup, Alternative |
+| Wishlist · Priority | Must, Maybe, Added, Considered, Plan cut, Skip |
+| Wishlist · In plan | In plan, Skip |
+| Expenses · Category | Food, Fuel, Activity, Stay, Transport, Fees, Shopping, Other |
+
+**Migrating the NZ sheet** (Claude does this through the connector, on a copy first)
+
+1. Add `ID` and audit columns to each table and backfill IDs.
+2. Split Itinerary `Time` into Start, End and Slot; move the day header rows into a new Days tab.
+3. Convert Bookings "Book by" text into dates and add Cancel by.
+4. Replace hyperlink labels with raw URLs in Link columns.
+5. Fill the Flights tab from the four legs (SQ423, SQ295, NZ630, NZ8).
+6. Add Trip, Days and Expenses tabs. Leave Overview untouched.
+7. Fix the known data issues (Day 2 times, Day 3 first row, Day 9 Nevis row, Day 3 dolphin time, stray NZTD row).
+
+## How Claude works with the app
+
+Yes, this makes sense, and the sheet-as-backend choice is exactly what keeps it working: Claude never needs to talk to the app, because the app and Claude share the same sheet. Anything Claude writes through the Google Sheets connector shows up in the app on the next refresh, and anything you tick in the app is in the sheet for Claude to read.
+
+**Three levels, built in order**
+
+1. **Day one: connector only.** Claude edits the sheet with the Google Sheets connector, as it did to build the NZ plan. It uses its travel connectors to research and fill rows: Booking.com, Expedia and Tripadvisor for stays and prices, Viator and GetYourGuide for activities, Gmail for booking confirmations, Google Calendar for blocking dates. No app work needed.
+2. **Claude playbook.** A short `CLAUDE_PLAYBOOK.md` kept in this Project and in the code repo: the Trip Sheet Format, how to add an item (new ID, Day, Start, Kind, Status), how to log a booking, how to run the health checks. Claude reads it before touching a trip so every edit follows the format. This is what makes Claude a reliable builder instead of a creative one.
+3. **Later: the app's own MCP server.** The Cloudflare Worker exposes a small set of tools so Claude can use app logic directly, not just raw cells:
+
+| Tool | What it does |
+| --- | --- |
+| `list_trips` | Trips registered in the app, with sheet IDs |
+| `get_trip` | One trip as clean JSON (days, items, bookings, stays, costs) |
+| `check_trip` | Runs the validation rules and returns problems |
+| `add_item` / `update_item` | Writes a plan item with a proper ID and audit stamp |
+| `log_booking` | Marks a booking done with confirmation and cost |
+| `log_expense` | Adds an expense row |
+| `new_trip` | Copies the template sheet and registers it |
+
+**Typical Claude jobs**
+
+- "Find the confirmation emails for our NZ bookings and fill in Bookings." (Gmail, then Sheets)
+- "Check the trip for problems." (reads the sheet, applies the rules in this spec)
+- "Swap Day 12 to Plan B and fix the costs." (Sheets)
+- "Compare three Te Anau stays for 2 to 4 Feb." (Booking.com, Tripadvisor, then Stays rows)
+- "Start a new trip." (runs the intake questionnaire, copies the template)
+
+## Features by release
+
+MVP is everything we need on the NZ trip; it must be field-tested by 10 Jan 2027. v1 and later make it a reusable product.
+
+| Feature | Release | Priority | Notes |
+| --- | --- | --- | --- |
+| Private login for 2 emails | MVP | Must | Cloudflare Access |
+| Read trip from sheet (all tabs) | MVP | Must | Via the Worker, cached |
+| Today view: now, next, rest of day | MVP | Must | Uses device time in the trip's time zone |
+| Day view and trip timeline | MVP | Must | Swipe between days |
+| Item detail: notes, Plan B, links, directions | MVP | Must | Opens Apple Maps or Google Maps |
+| Tick Done on items, Booked on bookings, Done on checklist | MVP | Must | Writes back to sheet |
+| Edit an item's core fields | MVP | Must | Time, status, notes, cost |
+| Bookings list sorted by Book by, with countdown | MVP | Must | Shows "0 of 30 booked" style progress |
+| Stays view with picks and backups | MVP | Must | Address, confirmation, check-in |
+| Budget summary (planned, both currencies) | MVP | Must | Computed from raw tabs |
+| Offline: full trip cached on the phone | MVP | Must | Works in airplane mode |
+| Offline edits queued and synced | MVP | Must | With "last synced" indicator |
+| Installable on iPhone home screen | MVP | Must | PWA |
+| Health checks panel (validation rules) | MVP | Should | Flags problems in the sheet |
+| Swap to Plan B in one tap | MVP | Should | Sets Status, copies Plan B into the item |
+| Log expense in 3 taps | v1 | Should | NZD to USD at the trip FX rate |
+| Actual vs planned spend | v1 | Should | From Expenses |
+| Map of the day's stops | v1 | Could | Free OpenStreetMap tiles |
+| Weather per day | v1 | Could | Open-Meteo, no API key |
+| Multi-trip home screen | v1 | Must for reuse | Trips list, upcoming first |
+| New trip from template | v1 | Must for reuse | Claude or one button |
+| MCP server for Claude | v1 | Should | See How Claude works with the app |
+| Read-only share link | Later | Could | For family following along |
+| Trip journal and photos after the trip | Later | Could | Turns the trip into a log |
+| Calendar export (.ics) | Later | Could | Each item as an event |
+
+## Screens and UX
+
+Designed for one hand on an iPhone at a trailhead, then widened for a laptop. Five tabs along the bottom on phone, a sidebar on desktop.
+
+| Screen | What you see | What you can do |
+| --- | --- | --- |
+| Today | Date, base, weather note; a "Now" card and a "Next" card with countdown; rest of the day as a timeline; tonight's stay | Tick Done, open directions, call or open booking link, swap to Plan B |
+| Trip | Day strip (Day 0 to 16) with title and energy dots; tap a day for its timeline | Edit or add an item, reorder within a day |
+| Bookings | Progress bar (booked of total, NZD committed); list grouped by Priority, sorted by Book by; overdue in red | Tick Booked, paste confirmation, open link |
+| Stays | One card per base: pick, backups, nights, address, confirmation | Change Pick (budget updates), open map |
+| More | Budget, Checklist, Wishlist, Health checks, Flights, Expenses, Trip settings, Sync status | Tick checklist, log expense, trigger refresh |
+
+**Item detail sheet** (slides up from any item): Plan, time, where, status chip, energy chip, cost per person and total in both currencies, notes, Plan B, booking link, directions, confirmation number, last edited by whom.
+
+**UX rules**
+
+- Offline badge and "Synced 3 min ago" always visible at the top.
+- Big tap targets (at least 44 pt), works in dark mode, respects iPhone safe areas.
+- Status and Energy use the same colours as the sheet's dropdowns, so both feel like one system.
+- Times shown in trip local time with the day label ("Sun 24 Jan, 15:30").
+- Edits save on blur; no Save buttons. Conflicts show a small banner, never a blocking dialog.
+- Zero configuration on a new trip: if the sheet follows the format, the app works.
+
+## Validation rules
+
+The app and Claude run the same checks; each rule below would have caught a real problem found in the NZ sheet on 1 Nov 2026. Errors show red, warnings amber, on the Health checks screen and as a badge on the affected day.
+
+| Rule | Level | Example it would have caught |
+| --- | --- | --- |
+| Two timed items on the same day overlap (using End, or a default duration by Kind) | Error | Day 2: Peninsula Walkway 13:00 to 16:00 overlaps the 13:30 lunch and the 15:30 whale boat |
+| Items within a day are out of time order | Warning | Day 2: 13:30 lunch listed before the 13:00 walkway |
+| A Booked or To book item has no Start time | Error | Day 3: dolphin swim with no time (Bookings says 05:30) |
+| An item's Date does not match its Day | Error | Day 3's first row is Sunday evening's seal walk |
+| Plan text and cost or place disagree badly (cost above NZ$300 pp on a Meal or Free time item) | Warning | Day 9: "Fergburger" row at NZ$805 pp is really the Nevis Thrillogy |
+| The same place appears twice on the same day | Warning | Point Kean visited on the afternoon walk and again at 19:15 |
+| A To book item has no matching Bookings row | Warning | Keeps Itinerary and Bookings in step |
+| A booking's Book by date is within 7 days, or passed, and not Booked | Error | NZ visas due mid-November with nothing booked |
+| A night between start and end has no stay marked Pick | Error | Catches gaps when a stay is cut |
+| More than one Pick for the same base and night | Error | Keeps the budget right |
+| Required column empty (ID, Day, Plan, Status) | Error | Stray empty NZTD row in Bookings |
+| Hard activities on 3 or more days in a row | Warning | Pacing check from the Energy column |
+| Long drive (over 4 h) on the same day as a Hard activity | Warning | Day 3: 5 h drive after a dolphin swim |
+| Flights tab legs do not match Day 0 and Day 16 items | Error | Empty Flights tab today |
+| Budget total in Overview differs from the app's computed total by more than 1% | Warning | Catches broken formulas |
+
+## Sync, offline and conflicts
+
+The phone always works from its own copy of the trip; the network only moves changes. That one decision makes the app fast at home and usable at Milford.
+
+**Reading**
+
+1. The Worker reads all data tabs in one Sheets API batch request and returns one JSON document per trip.
+2. The Worker caches that JSON in Cloudflare KV for 30 seconds, so many opens do not hit Google's per-minute quota.
+3. The phone stores the JSON in IndexedDB and renders from it. On open, and every 60 seconds while visible, it asks for changes.
+4. Before a known dead zone (Milford, flights), the app shows "Saved for offline" once the full trip, including maps for the day, is stored.
+
+**Writing**
+
+1. Every edit becomes a small change record: trip, tab, row ID, column, new value, old value, who, when.
+2. Records go into an outbox in IndexedDB first, so nothing is lost if the phone is offline or closes.
+3. When online, the outbox sends to the Worker, which finds the row by ID and writes the cells plus `Updated at` and `Updated by`.
+4. New rows (expenses, new items) are appended with an ID made on the phone (`ex-` plus a short random code), so offline adds never collide.
+
+**Conflicts** (rare with two people, but Claude edits too)
+
+- Rule: per cell, the change wins only if the cell still holds the old value it was based on. Otherwise the Worker rejects that one cell.
+- A rejected cell shows a small banner on the item: "Sam changed this to 14:00. Keep theirs / use mine."
+- Ticks (Done, Booked) always merge: a tick from either person wins.
+- Edits made directly in the sheet (by you or Claude) simply arrive on the next refresh.
+
+**Limits to respect**
+
+- Google Sheets API has per-minute request quotas; batching plus KV caching keeps two users and Claude far below them.
+- Sheets is not a fast database. Up to a few thousand rows per trip is comfortable, which is far beyond any trip.
+
+## Security and privacy
+
+The trip sheet holds names, dates, locations and confirmation numbers, so it is never published to the web and only two people plus the app can reach it.
+
+- **Login:** Sign in with Google, enforced by Cloudflare Access (Google as the identity provider) in front of the whole app and API at tandem.example.com, allowing only Parth's and Sam's Google accounts. Nobody else can even load the page.
+- **Sheet access:** a Google service account that is shared on the trip sheets only (Editor on those files, nothing else in Drive). Its key lives in Worker secrets, never in the app code or the repo.
+- **No "publish to web" or public CSV links.** Ever.
+- **What never goes in the sheet:** passport numbers, card numbers, visa document numbers, passwords. Confirmation numbers and addresses are fine.
+- **On the phone:** the offline copy sits in the browser's storage for this site only; signing out clears it.
+- **Claude's access** is through your own Google connector, governed by your Google account, separate from the app's service account.
+- **Open source safely:** the repo contains no trip data and no secrets; a sample trip sheet with fake data ships as the template.
+
+## Tech stack
+
+Chosen so Claude can build and maintain almost all of it, it costs nothing to run at our scale, and every piece is replaceable.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| App | React + TypeScript + Vite | Most common stack; Claude writes it fluently |
+| Styling | Tailwind CSS | Fast, consistent, easy dark mode |
+| Offline | Service worker (Workbox) + IndexedDB (Dexie) | Proven PWA offline pattern |
+| Hosting | Cloudflare Pages | Free, global, fast on mobile networks; custom domain tandem.example.com |
+| API | Cloudflare Worker (Hono) | Talks to Sheets API, applies writes, hosts the MCP server later |
+| Cache | Cloudflare KV | 30-second trip cache |
+| Auth | Cloudflare Access | Google sign-in, 2-account allowlist, no auth code to write. Fallback: Clerk, if Access is awkward in the installed iPhone app or Tandem opens to other users |
+| Data | Google Sheets API v4 via service account | The sheet stays the source of truth |
+| Maps | Apple Maps or Google Maps links; OpenStreetMap tiles for the in-app map | No paid map API |
+| Weather | Open-Meteo | Free, no key |
+| Code | Private GitHub repo first, open-sourced later | Decide licence before going public |
+| Tests | Vitest for validation rules; Playwright for the airplane-mode test | Rules are the logic most worth testing |
+
+## Trip intake questionnaire
+
+Claude asks these at the start of every new trip, a few at a time, and writes each answer into the sheet; they are the questions that shaped the NZ plan, plus the ones we learned mattered. Answers that rarely change (passports, home airports, adrenaline limits) are saved once as a traveller profile and only confirmed next time.
+
+| # | Area | Question | Why it matters | Lands in |
+| --- | --- | --- | --- | --- |
+| 1 | Basics | Who is travelling, and what is the occasion (honeymoon, anniversary, birthday)? | Occasion drives special dinners, room upgrades, "tell them it's your honeymoon" notes | Trip |
+| 2 | Basics | Exact or flexible dates? Any fixed days you cannot move? | Fixed points anchor the route | Trip, Days |
+| 3 | Basics | Where are you flying from and back to? Same airport both ways? | Out of one city, home to another | Flights |
+| 4 | Documents | Which passports does each traveller hold, and where are you resident? | Visa vs eTA (Indian passports need a full NZ visa) and deadlines | Checklist, Bookings |
+| 5 | Documents | Passport expiry dates (month and year only)? Re-entry documents needed? | Validity rules; never store the numbers | Checklist |
+| 6 | Money | Total budget, or comfort level per night and per activity? Splurge where? | Value vs Splurge picks; where the big dinners go | Stays, Overview |
+| 7 | Money | Prefer refundable bookings even at a higher price? | Booking choices and cancel-by dates | Bookings |
+| 8 | Pace | How many bases, and how many nights minimum per base? | NZ: 1-night hops early, 3-night bases later | Days, Stays |
+| 9 | Pace | Early starts OK? Latest you want to be out? | 05:30 dolphin swims, 22:00 stargazing | Itinerary |
+| 10 | Pace | How many Hard days in a row before you want a slow day? | Energy column and pacing checks | Itinerary |
+| 11 | Interests | Make a wishlist: Must, Maybe, Skip. Anything you have always wanted to do there? | The Wishlist tab is the contract | Wishlist |
+| 12 | Interests | Adrenaline: what's in and what's out? (bungy, swings, rafting, canyoning, skydiving, helicopters, small planes, jet boats) | NZ: bungy yes; no helicopters, planes or jet boats | Wishlist |
+| 13 | Interests | Hikes: how long, how steep, and what kind of payoff (views, waterfalls, swims, glaciers)? | NZ: long scenic hikes with waterfall dips | Itinerary |
+| 14 | Interests | Water: swimming ability, comfort in cold water, seasickness? | Rafting needs a 25 m swim; boat days need tablets | Itinerary, Checklist |
+| 15 | Interests | Wildlife, stargazing, food, wine, culture, photography: rank them | Picks between similar options | Itinerary |
+| 16 | Stays | What makes a stay perfect? (views, hot tub, adults only, kitchen, walkable, design) | NZ: views, hot tubs, adults-only | Stays |
+| 17 | Stays | Hotels, lodges, B&Bs, whole homes: any you avoid? | Search filters | Stays |
+| 18 | Food | Dietary needs, allergies, foods you are excited to try? | Restaurant picks; local favourites | Itinerary |
+| 19 | Food | How many special dinners, and how fancy (Michelin, chef's table, view)? | NZ: Nest at sunset, Amisfield | Itinerary, Bookings |
+| 20 | Getting around | Will you drive? Comfortable on the other side of the road, on gravel, at night? Licence type? | Rental, one-way fees, route choices | Itinerary, Checklist |
+| 21 | Getting around | Longest drive you will accept in one day? Who drives? | NZ: 5 h Kaikōura to Tekapo was the max | Days |
+| 22 | Weather | Which items need a weather backup day, and which can just be skipped? | Plan B column; Milford backup day | Itinerary |
+| 23 | Timing | Any public holidays, festivals, moon phase or season effects to plan around? | Waitangi Day surcharges, full moon at Tekapo | Days |
+| 24 | Bookings | Which items sell out and must be booked first? | Priority and Book by | Bookings |
+| 25 | Prep | Travel insurance: which activities must it cover? | World Nomads covers bungy, canyoning, rafting | Checklist |
+| 26 | Prep | Phone plan, offline maps, cards without foreign fees, power adapters? | Before-you-go checklist | Checklist |
+| 27 | Gear | Cameras and mounts, hiking gear, swimwear, layers you will bring? | Packing list | Checklist |
+| 28 | Style | Do you want every hour planned, or anchors plus free time? | How dense each day is | Itinerary |
+| 29 | After | Do you want a trip log afterwards (photos, journal, what you spent)? | Expenses and archive features | Expenses |
+| 30 | Sharing | Who else should see the plan (family, friends meeting you)? | Read-only share link | Trip |
+
+## Milestones and timeline
+
+Four milestones land the MVP by 10 Jan 2027, leaving 12 days of buffer before the first flight; reuse features come after the trip.
+
+&#91;embedded content: build plan · 4 milestones before the trip\]
+
+| Milestone | Delivers | Done when |
+| --- | --- | --- |
+| M0 Format and migration | Trip Sheet Format v1, template sheet, NZ sheet migrated on a copy, playbook for Claude | Copy passes a manual check against the format |
+| M1 Read-only app | Login, Today, Trip, Bookings, Stays, Budget, installable on both iPhones | Both phones show the full trip from the home screen |
+| M2 Edit, offline, sync | Ticks, edits, outbox, offline cache, conflict banner | Airplane-mode and two-person tests pass |
+| M3 Checks and field test | Health checks, Plan B swap, polish; a weekend trip run on the app | All acceptance tests pass |
+| v1 Reuse and MCP | Trips list, new trip from template, expenses, MCP server | A second trip is created by Claude end to end |
+
+## Acceptance tests
+
+The MVP is done when every test below passes on both iPhones and a laptop, using the real NZ sheet.
+
+- [ ] **Airplane mode:** turn on airplane mode, kill the app, reopen from the home screen. Today, Trip, Bookings and Stays all load with full detail.
+- [ ] **Offline edit:** in airplane mode, tick 3 items Done and edit one time. Turn signal back on; all 4 changes appear in the sheet within 1 minute with Updated by set.
+- [ ] **Two people:** Parth and Sam edit different fields of the same item at the same time; both changes land.
+- [ ] **Conflict:** both change the same time field; the second person sees the conflict banner and can choose.
+- [ ] **Claude round trip:** Claude adds an item through the Sheets connector; it appears in the app within 1 minute. Ticking it in the app is visible to Claude on its next read.
+- [ ] **Health checks:** on an unfixed copy of the NZ sheet, the app flags the Day 2 overlap, the Day 3 date mismatch, the Day 9 mismatch and the missing dolphin time.
+- [ ] **Format tolerance:** add a new custom column to Itinerary in the sheet; the app keeps working and ignores it.
+- [ ] **Login:** a third email cannot load the app or the API.
+- [ ] **Speed:** Today view opens in under 2 seconds from the home screen on 4G.
+- [ ] **Reuse:** copy the template, register a fake second trip, and it appears on the trips list with no code change.
+
+## Decision log
+
+Every real decision gets a row here, newest first, so future-us and Claude know why things are the way they are.
+
+| Date | Decision | Why | Alternatives rejected |
+| --- | --- | --- | --- |
+| 1 Nov 2026 | Claude Code does M0 (sheet migration) as well as the app | Claude Code has access to the sheet | Doing M0 in claude.ai chat |
+| 1 Nov 2026 | Migrate a copy of the NZ sheet first, then switch | Live plan stays safe during migration | Migrating in place |
+| 1 Nov 2026 | Domain: tandem.example.com | Parth's own domain; easy to remember | Free pages.dev address |
+| 1 Nov 2026 | Sign in with Google via Cloudflare Access (Google identity provider) | Google login with zero auth code, protects app and API at the edge, free | Clerk (kept as fallback: better in-app login UI, needed if Tandem opens to other users), email codes |
+| 1 Nov 2026 | Name: Tandem | Built for two people planning and travelling together | Daypack, Itinerow, Rowtrip, Plan B |
+| 1 Nov 2026 | MVP must be field-tested by 10 Jan 2027 | Leaves 12 days of buffer before the first flight | Building during the trip |
+| 1 Nov 2026 | Claude builds most of the code; Parth reviews and owns | Parth is happy to invest time with Claude doing the build | Hiring out, no-code |
+| 1 Nov 2026 | Host on Cloudflare (Pages, Worker, KV, Access) | Free, reliable while we are abroad, built-in private login | Mac mini via Tailscale (fails if the home machine goes down mid-trip) |
+| 1 Nov 2026 | Installable web app (PWA), not a native iOS app | Both on iPhone but prefer web; one codebase for phone and laptop | Native Swift app, Expo |
+| 1 Nov 2026 | Define Trip Sheet Format v1 with stable IDs | Lets the sheet act as a database and survive edits by people and Claude | Row-number addressing |
+| 1 Nov 2026 | Google Sheets stays the source of truth | Keeps planning flexible and keeps Claude's Sheets connector working | Moving data to a database (D1, Postgres) |
+| 1 Nov 2026 | Build our own app instead of adopting TREK, TripIt, Wanderlog or Tineo | None can hold our sheet's structure (Plan B, Energy, pick toggles, deadlines) | TREK self-hosted, AppSheet or Glide |
+| 1 Nov 2026 | Reusable system for future trips, not a one-off | Worth building properly once | NZ-only quick view |
+
+## Open questions
+
+- [ ] App name: decided, Tandem.
+- [ ] Migrate in place or a copy: decided, a copy first.
+- [ ] Which Google account owns the template and trip sheets: personal Gmail or a shared one for both of you?
+- [ ] Domain: decided, tandem.example.com. Is example.com's DNS on Cloudflare? (Access needs the domain on Cloudflare.)
+- [ ] Should Sam get full edit rights in the app from day one, or start with ticks only?
+- [ ] Licence when open-sourcing: MIT (anyone can reuse freely) or AGPL (changes must stay open)?
+- [ ] Expenses: track who paid, to settle up later, or just totals?
+- [ ] Should the app send reminders (booking deadlines, check-in times)? iPhone web push works only for installed web apps.
+- [ ] Is the Flights tab worth keeping in the sheet, or should flights live only in Itinerary rows with Kind = Flight?
+
+## Changelog
+
+| Date | Version | Change |
+| --- | --- | --- |
+| 1 Nov 2026 | 0.2 | Named Tandem; Google sign-in via Cloudflare Access; domain tandem.example.com; migrate a copy first; Claude Code owns M0 |
+| 1 Nov 2026 | 0.1 | First draft: architecture, Trip Sheet Format v1, features, validation rules, intake questionnaire, milestones, decision log |

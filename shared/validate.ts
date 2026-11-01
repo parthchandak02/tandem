@@ -1,0 +1,331 @@
+// The health checks. One function per rule so each can be tested against the problem it was
+// written for. Same rules for the app and for Claude (via check_trip or the playbook).
+
+import { computeBudget } from './budget'
+import { itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
+import type { Item, Trip } from './trip'
+
+export interface Problem {
+  rule: string
+  level: 'error' | 'warning'
+  message: string
+  day?: number
+  ids: string[]
+}
+
+type Rule = (trip: Trip, today: string) => Problem[]
+
+const byDay = (trip: Trip) => {
+  const map = new Map<number, Item[]>()
+  for (const i of trip.items) {
+    if (!map.has(i.day)) map.set(i.day, [])
+    map.get(i.day)!.push(i)
+  }
+  return [...map.entries()].sort((a, b) => a[0] - b[0])
+}
+
+const short = (i: Item) => (i.plan.length > 44 ? `${i.plan.slice(0, 42)}...` : i.plan)
+
+const overlaps: Rule = (trip) => {
+  const out: Problem[] = []
+  for (const [day, items] of byDay(trip)) {
+    const timed = items
+      .filter((i) => i.start && isActive(i) && i.status !== 'Optional')
+      .map((i) => ({ i, s: itemStart(trip, i), e: itemEnd(trip, i) }))
+      .filter((x): x is { i: Item; s: number; e: number } => x.s !== null && x.e !== null)
+      .sort((a, b) => a.s - b.s)
+    for (let a = 0; a < timed.length; a++) {
+      for (let b = a + 1; b < timed.length; b++) {
+        if (timed[b].s < timed[a].e) {
+          out.push({
+            rule: 'overlap',
+            level: 'error',
+            day,
+            ids: [timed[a].i.id, timed[b].i.id],
+            message: `Day ${day}: "${short(timed[a].i)}" (${timed[a].i.start}) overlaps "${short(timed[b].i)}" (${timed[b].i.start})`,
+          })
+        }
+      }
+    }
+  }
+  return out
+}
+
+const outOfOrder: Rule = (trip) => {
+  const out: Problem[] = []
+  for (const [day, items] of byDay(trip)) {
+    let prev: Item | null = null
+    for (const i of items) {
+      if (!i.start) continue
+      if (prev && (startMinutes(i) as number) < (startMinutes(prev) as number)) {
+        out.push({
+          rule: 'order',
+          level: 'warning',
+          day,
+          ids: [prev.id, i.id],
+          message: `Day ${day}: ${i.start} "${short(i)}" is listed after ${prev.start} "${short(prev)}"`,
+        })
+      }
+      prev = i
+    }
+  }
+  return out
+}
+
+const missingStart: Rule = (trip) =>
+  trip.items
+    .filter((i) => (i.status === 'Booked' || i.status === 'To book') && !i.start)
+    .map((i) => ({
+      rule: 'no-start',
+      level: 'error' as const,
+      day: i.day,
+      ids: [i.id],
+      message: `Day ${i.day}: "${short(i)}" is ${i.status} with no Start time`,
+    }))
+
+const dateMismatch: Rule = (trip) => {
+  const dates = new Map(trip.days.map((d) => [d.day, d.date]))
+  return trip.items
+    .filter((i) => i.date && dates.get(i.day) && dates.get(i.day) !== i.date)
+    .map((i) => ({
+      rule: 'date-mismatch',
+      level: 'error' as const,
+      day: i.day,
+      ids: [i.id],
+      message: `Day ${i.day} is ${dates.get(i.day)} but "${short(i)}" is dated ${i.date}`,
+    }))
+}
+
+const CHEAP_KINDS = new Set(['Meal', 'Free time'])
+const CHEAP_LIMIT = 300
+
+const costDisagrees: Rule = (trip) =>
+  trip.items
+    .filter((i) => CHEAP_KINDS.has(i.kind) && (i.costPerPerson ?? 0) > CHEAP_LIMIT)
+    .map((i) => ({
+      rule: 'cost-mismatch',
+      level: 'warning' as const,
+      day: i.day,
+      ids: [i.id],
+      message: `Day ${i.day}: "${short(i)}" is a ${i.kind} at ${i.costPerPerson} per person, so the row may hold another item's cost`,
+    }))
+
+// Two-word capitalised names ("Point Kean") plus Maps URLs. Where alone is too coarse: two honest
+// stops can share "Kaikōura Peninsula".
+const names = (i: Item) => {
+  const words = i.plan.match(/\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)+/gu) ?? []
+  const set = new Set(words.map((w) => w.toLowerCase()))
+  if (i.mapsUrl) set.add(i.mapsUrl)
+  return set
+}
+
+const samePlaceTwice: Rule = (trip) => {
+  const out: Problem[] = []
+  for (const [day, items] of byDay(trip)) {
+    const stops = items.filter((i) => isActive(i) && i.kind !== 'Drive' && i.kind !== 'Flight')
+    for (let a = 0; a < stops.length; a++) {
+      for (let b = a + 1; b < stops.length; b++) {
+        const left = names(stops[a])
+        const shared = [...names(stops[b])].find((n) => left.has(n))
+        if (shared) {
+          out.push({
+            rule: 'same-place',
+            level: 'warning',
+            day,
+            ids: [stops[a].id, stops[b].id],
+            message: `Day ${day}: "${short(stops[a])}" and "${short(stops[b])}" are at the same place`,
+          })
+        }
+      }
+    }
+  }
+  return out
+}
+
+const toBookUnlinked: Rule = (trip) => {
+  const bookings = new Map(trip.bookings.map((b) => [b.id, b]))
+  const linked = new Set(trip.bookings.flatMap((b) => b.itemIds))
+  return trip.items
+    .filter((i) => i.status === 'To book' && !bookings.has(i.bookingId) && !linked.has(i.id))
+    .map((i) => ({
+      rule: 'no-booking-row',
+      level: 'warning' as const,
+      day: i.day,
+      ids: [i.id],
+      message: `Day ${i.day}: "${short(i)}" is To book but has no Bookings row`,
+    }))
+}
+
+const deadlines: Rule = (trip, today) => {
+  const limit = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10)
+  return trip.bookings
+    .filter((b) => !b.booked && b.bookBy && b.bookBy <= limit)
+    .map((b) => ({
+      rule: 'deadline',
+      level: 'error' as const,
+      ids: [b.id],
+      message: `${b.what}: book by ${b.bookBy}${b.bookBy < today ? ' has passed' : ' is within 7 days'}`,
+    }))
+}
+
+const eachNight = (from: string, to: string) => {
+  const out: string[] = []
+  for (let t = Date.parse(from); t < Date.parse(to); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10))
+  return out
+}
+
+const NO_STAY = new Set(['transit', 'none'])
+
+const nightGaps: Rule = (trip) => {
+  if (!trip.startDate || !trip.endDate) return []
+  const picks = trip.stays.filter((s) => s.pick === 'Pick')
+  const transit = new Set(trip.days.filter((d) => NO_STAY.has(d.nightAt.toLowerCase())).map((d) => d.date))
+  return eachNight(trip.startDate, trip.endDate)
+    .filter((n) => !transit.has(n) && !picks.some((s) => s.checkIn <= n && n < s.checkOut))
+    .map((n) => ({
+      rule: 'no-stay',
+      level: 'error' as const,
+      day: trip.days.find((d) => d.date === n)?.day,
+      ids: [],
+      message: `Night of ${n} has no stay marked Pick`,
+    }))
+}
+
+const doublePicks: Rule = (trip) => {
+  const out: Problem[] = []
+  const picks = trip.stays.filter((s) => s.pick === 'Pick' && s.checkIn && s.checkOut)
+  const seen = new Map<string, string>()
+  for (const s of picks) {
+    for (const n of eachNight(s.checkIn, s.checkOut)) {
+      const key = `${s.base}|${n}`
+      const other = seen.get(key)
+      if (other) {
+        out.push({ rule: 'double-pick', level: 'error', ids: [other, s.id], message: `${s.base}: more than one Pick for the night of ${n}` })
+      }
+      seen.set(key, s.id)
+    }
+  }
+  return out
+}
+
+const requiredColumns: Rule = (trip) => {
+  const out: Problem[] = []
+  for (const i of trip.items) {
+    const missing = [!Number.isFinite(i.day) && 'Day', !i.plan && 'Plan', !i.status && 'Status'].filter(Boolean)
+    if (missing.length) {
+      out.push({
+        rule: 'required',
+        level: 'error',
+        day: Number.isFinite(i.day) ? i.day : undefined,
+        ids: [i.id],
+        message: `${i.id} "${short(i)}" is missing ${missing.join(', ')}`,
+      })
+    }
+  }
+  for (const o of trip.doc.orphans) {
+    out.push({ rule: 'required', level: 'error', ids: [], message: `${o.tab} row ${o.row} has no ID: ${o.text}` })
+  }
+  return out
+}
+
+const hardStreak: Rule = (trip) => {
+  const hard = new Set(
+    trip.items.filter((i) => i.energy === 'Hard' && isActive(i) && i.status !== 'Optional').map((i) => i.day),
+  )
+  const out: Problem[] = []
+  const days = trip.days.map((d) => d.day)
+  let run: number[] = []
+  const flush = () => {
+    if (run.length >= 3) {
+      out.push({
+        rule: 'hard-streak',
+        level: 'warning',
+        day: run[0],
+        ids: [],
+        message: `${run.length} Hard days in a row: Day ${run[0]} to Day ${run[run.length - 1]}`,
+      })
+    }
+    run = []
+  }
+  for (const d of days) {
+    if (hard.has(d)) run.push(d)
+    else flush()
+  }
+  flush()
+  return out
+}
+
+const longDriveHard: Rule = (trip) => {
+  const out: Problem[] = []
+  for (const [day, items] of byDay(trip)) {
+    const active = items.filter((i) => isActive(i) && i.status !== 'Optional')
+    const drive = active.find((i) => {
+      if (i.kind !== 'Drive') return false
+      const s = itemStart(trip, i)
+      const e = itemEnd(trip, i)
+      return s !== null && e !== null && e - s > 4 * 3600_000
+    })
+    const hard = active.find((i) => i.energy === 'Hard')
+    if (drive && hard) {
+      out.push({
+        rule: 'drive-hard',
+        level: 'warning',
+        day,
+        ids: [drive.id, hard.id],
+        message: `Day ${day}: long drive on the same day as "${short(hard)}"`,
+      })
+    }
+  }
+  return out
+}
+
+const flightMismatch: Rule = (trip) => {
+  const flightItems = trip.items.filter((i) => i.kind === 'Flight' && i.status !== 'Skip')
+  const out: Problem[] = []
+  const matches = (i: Item, number: string) => i.plan.toUpperCase().replace(/\s/g, '').includes(number)
+  for (const leg of trip.flights) {
+    const number = leg.flightNumber.toUpperCase().replace(/\s/g, '')
+    const item = flightItems.find((i) => matches(i, number))
+    if (!item) {
+      out.push({ rule: 'flight-mismatch', level: 'error', ids: [leg.id], message: `Flight ${leg.flightNumber} has no Itinerary item` })
+    } else if (leg.depart && itemDate(trip, item) !== leg.depart.slice(0, 10)) {
+      out.push({
+        rule: 'flight-mismatch',
+        level: 'error',
+        day: item.day,
+        ids: [leg.id, item.id],
+        message: `Flight ${leg.flightNumber} departs ${leg.depart.slice(0, 10)} but its item is dated ${itemDate(trip, item)}`,
+      })
+    }
+  }
+  for (const i of flightItems) {
+    if (!trip.flights.some((f) => matches(i, f.flightNumber.toUpperCase().replace(/\s/g, '')))) {
+      out.push({ rule: 'flight-mismatch', level: 'error', day: i.day, ids: [i.id], message: `Day ${i.day}: "${short(i)}" has no leg on the Flights tab` })
+    }
+  }
+  return out
+}
+
+const budgetDrift: Rule = (trip) => {
+  const sheet = trip.doc.overviewTotal
+  if (sheet === null || sheet === 0) return []
+  const app = computeBudget(trip).total.local
+  if (Math.abs(app - sheet) / sheet <= 0.01) return []
+  return [{
+    rule: 'budget-drift',
+    level: 'warning',
+    ids: [],
+    message: `Overview total is ${Math.round(sheet)} but the raw tabs add up to ${app}`,
+  }]
+}
+
+export const RULES: Rule[] = [
+  overlaps, outOfOrder, missingStart, dateMismatch, costDisagrees, samePlaceTwice, toBookUnlinked,
+  deadlines, nightGaps, doublePicks, requiredColumns, hardStreak, longDriveHard, flightMismatch,
+  budgetDrift,
+]
+
+export function validate(trip: Trip, today: string): Problem[] {
+  const problems = RULES.flatMap((r) => r(trip, today))
+  return problems.sort((a, b) => Number(a.level === 'warning') - Number(b.level === 'warning') || (a.day ?? 99) - (b.day ?? 99))
+}
