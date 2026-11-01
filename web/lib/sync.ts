@@ -1,0 +1,131 @@
+// Moves changes between the phone and the server. Nothing here blocks the UI.
+import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/changes'
+import type { Row } from '../../shared/doc'
+import type { DataTab } from '../../shared/format'
+import { db, getPref, setPref, type StoredDoc } from './db'
+
+export type NetState = 'online' | 'offline' | 'password'
+
+let state: NetState = navigator.onLine ? 'online' : 'offline'
+const listeners = new Set<() => void>()
+const setState = (next: NetState) => {
+  if (next !== state) {
+    state = next
+    listeners.forEach((l) => l())
+  }
+}
+export const netState = () => state
+export const onNetState = (fn: () => void) => {
+  listeners.add(fn)
+  return () => void listeners.delete(fn)
+}
+
+async function call(path: string, init?: RequestInit): Promise<Response | null> {
+  try {
+    const res = await fetch(path, { ...init, cache: 'no-store', credentials: 'same-origin' })
+    // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
+    setState(res.status === 401 ? 'password' : 'online')
+    return res.status === 401 ? null : res
+  } catch {
+    setState('offline')
+    return null
+  }
+}
+
+export async function pickTrip(): Promise<string | null> {
+  const saved = await getPref('trip')
+  if (saved) return saved
+  const res = await call('/api/trips')
+  if (!res?.ok) return null
+  const trips = (await res.json()) as { id: string }[]
+  if (!trips[0]) return null
+  await setPref('trip', trips[0].id)
+  return trips[0].id
+}
+
+export async function refresh(tripId: string): Promise<void> {
+  const stored = await db.docs.get(tripId)
+  const res = await call(`/api/trips/${tripId}`, {
+    headers: stored ? { 'If-None-Match': `"${stored.version}"` } : {},
+  })
+  if (!res) return
+  const at = new Date().toISOString()
+  if (res.status === 304 && stored) await db.docs.put({ ...stored, fetchedAt: at })
+  else if (res.ok) await db.docs.put((await res.json()) as StoredDoc)
+  await setPref('lastSync', at)
+}
+
+let flushing = false
+
+export async function flush(tripId: string): Promise<void> {
+  if (flushing) return
+  flushing = true
+  try {
+    const who = (await getPref('who')) ?? 'App'
+    const changes = await db.outbox.where('at').above('').sortBy('at')
+    if (changes.length) {
+      const res = await call(`/api/trips/${tripId}/changes`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ who, changes }),
+      })
+      if (!res?.ok) return
+      const { results } = (await res.json()) as { results: ChangeResult[] }
+      await db.transaction('rw', db.outbox, db.conflicts, async () => {
+        for (const r of results) {
+          const change = changes.find((c) => c.id === r.id)
+          if (r.status === 'conflict' && change) {
+            await db.conflicts.put({ id: r.id, change, current: r.current ?? '', by: r.by ?? '' })
+          }
+          await db.outbox.delete(r.id)
+        }
+      })
+    }
+    await refresh(tripId)
+  } finally {
+    flushing = false
+  }
+}
+
+async function queue(change: Change) {
+  await db.outbox.put(change)
+  void flush(change.tripId)
+}
+
+export async function setCell(doc: StoredDoc, tab: DataTab, rowId: string, column: string, newValue: string) {
+  const queued = await db.outbox.toArray()
+  const current = overlay(doc, queued).tabs[tab].find((r) => r.ID === rowId)
+  await queue({
+    op: 'set',
+    id: crypto.randomUUID(),
+    tripId: doc.tripId,
+    tab,
+    rowId,
+    column,
+    newValue,
+    oldValue: current?.[column] ?? '',
+    at: new Date().toISOString(),
+  })
+}
+
+export async function addRow(tripId: string, tab: DataTab, row: Row) {
+  await queue({ op: 'add', id: crypto.randomUUID(), tripId, tab, rowId: newRowId(tab), row, at: new Date().toISOString() })
+}
+
+export function startSync(tripId: string): () => void {
+  const tick = () => {
+    if (document.visibilityState === 'visible') void flush(tripId)
+  }
+  tick()
+  const timer = setInterval(tick, 60_000)
+  window.addEventListener('online', tick)
+  document.addEventListener('visibilitychange', tick)
+  const off = () => setState('offline')
+  window.addEventListener('offline', off)
+  return () => {
+    clearInterval(timer)
+    window.removeEventListener('online', tick)
+    window.removeEventListener('offline', off)
+    document.removeEventListener('visibilitychange', tick)
+  }
+}

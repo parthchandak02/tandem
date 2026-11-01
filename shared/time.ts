@@ -145,7 +145,7 @@ export function countdown(ms: number): string {
   const mins = Math.max(0, Math.round(ms / 60_000))
   if (mins < 60) return `in ${mins} min`
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `in ${hours} h ${mins % 60} min`
+  if (hours < 24) return mins % 60 ? `in ${hours} h ${mins % 60} min` : `in ${hours} h`
   const days = Math.round(hours / 24)
   return `in ${days} day${days === 1 ? '' : 's'}`
 }
