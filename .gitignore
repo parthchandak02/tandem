@@ -9,3 +9,5 @@ dist/
 # Real trip data never enters the repo
 local/*
 !local/.gitkeep
+
+data/

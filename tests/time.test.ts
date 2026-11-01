@@ -55,6 +55,7 @@ describe('Today', () => {
   it('formats a countdown', () => {
     expect(countdown(25 * 60_000)).toBe('in 25 min')
     expect(countdown(90 * 60_000)).toBe('in 1 h 30 min')
+    expect(countdown(4 * 3_600_000)).toBe('in 4 h')
     expect(countdown(3 * 86_400_000)).toBe('in 3 days')
   })
 })

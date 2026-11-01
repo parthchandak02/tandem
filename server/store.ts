@@ -1,0 +1,156 @@
+// SQLite store. Plain tables and plain SQL, so this file is the only thing to change if Tandem
+// ever moves to D1. Each row keeps its cells as JSON, keyed by the same column names as the format.
+import { DatabaseSync } from 'node:sqlite'
+import { decide, type Change, type ChangeResult } from '../shared/changes'
+import type { Row, TripDoc } from '../shared/doc'
+import { DATA_TABS, type DataTab } from '../shared/format'
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS trips (
+  id TEXT PRIMARY KEY,
+  settings TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rows (
+  trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  tab TEXT NOT NULL,
+  id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  cells TEXT NOT NULL,
+  PRIMARY KEY (trip_id, tab, id)
+);
+`
+
+export interface TripSummary {
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+}
+
+export class Store {
+  private db: DatabaseSync
+
+  constructor(path: string) {
+    this.db = new DatabaseSync(path)
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+    this.db.exec(SCHEMA)
+  }
+
+  close() {
+    this.db.close()
+  }
+
+  private tx<T>(fn: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const out = fn()
+      this.db.exec('COMMIT')
+      return out
+    } catch (e) {
+      this.db.exec('ROLLBACK')
+      throw e
+    }
+  }
+
+  /** Replaces a whole trip. Used by the seed and by the one-time import. */
+  putTrip(id: string, settings: Record<string, string>, tabs: Record<DataTab, Row[]>, at: string) {
+    this.tx(() => {
+      this.db.prepare('DELETE FROM trips WHERE id = ?').run(id)
+      this.db.prepare('INSERT INTO trips (id, settings, updated_at) VALUES (?, ?, ?)').run(id, JSON.stringify(settings), at)
+      const insert = this.db.prepare('INSERT INTO rows (trip_id, tab, id, position, cells) VALUES (?, ?, ?, ?, ?)')
+      for (const tab of DATA_TABS) {
+        tabs[tab].forEach((row, i) => insert.run(id, tab, row.ID, i, JSON.stringify(row)))
+      }
+    })
+  }
+
+  listTrips(): TripSummary[] {
+    const rows = this.db.prepare('SELECT id, settings FROM trips').all() as { id: string; settings: string }[]
+    return rows
+      .map((r) => {
+        const s = JSON.parse(r.settings) as Record<string, string>
+        return { id: r.id, name: s['name'] ?? r.id, startDate: s['start date'] ?? '', endDate: s['end date'] ?? '' }
+      })
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+  }
+
+  version(tripId: string): number | null {
+    const row = this.db.prepare('SELECT version FROM trips WHERE id = ?').get(tripId) as { version: number } | undefined
+    return row?.version ?? null
+  }
+
+  getDoc(tripId: string, at: string): (TripDoc & { version: number }) | null {
+    const trip = this.db.prepare('SELECT settings, version FROM trips WHERE id = ?').get(tripId) as
+      | { settings: string; version: number }
+      | undefined
+    if (!trip) return null
+    const tabs = Object.fromEntries(DATA_TABS.map((t) => [t, [] as Row[]])) as Record<DataTab, Row[]>
+    const rows = this.db.prepare('SELECT tab, cells FROM rows WHERE trip_id = ? ORDER BY position').all(tripId) as {
+      tab: DataTab
+      cells: string
+    }[]
+    for (const r of rows) tabs[r.tab].push(JSON.parse(r.cells))
+    return {
+      tripId,
+      sheetId: '',
+      fetchedAt: at,
+      settings: JSON.parse(trip.settings),
+      tabs,
+      orphans: [],
+      overviewTotal: null,
+      missingTabs: [],
+      version: trip.version,
+    }
+  }
+
+  /** One transaction, so a check and its write can't interleave with another person's edit. */
+  applyChanges(tripId: string, who: string, changes: Change[]): { results: ChangeResult[]; version: number } | null {
+    if (this.version(tripId) === null) return null
+    return this.tx(() => {
+      const results: ChangeResult[] = []
+      let wrote = false
+      const read = this.db.prepare('SELECT cells FROM rows WHERE trip_id = ? AND tab = ? AND id = ?')
+      const update = this.db.prepare('UPDATE rows SET cells = ? WHERE trip_id = ? AND tab = ? AND id = ?')
+      const nextPos = this.db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rows WHERE trip_id = ? AND tab = ?')
+      const insert = this.db.prepare('INSERT INTO rows (trip_id, tab, id, position, cells) VALUES (?, ?, ?, ?, ?)')
+
+      for (const c of changes) {
+        const existing = read.get(tripId, c.tab, c.rowId) as { cells: string } | undefined
+        if (c.op === 'add') {
+          if (!existing) {
+            const { p } = nextPos.get(tripId, c.tab) as { p: number }
+            const row = { ...c.row, ID: c.rowId, 'Updated at': c.at, 'Updated by': who }
+            insert.run(tripId, c.tab, c.rowId, p, JSON.stringify(row))
+            wrote = true
+          }
+          results.push({ id: c.id, status: 'applied' })
+          continue
+        }
+        if (!existing) {
+          results.push({ id: c.id, status: 'missing' })
+          continue
+        }
+        const row = JSON.parse(existing.cells) as Row
+        const verdict = decide(c, row[c.column] ?? '')
+        if (verdict.write) {
+          row[c.column] = c.newValue
+          row['Updated at'] = c.at
+          row['Updated by'] = who
+          update.run(JSON.stringify(row), tripId, c.tab, c.rowId)
+          wrote = true
+        }
+        results.push(
+          verdict.status === 'conflict'
+            ? { id: c.id, status: 'conflict', current: row[c.column] ?? '', by: row['Updated by'] ?? '' }
+            : { id: c.id, status: verdict.status },
+        )
+      }
+      if (wrote) {
+        this.db.prepare('UPDATE trips SET version = version + 1, updated_at = ? WHERE id = ?').run(new Date().toISOString(), tripId)
+      }
+      return { results, version: this.version(tripId) as number }
+    })
+  }
+}

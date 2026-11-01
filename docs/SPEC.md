@@ -348,6 +348,10 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Decision | Why | Alternatives rejected |
 | --- | --- | --- | --- |
+| 1 Nov 2026 | Data lives in SQLite on the Mac mini; the app is the editor, no sheet backend. Replaces the Sheets source-of-truth, Cloudflare Worker, KV and Pages decisions below | Quickest to build: password gate, tunnel, launchd and deploy pattern already exist from Wedding Looks. Risk accepted: if the Mac mini goes down abroad, phones work offline but stop syncing. SQL stays plain so a later move to D1 is small | Cloudflare D1 (recommended at the time), Durable Objects, Firestore, Supabase, Turso, Sheets |
+| 1 Nov 2026 | Claude edits through MCP tools, built right after the first screens | With no sheet, Claude needs its own way in before the trip | Tools after the app; import files |
+| 1 Nov 2026 | Shared password via site-gate, and each phone picks a name once. Replaces Cloudflare Access | Same pattern as the other sites; to be strengthened later | Google sign-in, separate passwords |
+| 1 Nov 2026 | NZ data: keep planning in Richa's sheet, re-import at cutover, delete the Tandem copy afterwards | Live plan stays usable until the app is ready | Freezing the sheet |
 | 1 Nov 2026 | Claude Code does M0 (sheet migration) as well as the app | Claude Code has access to the sheet | Doing M0 in claude.ai chat |
 | 1 Nov 2026 | Migrate a copy of the NZ sheet first, then switch | Live plan stays safe during migration | Migrating in place |
 | 1 Nov 2026 | Domain: tandem.parthchandak.info | Parth's own domain; easy to remember | Free pages.dev address |
@@ -378,5 +382,6 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 1 Nov 2026 | 0.3 | Sheet backend replaced by SQLite on the Mac mini; site-gate password; MCP tools moved before the trip. Sections above that describe Sheets, Cloudflare Workers and Access are superseded |
 | 1 Nov 2026 | 0.2 | Named Tandem; Google sign-in via Cloudflare Access; domain tandem.parthchandak.info; migrate a copy first; Claude Code owns M0 |
 | 1 Nov 2026 | 0.1 | First draft: architecture, Trip Sheet Format v1, features, validation rules, intake questionnaire, milestones, decision log |
