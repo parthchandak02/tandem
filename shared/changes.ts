@@ -1,7 +1,7 @@
 // Change records: the only way the phone edits a trip. Queued offline, applied per cell on the server.
 
 import { canonical, type Row, type TripDoc } from './doc'
-import { ID_PREFIX, TICK_COLUMNS, type DataTab } from './format'
+import { ID_PREFIX, LIST_COLUMNS, TICK_COLUMNS, type DataTab } from './format'
 
 export interface SetChange {
   op: 'set'
@@ -39,8 +39,24 @@ export function newRowId(tab: DataTab, random = crypto.getRandomValues(new Uint3
   return `${ID_PREFIX[tab]}-${random.toString(36).padStart(6, '0').slice(-6)}`
 }
 
+export const parseList = (raw: string) => raw.split(',').map((v) => v.trim()).filter(Boolean)
+
+/** Applies only what this edit added or removed, so it can't undo the other person's vote. */
+export function mergeList(current: string, base: string, next: string): string {
+  const was = parseList(base)
+  const now = parseList(next)
+  const added = now.filter((v) => !was.includes(v))
+  const removed = was.filter((v) => !now.includes(v))
+  const kept = parseList(current).filter((v) => !removed.includes(v))
+  return [...kept, ...added.filter((v) => !kept.includes(v))].join(', ')
+}
+
 /** The per-cell rule from the spec, in one pure function the Worker and tests share. */
-export function decide(change: SetChange, currentRaw: string): { status: ResultStatus; write: boolean } {
+export function decide(change: SetChange, currentRaw: string): { status: ResultStatus; write: boolean; value?: string } {
+  if (LIST_COLUMNS.has(change.column)) {
+    const value = mergeList(currentRaw, change.oldValue, change.newValue)
+    return { status: 'applied', write: value !== currentRaw, value }
+  }
   const current = canonical(change.column, currentRaw)
   const next = canonical(change.column, change.newValue)
   const base = canonical(change.column, change.oldValue)

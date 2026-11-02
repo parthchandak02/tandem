@@ -1,0 +1,80 @@
+// Swiping cards away, voting on stays, logging spending and filling in the wallet.
+// Run against a throwaway server: PORT=8796 node e2e/cards.mjs
+import { chromium } from 'playwright'
+const base = `http://127.0.0.1:${process.env.PORT ?? 8796}`
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`); if (!ok) process.exitCode = 1 }
+const doc = async () => (await fetch(`${base}/api/trips/sample`)).json()
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+const page = await ctx.newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+const fling = async (locator, dx) => {
+  await page.waitForTimeout(500) // The sheet is still sliding up until now.
+  const box = await locator.boundingBox()
+  const y = box.y + 60
+  await page.mouse.move(box.x + box.width / 2, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 + (dx * i) / 8, y)
+  await page.mouse.up()
+  await page.waitForTimeout(650)
+}
+
+await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Today`)
+await page.getByRole('button', { name: 'Alex' }).click()
+await page.getByRole('link', { name: 'Wallet' }).waitFor()
+await page.locator('.ticket button').first().click()
+const dialog = page.getByRole('dialog')
+await dialog.waitFor()
+await dialog.getByText('swipe right when done').waitFor()
+const first = await dialog.getByRole('article').getAttribute('aria-label')
+await fling(dialog.getByRole('article'), 150)
+await page.waitForTimeout(500)
+let d = await doc()
+check('a swipe right finishes the card', d.tabs.Itinerary.find((r) => r.Plan === first)?.Done === 'TRUE', first)
+const second = await dialog.getByRole('article').getAttribute('aria-label').catch(() => null)
+check('the next card takes its place', second && second !== first, second)
+if (second) {
+  await dialog.getByRole('button', { name: 'Done. Undo' }).click()
+  await page.waitForTimeout(500)
+  d = await doc()
+  check('undo brings it back', d.tabs.Itinerary.find((r) => r.Plan === first)?.Done !== 'TRUE')
+  await fling(dialog.getByRole('article'), 40)
+  check('a short drag springs back', (await dialog.getByRole('article').getAttribute('aria-label')) === second)
+  await fling(dialog.getByRole('article'), -150)
+  d = await doc()
+  check('a swipe left moves on without finishing', d.tabs.Itinerary.find((r) => r.Plan === second)?.Done !== 'TRUE')
+}
+await page.keyboard.press('Escape')
+await page.waitForTimeout(350)
+
+await page.getByRole('button', { name: 'Plan', exact: true }).first().click().catch(() => {})
+await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Decide`)
+await page.getByRole('heading', { name: 'Decide' }).waitFor()
+await page.getByRole('button', { name: 'Vote', exact: true }).first().click()
+await page.getByRole('button', { name: 'Your vote' }).first().waitFor()
+await page.waitForTimeout(500)
+d = await doc()
+check('a vote reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'))
+await page.screenshot({ path: 'local/shots/decide-sample.png' })
+
+await page.getByRole('link', { name: 'Money' }).click()
+await page.getByRole('button', { name: 'Log spending' }).click()
+await page.getByLabel('What for').fill('Ramen')
+await page.getByLabel('Amount').fill('3000')
+await page.getByRole('button', { name: 'Save' }).click()
+await page.getByRole('region', { name: 'Spending' }).getByText('Ramen').waitFor()
+check('spending is logged', true)
+check('the split updates', await page.getByRole('region', { name: 'Even up' }).getByText('owes Alex').isVisible())
+
+await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Wallet`)
+await page.getByRole('heading', { name: 'Wallet' }).waitFor()
+const box = page.getByRole('textbox').first()
+const label = await box.getAttribute('aria-label')
+await box.fill('ABC123')
+await box.blur()
+await page.waitForTimeout(600)
+d = await doc()
+check('a confirmation saves', JSON.stringify(d.tabs).includes('ABC123'), label)
+check('no page errors', !errors.length, errors.join('; '))
+await browser.close()

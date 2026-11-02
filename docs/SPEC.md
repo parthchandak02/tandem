@@ -362,6 +362,9 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | Claude builds most of the code; Parth reviews and owns | Parth is happy to invest time with Claude doing the build | Hiring out, no-code |
 | 1 Nov 2026 | Host on Cloudflare (Pages, Worker, KV, Access) | Free, reliable while we are abroad, built-in private login | Mac mini via Tailscale (fails if the home machine goes down mid-trip) |
 | 1 Nov 2026 | Trail Map look, with a sepia version as dark mode; Fraunces and DM Mono in both | National park poster feel, strong in daylight; dark mode follows the phone. Night Sky was tried first and dropped because it read as a different app | Big Poster, Glacier, Sunset Pop |
+| 1 Nov 2026 | Swiping cards on the trip: right finishes, left is later, with Undo; while planning a swipe only browses | Finishing a task should feel physical, and a stray swipe while planning shouldn't tick anything | Scroll paging |
+| 1 Nov 2026 | New Decide tab for stay votes; one vote per stop; agreeing on another stay moves the nights and the booking | Planning needs a single place for what is still open | Separate Stays tab |
+| 1 Nov 2026 | Money and Wallet built; shared spending splits equally | Equal split is the default for two people | Per-expense splits |
 | 1 Nov 2026 | Wide screens get their own layout from 768 px: full map with a docked panel, a side rail instead of the bottom bar, days as columns in Plan | The app is used on the web as well as on phones, so a phone column on a desktop wastes the screen | One narrow column everywhere |
 | 1 Nov 2026 | App icon is two peaks, a sun and two travellers on a trail; the Home Screen icon is embedded in the page | The site password covers icon files too, and a phone that can't fetch one shows a plain letter | Making icon files public |
 | 1 Nov 2026 | A 7 MB overview map (to zoom 10) ships inside the app; the 179 MB file stays an opt-in save | The map is never blank with no signal, on any phone, before anyone saves anything | Requiring the full save; building a native app first |
@@ -393,6 +396,7 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | Date | Version | Change |
 | --- | --- | --- |
 | 1 Nov 2026 | 0.5 | Trail Map look with sepia dark mode; built-in overview map; Claude connector with 14 tools; trip picker. This supersedes the tool table in How Claude works with the app |
+| 1 Nov 2026 | 0.6 | Swipe cards, Decide tab with votes, Money with evening up, Wallet, moving an item to another day, Votes column on Stays |
 | 1 Nov 2026 | 0.4 | Map-first redesign: Plan and Trip modes, Places tab, offline map file, road lines. Screens section above is superseded where it disagrees |
 | 1 Nov 2026 | 0.3 | Sheet backend replaced by SQLite on the Mac mini; site-gate password; MCP tools moved before the trip. Sections above that describe Sheets, Cloudflare Workers and Access are superseded |
 | 1 Nov 2026 | 0.2 | Named Tandem; Google sign-in via Cloudflare Access; domain tandem.parthchandak.info; migrate a copy first; Claude Code owns M0 |

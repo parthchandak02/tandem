@@ -43,7 +43,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
-    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', ...AUDIT,
+    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', 'Votes', ...AUDIT,
   ],
   Flights: [
     'ID', 'Flight number', 'Airline', 'From', 'To', 'Depart', 'Arrive', 'Seat', 'Confirmation',
@@ -60,6 +60,9 @@ export const COLUMNS: Record<DataTab, string[]> = {
 
 /** Tick columns always merge: a tick from either person wins. */
 export const TICK_COLUMNS = new Set(['Done', 'Booked'])
+
+/** Comma lists where each person edits only their own name, so two edits combine. */
+export const LIST_COLUMNS = new Set(['Votes'])
 
 export const COLUMN_TYPES: Record<string, 'date' | 'time' | 'number' | 'bool' | 'text'> = {
   Date: 'date',

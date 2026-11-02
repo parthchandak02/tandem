@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { choosePick } from '../shared/decide'
 import { autoMode, type Mode } from '../shared/map'
+import type { Pass } from '../shared/wallet'
 import { agoLabel } from '../shared/time'
 import type { Day, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
@@ -9,12 +11,15 @@ import { useNet, useNow, useTrip } from './lib/useTrip'
 import { Icon } from './components/Icon'
 import { MapHome, type MapActions } from './screens/MapHome'
 import { Today } from './screens/Today'
+import { Decide, type DecideActions } from './screens/Decide'
+import { Money } from './screens/Money'
 import { Trip } from './screens/Trip'
+import { Wallet } from './screens/Wallet'
 
-// Each mode shows three tabs. All stay mounted, so a link or a mode flip never loses your place.
-const TABS = ['Map', 'Plan', 'Money', 'Today', 'Wallet']
-const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Money'], trip: ['Map', 'Today', 'Wallet'] }
-const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Money: 'money', Today: 'today', Wallet: 'wallet' }
+// Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
+const TABS = ['Map', 'Plan', 'Decide', 'Money', 'Today', 'Wallet']
+const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Decide', 'Money'], trip: ['Map', 'Today', 'Wallet', 'Money'] }
+const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Decide: 'stays', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'Map')
 
 function SyncPill({ synced, queued }: { synced: string | null; queued: number }) {
@@ -61,15 +66,6 @@ function ConflictBanner({ conflict, doc, who }: { conflict: Conflict; doc: Store
   )
 }
 
-function Soon({ name }: { name: string }) {
-  return (
-    <main className="pt-safe px-5">
-      <h1 className="mt-4 text-[44px] leading-none font-extrabold tracking-tight">{name}</h1>
-      <p className="font-hand mt-2 text-3xl text-teal">coming soon</p>
-    </main>
-  )
-}
-
 function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => void }) {
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-3 px-8">
@@ -85,6 +81,7 @@ function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => 
 }
 
 export function App() {
+  const [focus, setFocus] = useState<string | null>(null)
   const [tripId, setTripId] = useState<string | null>(null)
   const [who, setWho] = useState<string | null | undefined>(undefined)
   const { trip, doc, queued } = useTrip(tripId)
@@ -162,6 +159,32 @@ export function App() {
     },
   }
 
+  const decide: DecideActions = {
+    onBooked: actions.onBooked,
+    onChecklist: actions.onChecklist,
+    onVote: (stay) => {
+      // One vote per stop, so choosing a stay takes your vote off the others.
+      for (const s of trip.stays.filter((x) => x.base === stay.base)) {
+        const had = s.votes.includes(who)
+        const want = s.id === stay.id && !had
+        if (had !== want) void setCell(doc, 'Stays', s.id, 'Votes', (want ? [...s.votes, who] : s.votes.filter((v) => v !== who)).join(', '))
+      }
+    },
+    onChoose: (stay) => {
+      for (const e of choosePick(trip, stay)) void setCell(doc, e.tab, e.rowId, e.column, e.value)
+    },
+    onShow: (placeId) => {
+      setFocus(placeId)
+      location.hash = 'Map'
+    },
+  }
+  const confirm = (pass: Pass, code: string) => {
+    if (pass.bookingId) {
+      void setCell(doc, 'Bookings', pass.bookingId, 'Confirmation', code)
+      void setCell(doc, 'Bookings', pass.bookingId, 'Booked', 'TRUE')
+    } else if (pass.flightId) void setCell(doc, 'Flights', pass.flightId, 'Confirmation', code)
+  }
+
   return (
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
       <SyncPill synced={doc.fetchedAt} queued={queued} />
@@ -173,10 +196,12 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
-          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
-          {(t === 'Money' || t === 'Wallet') && <Soon name={t} />}
+          {t === 'Decide' && <Decide trip={trip} who={who} now={now} actions={decide} />}
+          {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={(e) => void addRow(doc.tripId, 'Expenses', e)} />}
+          {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} />}
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}

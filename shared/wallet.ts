@@ -1,0 +1,61 @@
+// Everything to show at a counter: flights, stays and bookings, in the order they happen.
+
+import { nights } from './budget'
+import { dayLabel } from './time'
+import type { Trip } from './trip'
+
+export interface Pass {
+  id: string
+  kind: 'Flight' | 'Stay' | 'Booking'
+  title: string
+  detail: string
+  /** ISO date when known, for ordering. */
+  when: string
+  whenLabel: string
+  booked: boolean
+  confirmation: string
+  bookingId: string
+  link: string
+  /** Where the confirmation is stored, when there is no booking row. */
+  flightId: string
+}
+
+const flightTime = (depart: string) => {
+  const [date, time] = depart.split(/[ T]/)
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? [dayLabel(date), time?.slice(0, 5)].filter(Boolean).join(', ') : depart
+}
+
+export function passes(trip: Trip): Pass[] {
+  const booking = (id: string) => trip.bookings.find((b) => b.id === id)
+  const used = new Set<string>()
+  const out: Pass[] = []
+  for (const f of trip.flights) {
+    const b = booking(f.bookingId)
+    if (b) used.add(b.id)
+    out.push({
+      id: f.id, kind: 'Flight', title: `${f.flightNumber} ${f.from} to ${f.to}`.trim(),
+      detail: [f.airline, f.seat && `Seat ${f.seat}`].filter(Boolean).join(', '),
+      when: f.depart.slice(0, 10), whenLabel: flightTime(f.depart), booked: !!b?.booked || !!f.confirmation,
+      confirmation: f.confirmation || b?.confirmation || '', bookingId: f.bookingId, link: b?.link ?? '', flightId: f.id,
+    })
+  }
+  for (const s of trip.stays.filter((x) => x.pick === 'Pick')) {
+    const b = booking(s.bookingId)
+    if (b) used.add(b.id)
+    const n = nights(s)
+    out.push({
+      id: s.id, kind: 'Stay', title: s.place, detail: s.address || s.base,
+      when: s.checkIn, whenLabel: `${s.checkIn ? dayLabel(s.checkIn) : ''}, ${n} night${n === 1 ? '' : 's'}`, booked: !!b?.booked,
+      confirmation: b?.confirmation ?? '', bookingId: s.bookingId, link: s.link || (b?.link ?? ''), flightId: '',
+    })
+  }
+  const dated = (ids: string[]) => trip.items.filter((i) => ids.includes(i.id)).map((i) => i.date).sort()[0] ?? ''
+  for (const b of trip.bookings.filter((x) => !used.has(x.id))) {
+    const when = dated(b.itemIds) || trip.items.find((i) => i.bookingId === b.id)?.date || ''
+    out.push({
+      id: b.id, kind: 'Booking', title: b.what, detail: b.forWhen, when, whenLabel: when ? dayLabel(when) : b.forWhen,
+      booked: b.booked, confirmation: b.confirmation, bookingId: b.id, link: b.link, flightId: '',
+    })
+  }
+  return out.sort((a, b) => Number(b.booked) - Number(a.booked) || (a.when || '9999').localeCompare(b.when || '9999'))
+}
