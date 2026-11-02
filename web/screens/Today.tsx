@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { ItemRow, Tick } from '../components/ItemRow'
 import { ItemSheet, type Edit } from '../components/ItemSheet'
 import { Hero, Screen } from '../components/Screen'
+import { SwipeCard } from '../components/SwipeCard'
 
 export interface TodayActions {
   onTick: (item: Item) => void
@@ -180,9 +181,15 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
       }
     >
       <div className="enter mx-auto grid max-w-5xl items-start gap-4 px-4 pt-4 md:pb-6 lg:grid-cols-2 lg:px-8">
-        {view.now && <Ticket trip={trip} now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />}
+        {view.now && (
+          <SwipeCard key={view.now.id} can={(d) => d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.now!)}>
+            <Ticket trip={trip} now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />
+          </SwipeCard>
+        )}
         {view.next && (
-          <Ticket trip={trip} now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />
+          <SwipeCard key={view.next.id} can={(d) => d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.next!)}>
+            <Ticket trip={trip} now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />
+          </SwipeCard>
         )}
 
         {view.rest.length > 0 && (
@@ -208,7 +215,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         )}
       </div>
       {openId && (
-        <ItemSheet trip={trip} items={dayItems(trip, day.day)} startId={openId} onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />
+        <ItemSheet trip={trip} items={dayItems(trip, day.day)} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />
       )}
     </Screen>
   )

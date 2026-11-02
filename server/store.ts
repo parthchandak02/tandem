@@ -139,7 +139,7 @@ export class Store {
         const row = JSON.parse(existing.cells) as Row
         const verdict = decide(c, row[c.column] ?? '')
         if (verdict.write) {
-          row[c.column] = c.newValue
+          row[c.column] = verdict.value ?? c.newValue
           row['Updated at'] = c.at
           row['Updated by'] = who
           update.run(JSON.stringify(row), tripId, c.tab, c.rowId)

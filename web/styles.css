@@ -189,6 +189,10 @@ ul.shadow-card { border: var(--card-edge); }
   from { opacity: 0; transform: translateY(8px); }
 }
 
+/* The next card in a deck rises into place as the top one flies off. */
+.deck-rise { animation: deck-rise 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes deck-rise { from { scale: 0.95; translate: 0 10px; } }
+
 .sheet { animation: sheet-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .sheet.closing { animation: sheet-out 0.22s ease-in both; }
 .scrim { animation: fade-in 0.24s both; }

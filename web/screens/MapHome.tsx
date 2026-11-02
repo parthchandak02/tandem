@@ -190,7 +190,7 @@ function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
   )
 }
 
-export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean }) {
+export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
@@ -229,6 +229,13 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       .finally(() => setShare(null))
   }
   useEffect(() => setPicked(undefined), [mode])
+  useEffect(() => {
+    const place = trip.places.find((p) => p.id === focus)
+    if (!place || !visible) return
+    mapRef.current?.mark(place)
+    onFocused()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, visible])
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -396,7 +403,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       )}
 
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
-      {open && <ItemSheet trip={trip} items={days} startId={open.id} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />}
+      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />}
     </div>
   )
 }

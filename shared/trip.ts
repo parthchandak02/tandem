@@ -1,5 +1,6 @@
 // TripDoc -> typed Trip used by screens, budget and validation.
 
+import { parseList } from './changes'
 import { canonical, toBool, toIsoDate, toNumber, toTime, type Row, type TripDoc } from './doc'
 
 export interface Audit {
@@ -73,6 +74,7 @@ export interface Stay extends Audit {
   link: string
   bookingId: string
   placeId: string
+  votes: string[]
 }
 export interface Flight extends Audit {
   id: string
@@ -249,6 +251,7 @@ export function parseTrip(doc: TripDoc): Trip {
       link: r.Link ?? '',
       bookingId: r['Booking ID'] ?? '',
       placeId: r['Place ID'] ?? '',
+      votes: parseList(r.Votes ?? ''),
     })),
     flights: t.Flights.map((r) => ({
       ...audit(r),

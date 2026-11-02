@@ -90,3 +90,26 @@ export function spent(trip: Trip): { byCategory: BudgetLine[]; total: BudgetLine
   }
   return { byCategory: [...groups.values()], total }
 }
+
+export interface Settlement {
+  paid: { name: string; local: number }[]
+  /** Who pays whom to even up, in the trip's local currency. Null when even. */
+  owes: { from: string; to: string; local: number } | null
+}
+
+/** Shared costs split equally. Spending by anyone not on the trip is left out. */
+export function settle(trip: Trip): Settlement {
+  const totals = new Map(trip.travellers.map((t) => [t, 0]))
+  for (const e of trip.expenses) {
+    if (!totals.has(e.paidBy)) continue
+    const amount = e.amount ?? 0
+    const local = e.currency === trip.homeCurrency ? amount / (trip.fxRate || 1) : amount
+    totals.set(e.paidBy, (totals.get(e.paidBy) as number) + local)
+  }
+  const paid = [...totals].map(([name, local]) => ({ name, local: Math.round(local) }))
+  if (paid.length !== 2) return { paid, owes: null }
+  const [a, b] = paid
+  const gap = Math.round(Math.abs(a.local - b.local) / 2)
+  if (!gap) return { paid, owes: null }
+  return { paid, owes: a.local > b.local ? { from: b.name, to: a.name, local: gap } : { from: a.name, to: b.name, local: gap } }
+}

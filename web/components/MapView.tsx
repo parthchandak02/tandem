@@ -2,7 +2,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { FeatureCollection } from 'geojson'
-import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl'
+import type { GeoJSONSource, Map as MlMap, Marker } from 'maplibre-gl'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { dayStops, tripLegs, tripPins, type Lines, type Pin } from '../../shared/map'
 import type { Place, Trip } from '../../shared/trip'
@@ -12,6 +12,8 @@ import { tiles } from '../lib/offlineMap'
 export interface MapHandle {
   center: () => { lat: number; lng: number } | null
   focus: (place: Place) => void
+  /** Flies to a place that may have no pin of its own and marks it. */
+  mark: (place: Place) => void
 }
 
 interface Props {
@@ -76,6 +78,8 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
   const started = useRef(false)
   const first = useRef(true)
   const [ready, setReady] = useState(false)
+  const [marked, setMarked] = useState<Place | null>(null)
+  const marker = useRef<Marker | null>(null)
   const pins = useMemo(() => tripPins(trip), [trip])
   const pinRef = useRef(pins)
   pinRef.current = pins
@@ -88,6 +92,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       return c ? { lat: c.lat, lng: c.lng } : null
     },
     focus: (place) => map.current?.flyTo({ center: [place.lng, place.lat], zoom: 15, duration: gentle() }),
+    mark: (place) => setMarked(place),
   }), [])
 
   // A hidden tab has no size, so the map starts the first time it is shown.
@@ -168,6 +173,21 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
     ;(map.current.getSource('route') as GeoJSONSource).setData(routeData(trip, lines, activeDay))
     ;(map.current.getSource('pins') as GeoJSONSource).setData(pinData(pins, trip, activeDay))
   }, [ready, trip, lines, activeDay, pins])
+
+  // Waits a moment so it lands after the fit that runs when the tab appears.
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m || !marked || !visible) return
+    const timer = setTimeout(() => {
+      void import('maplibre-gl').then(({ Marker }) => {
+        marker.current?.remove()
+        marker.current = new Marker({ color: pinColours(matchMedia('(prefers-color-scheme: dark)').matches).today }).setLngLat([marked.lng, marked.lat]).addTo(m)
+        m.flyTo({ center: [marked.lng, marked.lat], zoom: 13, duration: gentle(), offset: [((padding.left ?? 48) - 48) / 2, (padding.top - padding.bottom) / 2] })
+      })
+    }, 450)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, marked, visible])
 
   const fitKey = `${fit.map((p) => p.id).join()}|${padding.top}|${padding.bottom}|${padding.left}`
   useEffect(() => {

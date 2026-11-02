@@ -1,6 +1,6 @@
-// Slides up from any item. The day's items sit side by side, so a swipe moves to the next one
-// using the browser's own scroll snapping. Swipe down on the handle, Escape or the backdrop closes.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+// Slides up from any item, with the day's items as a deck of cards. Swipe a card away to move on;
+// on the trip, a swipe right also finishes it. Swipe down on the handle, Escape or the backdrop closes.
+import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { directionsUrl } from '../../shared/map'
@@ -8,8 +8,11 @@ import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { toHome, type Item, type Trip } from '../../shared/trip'
 import { Chip } from './Chip'
 import { Icon } from './Icon'
+import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
 export type Edit = (item: Item, column: string, value: string) => void
+
+const UNDO_MS = 5000
 
 const button = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line text-[15px] font-bold'
 const field = 'mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
@@ -35,10 +38,21 @@ function Text({ value, onSave, type = 'text', multiline }: { value: string; onSa
   )
 }
 
-function Editor({ item, onEdit }: { item: Item; onEdit: Edit }) {
+function Editor({ trip, item, onEdit }: { trip: Trip; item: Item; onEdit: Edit }) {
+  const moveTo = (day: string) => {
+    const target = trip.days.find((d) => String(d.day) === day)
+    if (!target) return
+    onEdit(item, 'Day', day)
+    onEdit(item, 'Date', target.date)
+  }
   return (
     <div className="mt-4 space-y-3">
       <Field label="Plan"><Text value={item.plan} onSave={(v) => onEdit(item, 'Plan', v)} /></Field>
+      <Field label="Day">
+        <select value={item.day} onChange={(e) => moveTo(e.target.value)} className={field}>
+          {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
+        </select>
+      </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Start"><Text type="time" value={item.start} onSave={(v) => onEdit(item, 'Start', v)} /></Field>
         <Field label="End"><Text type="time" value={item.end} onSave={(v) => onEdit(item, 'End', v)} /></Field>
@@ -60,13 +74,13 @@ function Editor({ item, onEdit }: { item: Item; onEdit: Edit }) {
   )
 }
 
-function Page({ trip, item, onTick, onEdit, onSwap }: { trip: Trip; item: Item; onTick: (i: Item) => void; onEdit: Edit; onSwap: (i: Item) => void }) {
+function Page({ trip, item, onTick, onDone, onEdit, onSwap }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void }) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
   const booking = trip.bookings.find((b) => b.id === item.bookingId)
 
   return (
-    <article className="scroller w-full shrink-0 snap-center snap-always px-5" aria-label={item.plan}>
+    <article className="scroller min-h-0 flex-1 px-5" aria-label={item.plan}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-muted">
           {dayLabel(itemDate(trip, item))}, {whenLabel(item)}
@@ -77,7 +91,7 @@ function Page({ trip, item, onTick, onEdit, onSwap }: { trip: Trip; item: Item; 
       </div>
 
       {editing ? (
-        <Editor item={item} onEdit={onEdit} />
+        <Editor trip={trip} item={item} onEdit={onEdit} />
       ) : (
         <>
           <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
@@ -110,7 +124,7 @@ function Page({ trip, item, onTick, onEdit, onSwap }: { trip: Trip; item: Item; 
         </>
       )}
 
-      <button onClick={() => onTick(item)} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-hot font-bold text-white">
+      <button onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-hot font-bold text-white">
         {item.done ? 'Mark not done' : 'Mark done'}
       </button>
       {item.updatedBy && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
@@ -118,48 +132,59 @@ function Page({ trip, item, onTick, onEdit, onSwap }: { trip: Trip; item: Item; 
   )
 }
 
-export function ItemSheet({ trip, items, startId, onClose, onTick, onEdit, onSwap }: {
+export function ItemSheet({ trip, items, startId, completes = false, onClose, onTick, onEdit, onSwap }: {
   trip: Trip
   items: Item[]
   startId: string
+  /** On the trip itself, a swipe right finishes the card. While planning it only browses. */
+  completes?: boolean
   onClose: () => void
   onTick: (item: Item) => void
   onEdit: Edit
   onSwap: (item: Item) => void
 }) {
-  const pager = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
+  const swiper = useRef<SwipeHandle>(null)
   const startY = useRef(0)
   const [closing, setClosing] = useState(false)
   const [index, setIndex] = useState(() => Math.max(items.findIndex((i) => i.id === startId), 0))
+  const [undo, setUndo] = useState<Item | null>(null)
+  const last = items.length - 1
+  const item = items[Math.min(index, last)]
 
   const close = () => {
     setClosing(true)
     setTimeout(onClose, 200)
   }
 
-  const go = (i: number) => {
-    const el = pager.current
-    if (el) el.scrollTo({ left: el.clientWidth * i, behavior: 'smooth' })
-  }
-
-  useLayoutEffect(() => {
-    if (pager.current) pager.current.scrollLeft = pager.current.clientWidth * index
-    // Only the opening position; after that the user's swipe owns it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useEffect(() => {
+    if (!undo) return
+    const timer = setTimeout(() => setUndo(null), UNDO_MS)
+    return () => clearTimeout(timer)
+  }, [undo])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowRight') go(Math.min(index + 1, items.length - 1))
-      if (e.key === 'ArrowLeft') go(Math.max(index - 1, 0))
+      if (e.key === 'ArrowRight') setIndex((i) => Math.min(i + 1, last))
+      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(i - 1, 0))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, items.length])
+  }, [last])
+
+  const can = (dir: Dir) => completes || (dir === 'left' ? index < last : index > 0)
+  const swiped = (dir: Dir) => {
+    if (!completes) return setIndex(index + (dir === 'left' ? 1 : -1))
+    if (dir === 'right' && !item.done) {
+      onTick(item)
+      setUndo(item)
+    }
+    if (index === last) close()
+    else setIndex(index + 1)
+  }
 
   const drag = (y: number) => {
     if (sheet.current) sheet.current.style.transform = `translateY(${Math.max(y - startY.current, 0)}px)`
@@ -172,6 +197,11 @@ export function ItemSheet({ trip, items, startId, onClose, onTick, onEdit, onSwa
     setTimeout(() => sheet.current && (sheet.current.style.transition = ''), 300)
   }
 
+  // Moving the only item to another day empties this deck.
+  if (!item) return null
+  const under = items[index + 1] ?? items[index - 1]
+  const hint = completes ? 'swipe right when done, left for later' : 'swipe for more'
+
   return (
     <div className={`scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/50 md:justify-center ${closing ? 'closing' : ''}`} onClick={close}>
       <div
@@ -180,7 +210,7 @@ export function ItemSheet({ trip, items, startId, onClose, onTick, onEdit, onSwa
         aria-modal="true"
         aria-label="Activity details"
         onClick={(e) => e.stopPropagation()}
-        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-sheet bg-card md:rounded-sheet ${closing ? 'closing' : ''}`}
+        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-sheet bg-paper md:rounded-sheet ${closing ? 'closing' : ''}`}
       >
         <div
           className="flex shrink-0 touch-none flex-col items-center pt-3 pb-2"
@@ -189,23 +219,41 @@ export function ItemSheet({ trip, items, startId, onClose, onTick, onEdit, onSwa
           onTouchEnd={(e) => release(e.changedTouches[0].clientY)}
         >
           <div className="h-1.5 w-11 rounded-full bg-line" />
-          {items.length > 1 && (
-            <p className="mt-2 text-xs font-semibold text-muted" aria-live="polite">
-              {index + 1} of {items.length} today, swipe for more
-            </p>
+          {undo ? (
+            <button
+              onClick={() => {
+                onTick({ ...undo, done: true })
+                setUndo(null)
+              }}
+              className="press mt-1 min-h-8 text-xs font-bold text-teal"
+            >
+              Done. Undo
+            </button>
+          ) : (
+            items.length > 1 && (
+              <p className="mt-2 text-xs font-semibold text-muted" aria-live="polite">
+                {index + 1} of {items.length} today, {hint}
+              </p>
+            )
           )}
         </div>
-        <div
-          ref={pager}
-          onScroll={(e) => {
-            const el = e.currentTarget
-            setIndex(Math.round(el.scrollLeft / el.clientWidth))
-          }}
-          className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
-        >
-          {items.map((i) => (
-            <Page key={i.id} trip={trip} item={i} onTick={onTick} onEdit={onEdit} onSwap={onSwap} />
-          ))}
+        <div className="relative flex min-h-0 flex-1 flex-col px-3 pb-3">
+          {under && (
+            <div aria-hidden className="absolute inset-x-5 top-2 -bottom-1 overflow-hidden rounded-card border-2 border-line bg-card px-4 pt-10 opacity-70">
+              <p className="text-xl leading-tight font-extrabold">{under.plan}</p>
+            </div>
+          )}
+          <SwipeCard
+            key={item.id}
+            ref={swiper}
+            can={can}
+            onSwipe={swiped}
+            rightLabel={completes ? 'Done' : undefined}
+            leftLabel={completes ? 'Later' : undefined}
+            className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
+          >
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} />
+          </SwipeCard>
         </div>
       </div>
     </div>
