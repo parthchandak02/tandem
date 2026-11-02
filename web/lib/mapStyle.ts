@@ -33,8 +33,8 @@ const DARK: Partial<Flavor> = {
 /** Colours for what Tandem draws on top of the base map. */
 export const pinColours = (dark: boolean) =>
   dark
-    ? { route: '#e6b566', today: '#e8804a', pin: '#e6b566', stay: '#f3e7cd', onPin: '#241a0e', halo: '#1f1810', ink: '#f3e7cd', quiet: '#bcab8a' }
-    : { route: '#2f5d3a', today: '#b5451b', pin: '#2f5d3a', stay: '#23301f', onPin: '#fbf5e6', halo: '#fbf5e6', ink: '#23301f', quiet: '#5d6650' }
+    ? { route: '#e6b566', today: '#e8804a', pin: '#e6b566', stay: '#f3e7cd', onPin: '#241a0e', halo: '#1f1810', ink: '#f3e7cd', quiet: '#bcab8a', flight: '#8fc4d6', land: '#352a1c' }
+    : { route: '#2f5d3a', today: '#b5451b', pin: '#2f5d3a', stay: '#23301f', onPin: '#fbf5e6', halo: '#fbf5e6', ink: '#23301f', quiet: '#5d6650', flight: '#2a6188', land: '#efe6d2' }
 
 export function journalStyle(dark: boolean): StyleSpecification {
   const name = dark ? 'dark' : 'light'

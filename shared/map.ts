@@ -1,4 +1,5 @@
 // What the map shows, worked out from the trip alone so the phone and the server agree.
+import { AIRPORTS } from './airports'
 import { localDate, dayItems } from './time'
 import type { Item, Place, Trip } from './trip'
 
@@ -93,6 +94,55 @@ export function tripPins(trip: Trip): Pin[] {
     raise(pin, trip.bookings.find((b) => b.id === stay.bookingId)?.booked ? 'booked' : 'todo')
   }
   return [...pins.values()].map((p) => ({ ...p, days: p.days.sort((a, b) => a - b) }))
+}
+
+export interface FlightArc {
+  id: string
+  label: string
+  day: number | null
+  from: string
+  to: string
+  coords: [number, number][]
+  middle: [number, number]
+  /** Compass heading at the middle of the arc, for the plane icon. */
+  bearing: number
+}
+
+const ARC_POINTS = 48
+const ARC_LIFT = 0.32
+const mercatorY = (lat: number) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI
+const latitude = (y: number) => ((2 * Math.atan(Math.exp((y * Math.PI) / 180)) - Math.PI / 2) * 180) / Math.PI
+
+/** Flights as curves that lift off the map. The curve is worked out flat, so it looks even at any zoom. */
+export function flightArcs(trip: Trip): FlightArc[] {
+  return trip.flights.flatMap((f) => {
+    const a = AIRPORTS[f.from.trim().toUpperCase()]
+    const b = AIRPORTS[f.to.trim().toUpperCase()]
+    if (!a || !b) return []
+    // Goes the short way round, which can carry the longitude past 180.
+    const toLng = b[1] + (b[1] - a[1] > 180 ? -360 : b[1] - a[1] < -180 ? 360 : 0)
+    const [x0, y0] = [a[1], mercatorY(a[0])]
+    const [x1, y1] = [toLng, mercatorY(b[0])]
+    const [dx, dy] = [x1 - x0, y1 - y0]
+    // Lift towards the top of the map, whichever way the flight goes.
+    const side = dx >= 0 ? 1 : -1
+    const [cx, cy] = [(x0 + x1) / 2 - dy * ARC_LIFT * side, (y0 + y1) / 2 + dx * ARC_LIFT * side]
+    const coords = Array.from({ length: ARC_POINTS + 1 }, (_, n): [number, number] => {
+      const t = n / ARC_POINTS
+      const u = 1 - t
+      return [u * u * x0 + 2 * u * t * cx + t * t * x1, latitude(u * u * y0 + 2 * u * t * cy + t * t * y1)]
+    })
+    return [{
+      id: f.id,
+      label: f.flightNumber,
+      day: trip.days.find((d) => d.date === f.depart.slice(0, 10))?.day ?? null,
+      from: f.from.trim().toUpperCase(),
+      to: f.to.trim().toUpperCase(),
+      coords,
+      middle: coords[ARC_POINTS / 2],
+      bearing: (Math.atan2(dx, dy) * 180) / Math.PI,
+    }]
+  })
 }
 
 /** Directions keep working from the pin when an item has no link of its own. */
