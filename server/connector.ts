@@ -1,5 +1,6 @@
 // The Claude connector: sign-in plus the MCP endpoint. Runs on its own port, so nothing else in
 // the app can be reached this way, and it serves only the routes below.
+import fs from 'node:fs'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { Hono } from 'hono'
 import type { LineBuilder } from './lines'
@@ -11,6 +12,8 @@ export function createConnector({ store, lines, passphrase, issuer, authFile }: 
   const oauth = new OAuth(issuer, passphrase, authFile)
   const app = new Hono()
   app.route('/', oauth.routes)
+  // Sits under /oauth because that is all the tunnel sends here. It is the same picture as the app icon.
+  app.get('/oauth/icon.png', (c) => c.body(fs.readFileSync('public/icon-512.png'), 200, { 'Content-Type': 'image/png' }))
 
   app.all('/mcp', async (c) => {
     if (!oauth.check(c.req.header('authorization'))) {
@@ -18,7 +21,7 @@ export function createConnector({ store, lines, passphrase, issuer, authFile }: 
     }
     // A fresh server per request: no session state to lose when the Mac restarts.
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
-    await createTools(store, lines).connect(transport)
+    await createTools(store, lines, issuer).connect(transport)
     return transport.handleRequest(c.req.raw)
   })
 
