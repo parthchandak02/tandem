@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
-import { toHome, type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
+import { type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
 import { validate, type Problem } from '../../shared/validate'
 import { flightTime } from '../../shared/wallet'
 import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
+import { Amount } from '../components/Amount'
 
 export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
@@ -39,8 +40,7 @@ function Option({ trip, stay, who, canChoose, actions }: { trip: Trip; stay: Sta
       <h3 className="text-lg leading-snug font-extrabold">{stay.place}</h3>
       <p className="mt-0.5 text-sm font-semibold text-muted">{[stay.type, stay.rating].filter(Boolean).join(', ')}</p>
       <p className="mt-2 text-[15px] font-bold">
-        {total.toLocaleString()} {stay.currency}
-        <span className="font-medium text-muted"> total, about {trip.homeCurrency} {Math.round(toHome(trip, total, stay.currency)).toLocaleString()}</span>
+        <Amount trip={trip} amount={total} currency={stay.currency} /> <span className="font-medium text-muted">total</span>
       </p>
       {stay.why && <p className="mt-2 text-[15px] leading-snug">{stay.why}</p>}
       {stay.tip && <p className="mt-1 text-sm leading-snug text-muted">{stay.tip}</p>}
@@ -82,7 +82,7 @@ function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListA
   return <div className="grid gap-7">{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}</div>
 }
 
-function BookingRow({ booking, today, onJustBooked, actions }: { booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
+function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
   const [open, setOpen] = useState(false)
   const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
   const when = booking.booked ? (booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked') : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
@@ -99,7 +99,7 @@ function BookingRow({ booking, today, onJustBooked, actions }: { booking: Bookin
         <Tick done={booking.booked} label={booking.what} onTick={tick} />
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
           <span className={`block text-[13px] font-bold ${!booking.booked && left !== null && left <= 7 ? 'text-hot' : 'text-muted'}`}>
-            {when}{booking.costTotal ? `, ${booking.costTotal.toLocaleString()} ${booking.currency}` : ''}
+            {when}{booking.costTotal ? <>, <Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : ''}
           </span>
           <span className="block text-base leading-snug font-semibold">{booking.what}</span>
         </button>
@@ -132,7 +132,7 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
       {groups.filter(([, list]) => list.length).map(([name, list]) => (
         <section key={name} aria-label={name}>
           <h2 className={heading}>{name}</h2>
-          <ul className={card}>{list.map((b) => <BookingRow key={b.id} booking={b} today={today} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
+          <ul className={card}>{list.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
         </section>
       ))}
     </div>
