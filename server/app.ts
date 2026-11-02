@@ -4,6 +4,7 @@ import type { Change } from '../shared/changes'
 import { DATA_TABS } from '../shared/format'
 import type { LineBuilder } from './lines'
 import type { Store } from './store'
+import { MAP_HOSTS, SHORT_LINK_HOSTS } from '../shared/maplink'
 
 const MAX_CHANGES = 500
 
@@ -20,6 +21,25 @@ export function createApi(store: Store, lines?: LineBuilder) {
   const api = new Hono()
 
   api.get('/health', (c) => c.json({ ok: true }))
+  // Short Google Maps links only say where they lead when opened, and the phone can't follow
+  // them itself. Only map sites are followed, one hop at a time.
+  api.get('/resolve-link', async (c) => {
+    let url: URL
+    try {
+      url = new URL(c.req.query('url') ?? '')
+    } catch {
+      return c.json({ error: 'not a link' }, 400)
+    }
+    for (let hop = 0; hop < 5; hop++) {
+      if (url.protocol !== 'https:' || !MAP_HOSTS.includes(url.hostname)) return c.json({ error: 'not a map link' }, 400)
+      if (!SHORT_LINK_HOSTS.includes(url.hostname)) return c.json({ url: url.href })
+      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000) }).catch(() => null)
+      const next = res?.headers.get('location')
+      if (!next) return c.json({ error: 'link did not lead anywhere' }, 502)
+      url = new URL(next, url)
+    }
+    return c.json({ error: 'too many hops' }, 502)
+  })
   api.get('/trips', (c) => c.json(store.listTrips()))
 
   api.get('/trips/:id', (c) => {

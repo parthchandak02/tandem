@@ -14,7 +14,7 @@ import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
 import { AddSheet } from './components/AddSheet'
 import { Icon } from './components/Icon'
-import { ItemSheet } from './components/ItemSheet'
+import { ItemSheet, type PlaceActions } from './components/ItemSheet'
 import { Search } from './components/Search'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
@@ -118,6 +118,7 @@ export function App() {
   const [searching, setSearching] = useState(false)
   const [adding, setAdding] = useState(false)
   const [openItem, setOpenItem] = useState<Item | null>(null)
+  const [dropFor, setDropFor] = useState<Item | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
@@ -195,6 +196,20 @@ export function App() {
     added(`Added to Day ${day.day}`, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: 'No booking', Done: 'FALSE' })
   const addCheck = (task: string, category: string) => added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
   const addSpend = (e: Record<string, string>) => added('Spending logged', 'Expenses', e)
+  const newPlace = (item: Item, lat: number, lng: number, name: string, source: string) => {
+    const id = addRow(doc.tripId, 'Places', { Name: name, Lat: lat.toFixed(5), Lng: lng.toFixed(5), Kind: item.kind || 'Activity', Source: source, Checked: 'TRUE' })
+    change(`Pinned ${item.plan}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Place ID', value: id }])
+  }
+  const places: PlaceActions = {
+    onLinkPlace: (item, p) => newPlace(item, p.lat, p.lng, p.name, 'Link'),
+    onDropPin: (item) => {
+      setOpenItem(null)
+      setDropFor(item)
+      location.hash = 'Map'
+    },
+  }
+  const reorder = (list: Item[]) =>
+    change('New order saved', list.flatMap((item, i) => (item.order === i ? [] : [{ tab: 'Itinerary' as const, rowId: item.id, column: 'Order', value: String(i) }])))
   const swap = (item: Item) => {
     void setCell(doc, 'Itinerary', item.id, 'Plan', item.planB)
     void setCell(doc, 'Itinerary', item.id, 'Plan B', item.plan)
@@ -215,6 +230,8 @@ export function App() {
     onSwap: swap,
     onBooked: (b) => void setCell(doc, 'Bookings', b.id, 'Booked', b.booked ? 'FALSE' : 'TRUE'),
     onChecklist: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
+    places,
+    onNewPin: (item, lat, lng) => newPlace(item, lat, lng, item.plan, 'You'),
     onPlace: (place, cells) => {
       for (const [column, value] of Object.entries(cells)) void setCell(doc, 'Places', place.id, column, value)
     },
@@ -232,6 +249,14 @@ export function App() {
     onConfirm: (b, code) => void setCell(doc, 'Bookings', b.id, 'Confirmation', code),
     onAddChecklist: addCheck,
     onDeleteCheck: (c) => remove('Checklist', c.id, c.task),
+    onProblem: (p) => {
+      const id = p.ids[0] ?? ''
+      const item = trip.items.find((i) => i.id === id)
+      if (item) setOpenItem(item)
+      else if (id.startsWith('st-')) location.hash = 'Lists/Stays'
+      else if (id.startsWith('bk-')) location.hash = 'Lists/Bookings'
+      else location.hash = 'Plan'
+    },
     onRestore: (d) => change(`Restored ${d.label}`, [{ tab: d.tab, rowId: d.id, column: 'Deleted', value: '' }]),
     onIdeaToDay: (wish, day) => {
       const target = trip.days.find((d) => d.day === day)
@@ -266,7 +291,7 @@ export function App() {
       <SyncPill synced={doc.fetchedAt} queued={queued} onUpdate={update} who={who} onProfile={() => setProfile(true)} onSearch={() => setSearching(true)} />
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
-      {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} />}
+      {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
         <button onClick={() => setAdding(true)} aria-label="Add something" className="press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6"><Icon name="plus" size={26} /></button>
       )}
@@ -294,9 +319,9 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
-          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
-          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={addSpend} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} />}

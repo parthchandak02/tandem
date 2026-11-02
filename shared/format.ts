@@ -35,7 +35,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
-    'Notes', 'Plan B', 'Done', 'Place ID', 'Deleted', ...AUDIT,
+    'Notes', 'Plan B', 'Done', 'Place ID', 'Order', 'Deleted', ...AUDIT,
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',

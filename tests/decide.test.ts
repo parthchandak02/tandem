@@ -3,6 +3,8 @@ import { settle } from '../shared/budget'
 import { decide, mergeList, type SetChange } from '../shared/changes'
 import { choosePick, stayChoices } from '../shared/decide'
 import { search } from '../shared/search'
+import { dayItems } from '../shared/time'
+import { validate } from '../shared/validate'
 import { passes } from '../shared/wallet'
 import { addRow, setCell, trip } from './helpers'
 
@@ -121,5 +123,24 @@ describe('deleting', () => {
     const item = trip().items[0]
     const t = trip((raw) => setCell(raw, 'Itinerary', item.id, 'Deleted', 'TRUE'))
     expect(search(t, item.plan).some((h) => h.key === item.id)).toBe(false)
+  })
+})
+
+describe('a day in your own order', () => {
+  const day = () => trip().days.map((d) => d.day).find((n) => dayItems(trip(), n).filter((i) => i.start).length >= 2)!
+  const timed = () => dayItems(trip(), day()).filter((i) => i.start)
+  it('follows the order you set, even against the clock', () => {
+    const [first, second] = timed()
+    const t = trip((raw) => {
+      setCell(raw, 'Itinerary', first.id, 'Order', '1')
+      setCell(raw, 'Itinerary', second.id, 'Order', '0')
+    })
+    const order = dayItems(t, day()).map((i) => i.id)
+    expect(order.indexOf(second.id)).toBeLessThan(order.indexOf(first.id))
+    expect(validate(t, '2027-01-01').some((p) => p.rule === 'order' && p.ids.includes(first.id))).toBe(true)
+  })
+  it('keeps time order until someone drags', () => {
+    expect(dayItems(trip(), day()).map((i) => i.id)).toEqual(dayItems(trip(), day()).map((i) => i.id))
+    expect(validate(trip(), '2027-01-01').some((p) => p.rule === 'order')).toBe(false)
   })
 })

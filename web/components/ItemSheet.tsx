@@ -5,12 +5,17 @@ import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
+import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
 import { toHome, type Item, type Trip } from '../../shared/trip'
 import { Chip } from './Chip'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
 export type Edit = (item: Item, column: string, value: string) => void
+export interface PlaceActions {
+  onLinkPlace: (item: Item, place: LinkedPlace) => void
+  onDropPin: (item: Item) => void
+}
 
 const UNDO_MS = 5000
 
@@ -38,7 +43,45 @@ function Text({ value, onSave, type = 'text', multiline }: { value: string; onSa
   )
 }
 
-function Editor({ trip, item, onEdit }: { trip: Trip; item: Item; onEdit: Edit }) {
+function PlaceField({ trip, item, places }: { trip: Trip; item: Item; places?: PlaceActions }) {
+  const [error, setError] = useState('')
+  const place = trip.places.find((p) => p.id === item.placeId)
+  if (!places) return null
+  const read = async (raw: string) => {
+    setError('')
+    if (!raw.trim()) return
+    let link = raw.trim()
+    try {
+      if (SHORT_LINK_HOSTS.includes(new URL(link).hostname)) {
+        const res = await fetch(`/api/resolve-link?url=${encodeURIComponent(link)}`)
+        link = res.ok ? ((await res.json()) as { url: string }).url : ''
+      }
+    } catch {
+      link = ''
+    }
+    const found = link ? parseMapLink(link) : null
+    if (found) places.onLinkPlace(item, { ...found, name: found.name || item.plan })
+    else setError("That link has no spot in it. Try a link to the place itself, or drop a pin.")
+  }
+  return (
+    <div className="rounded-2xl border-2 border-dashed border-line p-3">
+      <p className="text-sm text-muted">Place</p>
+      <p className="font-semibold">{place ? place.name : 'No pin yet'}</p>
+      <input
+        aria-label="Paste a Google or Apple Maps link"
+        placeholder="Paste a Google or Apple Maps link"
+        autoComplete="off"
+        onPaste={(e) => void read(e.clipboardData.getData('text'))}
+        onBlur={(e) => void read(e.target.value)}
+        className={`${field} text-sm`}
+      />
+      {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}</p>}
+      <button onClick={() => places.onDropPin(item)} className="press mt-2 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="pin" size={18} />{place ? 'Move the pin on the map' : 'Drop a pin on the map'}</button>
+    </div>
+  )
+}
+
+function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit: Edit; places?: PlaceActions }) {
   const moveTo = (day: string) => {
     const target = trip.days.find((d) => String(d.day) === day)
     if (!target) return
@@ -68,6 +111,7 @@ function Editor({ trip, item, onEdit }: { trip: Trip; item: Item; onEdit: Edit }
         </Field>
       </div>
       <Field label="Where"><Text value={item.where} onSave={(v) => onEdit(item, 'Where', v)} /></Field>
+      <PlaceField trip={trip} item={item} places={places} />
       <Field label="Notes"><Text multiline value={item.notes} onSave={(v) => onEdit(item, 'Notes', v)} /></Field>
       <Field label="Plan B"><Text value={item.planB} onSave={(v) => onEdit(item, 'Plan B', v)} /></Field>
       <button onClick={() => onEdit(item, 'Deleted', 'TRUE')} className="press min-h-11 w-full text-sm font-bold text-hot">Delete this</button>
@@ -75,7 +119,7 @@ function Editor({ trip, item, onEdit }: { trip: Trip; item: Item; onEdit: Edit }
   )
 }
 
-function Page({ trip, item, onTick, onDone, onEdit, onSwap }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void }) {
+function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions }) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
   const booking = trip.bookings.find((b) => b.id === item.bookingId)
@@ -92,7 +136,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap }: { trip: Trip; item
       </div>
 
       {editing ? (
-        <Editor trip={trip} item={item} onEdit={onEdit} />
+        <Editor trip={trip} item={item} onEdit={onEdit} places={places} />
       ) : (
         <>
           <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
@@ -133,7 +177,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap }: { trip: Trip; item
   )
 }
 
-export function ItemSheet({ trip, items, startId, completes = false, onClose, onTick, onEdit, onSwap }: {
+export function ItemSheet({ trip, items, startId, completes = false, onClose, onTick, onEdit, onSwap, places }: {
   trip: Trip
   items: Item[]
   startId: string
@@ -143,6 +187,7 @@ export function ItemSheet({ trip, items, startId, completes = false, onClose, on
   onTick: (item: Item) => void
   onEdit: Edit
   onSwap: (item: Item) => void
+  places?: PlaceActions
 }) {
   const sheet = useRef<HTMLDivElement>(null)
   const swiper = useRef<SwipeHandle>(null)
@@ -201,6 +246,8 @@ export function ItemSheet({ trip, items, startId, completes = false, onClose, on
   // Moving the only item to another day empties this deck.
   if (!item) return null
   const under = items[index + 1] ?? items[index - 1]
+  // Dropping a pin happens on the map, so the sheet gets out of the way first.
+  const pinning = places && { ...places, onDropPin: (i: Item) => { onClose(); places.onDropPin(i) } }
   const hint = completes ? 'swipe right when done, left for later' : 'swipe for more'
 
   return (
@@ -253,7 +300,7 @@ export function ItemSheet({ trip, items, startId, completes = false, onClose, on
             leftLabel={completes ? 'Later' : undefined}
             className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
           >
-            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} />
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} />
           </SwipeCard>
         </div>
       </div>

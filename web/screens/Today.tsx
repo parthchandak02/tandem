@@ -5,7 +5,7 @@ import { countdown, dayItems, dayLabel, daysUntil, itemEnd, localDate, todayView
 import type { Booking, ChecklistItem, Item, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow, Tick } from '../components/ItemRow'
-import { ItemSheet, type Edit } from '../components/ItemSheet'
+import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { Hero, Screen } from '../components/Screen'
 import { SwipeCard } from '../components/SwipeCard'
 
@@ -15,6 +15,7 @@ export interface TodayActions {
   onSwap: (item: Item) => void
   onBooked: (b: Booking) => void
   onChecklist: (c: ChecklistItem) => void
+  places?: PlaceActions
 }
 
 function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
@@ -215,7 +216,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         )}
       </div>
       {openId && (
-        <ItemSheet trip={trip} items={dayItems(trip, day.day)} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />
+        <ItemSheet trip={trip} items={dayItems(trip, day.day)} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />
       )}
     </Screen>
   )

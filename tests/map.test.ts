@@ -4,6 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
 import { autoMode, dayStops, directionsUrl, flightArcs, tripLegs, tripPins } from '../shared/map'
+import { parseMapLink } from '../shared/maplink'
 import { parseTrip } from '../shared/trip'
 import { sampleRaw } from '../sample/sample-trip'
 import { createApi } from '../server/app'
@@ -112,5 +113,21 @@ describe('flights', () => {
   it('skips an airport it does not know', () => {
     const t = trip()
     expect(flightArcs({ ...t, flights: t.flights.map((f) => ({ ...f, from: 'XXX' })) })).toEqual([])
+  })
+})
+
+describe('map links', () => {
+  it('reads a place link, preferring the place over the view', () => {
+    const link = 'https://www.google.com/maps/place/Fergburger/@-45.03,168.6,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d-45.0316!4d168.6596'
+    expect(parseMapLink(link)).toEqual({ lat: -45.0316, lng: 168.6596, name: 'Fergburger' })
+  })
+  it('reads a search and an Apple Maps link', () => {
+    expect(parseMapLink('https://maps.google.com/?q=-44.69,169.13')).toMatchObject({ lat: -44.69, lng: 169.13 })
+    expect(parseMapLink('https://maps.apple.com/?ll=-43.5,172.5&q=Hotel')).toMatchObject({ lat: -43.5, lng: 172.5 })
+  })
+  it('turns down other sites and links with no spot', () => {
+    expect(parseMapLink('https://example.com/?q=-44.69,169.13')).toBeNull()
+    expect(parseMapLink('https://www.google.com/maps/search/coffee')).toBeNull()
+    expect(parseMapLink('not a link')).toBeNull()
   })
 })

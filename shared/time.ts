@@ -79,7 +79,11 @@ export function dayItems(trip: Trip, day: number): Item[] {
     if (p.at === null) p.at = last
     else last = p.at
   }
-  return placed.sort((a, b) => (a.at as number) - (b.at as number) || a.index - b.index).map((p) => p.item)
+  const byTime = placed.sort((a, b) => (a.at as number) - (b.at as number) || a.index - b.index).map((p) => p.item)
+  // A day someone has dragged into order keeps that order. Anything added since goes last, by time.
+  if (!items.some((i) => i.order !== null)) return byTime
+  const rank = (i: Item) => i.order ?? Infinity
+  return byTime.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at).map((x) => x.item)
 }
 
 export interface TodayView {

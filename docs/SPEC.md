@@ -367,6 +367,8 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | Money and Wallet built; shared spending splits equally | Equal split is the default for two people | Per-expense splits |
 | 1 Nov 2026 | A new version waits for a tap: the sync pill says so, and the app checks when reopened and every 30 minutes | A reload should never land mid-edit or at a counter, and a Home Screen app can stay open for days | Silent automatic reload |
 | 1 Nov 2026 | Delete moves items, checklist entries and spending to a Deleted list with Restore, and most changes offer Undo; search covers everything, labelling stays not chosen and skipped ideas | Safer with two people editing, and nothing should be hard to find | Permanent delete |
+| 1 Nov 2026 | Tandem stays for two people with no login; anything new must not block opening it to others later (see Path to more people) | Only Parth and Richa use it now | Clerk or Google login now |
+| 1 Nov 2026 | A day can be dragged into its own order, kept in an Order column; Checks warns when that order contradicts start times. Places come from a pasted Google or Apple Maps link or a pin dropped on the map | Planning by hand should be as easy as planning with Claude | Reorder by editing times |
 | 1 Nov 2026 | Map language: solid line drive, dotted arc flight, square stay, round stop (hollow to book, solid sorted), with a key; whole-trip view shows stays only until zoomed in | Each shape has one meaning, so the map reads at a glance | One pin style for everything |
 | 1 Nov 2026 | Wide screens get their own layout from 768 px: full map with a docked panel, a side rail instead of the bottom bar, days as columns in Plan | The app is used on the web as well as on phones, so a phone column on a desktop wastes the screen | One narrow column everywhere |
 | 1 Nov 2026 | App icon is two peaks, a sun and two travellers on a trail; the Home Screen icon is embedded in the page | The site password covers icon files too, and a phone that can't fetch one shows a plain letter | Making icon files public |
@@ -381,6 +383,16 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | Google Sheets stays the source of truth | Keeps planning flexible and keeps Claude's Sheets connector working | Moving data to a database (D1, Postgres) |
 | 1 Nov 2026 | Build our own app instead of adopting TREK, TripIt, Wanderlog or Tineo | None can hold our sheet's structure (Plan B, Energy, pick toggles, deadlines) | TREK self-hosted, AppSheet or Glide |
 | 1 Nov 2026 | Reusable system for future trips, not a one-off | Worth building properly once | NZ-only quick view |
+
+## Path to more people
+
+Tandem is for two people today, with one shared password and a name picked on each phone. Opening it to others later needs these, in this order, and nothing built so far blocks them:
+
+1. **Accounts:** a sign-in service such as Clerk, so each person has their own login. The name on each edit would come from the account instead of the name picked on the phone.
+2. **Members per trip:** each trip lists who can see it. Trips already live as separate records, so this is a list on the trip and a check on every request.
+3. **A server that isn't the Mac mini:** a hosted database, because the Mac is a single point of failure for strangers. The SQLite store keeps all its SQL in one file for this reason.
+4. **Maps for any area:** an offline map file per trip, cut to that trip's area, instead of the one South Island file.
+5. **Claude per person:** the connector's sign-in moves from the shared passphrase to each person's account.
 
 ## Open questions
 

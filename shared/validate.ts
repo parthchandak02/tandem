@@ -2,7 +2,7 @@
 // written for. Same rules for the app and for Claude (via check_trip or the playbook).
 
 import { computeBudget } from './budget'
-import { itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
+import { dayItems, itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
 import type { Item, Trip } from './trip'
 
 export interface Problem {
@@ -53,7 +53,9 @@ const overlaps: Rule = (trip) => {
 
 const outOfOrder: Rule = (trip) => {
   const out: Problem[] = []
-  for (const [day, items] of byDay(trip)) {
+  for (const [day, rows] of byDay(trip)) {
+    // A day dragged into its own order is read in that order; otherwise in the order it was written.
+    const items = rows.some((i) => i.order !== null) ? dayItems(trip, day) : rows
     let prev: Item | null = null
     for (const i of items) {
       if (!i.start) continue
