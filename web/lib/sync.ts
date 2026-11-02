@@ -83,9 +83,14 @@ async function refreshLines(tripId: string) {
 }
 
 let flushing = false
+let again = false
 
 export async function flush(tripId: string): Promise<void> {
-  if (flushing) return
+  // An edit made during a send goes straight after it, not at the next timed sync.
+  if (flushing) {
+    again = true
+    return
+  }
   flushing = true
   try {
     const who = (await getPref('who')) ?? 'App'
@@ -104,14 +109,23 @@ export async function flush(tripId: string): Promise<void> {
           const change = changes.find((c) => c.id === r.id)
           if (r.status === 'conflict' && change) {
             await db.conflicts.put({ id: r.id, change, current: r.current ?? '', by: r.by ?? '' })
+            await db.outbox.delete(r.id)
           }
-          await db.outbox.delete(r.id)
         }
       })
+      // Sent edits leave the queue only once the fresh copy has them, so the phone is never
+      // briefly behind and a quick follow-up edit, like Undo, knows what it is changing.
+      await refresh(tripId)
+      await db.outbox.bulkDelete(results.map((r) => r.id))
+    } else {
+      await refresh(tripId)
     }
-    await refresh(tripId)
   } finally {
     flushing = false
+    if (again) {
+      again = false
+      void flush(tripId)
+    }
   }
 }
 
@@ -122,7 +136,8 @@ async function queue(change: Change) {
 
 export async function setCell(doc: StoredDoc, tab: DataTab, rowId: string, column: string, newValue: string) {
   const queued = await db.outbox.toArray()
-  const current = overlay(doc, queued).tabs[tab].find((r) => r.ID === rowId)
+  const latest = (await db.docs.get(doc.tripId)) ?? doc
+  const current = overlay(latest, queued).tabs[tab].find((r) => r.ID === rowId)
   await queue({
     op: 'set',
     id: crypto.randomUUID(),
@@ -136,8 +151,10 @@ export async function setCell(doc: StoredDoc, tab: DataTab, rowId: string, colum
   })
 }
 
-export async function addRow(tripId: string, tab: DataTab, row: Row) {
-  await queue({ op: 'add', id: crypto.randomUUID(), tripId, tab, rowId: newRowId(tab), row, at: new Date().toISOString() })
+export function addRow(tripId: string, tab: DataTab, row: Row): string {
+  const rowId = newRowId(tab)
+  void queue({ op: 'add', id: crypto.randomUUID(), tripId, tab, rowId, row, at: new Date().toISOString() })
+  return rowId
 }
 
 export function startSync(tripId: string): () => void {

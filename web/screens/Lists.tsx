@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
-import { toHome, type Booking, type ChecklistItem, type Stay, type Trip, type Wish } from '../../shared/trip'
+import { toHome, type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
 import { flightTime } from '../../shared/wallet'
 import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
 
-export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights'] as const
+export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export interface ListActions {
@@ -20,6 +20,8 @@ export interface ListActions {
   onChecklist: (c: ChecklistItem) => void
   onAddChecklist: (task: string, category: string) => void
   onIdeaToDay: (wish: Wish, day: number) => void
+  onDeleteCheck: (c: ChecklistItem) => void
+  onRestore: (row: DeletedRow) => void
 }
 
 const card = 'shadow-card rounded-card bg-card'
@@ -152,7 +154,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
       >
         <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-line bg-card px-3 font-medium text-ink" />
         <select name="category" aria-label="Category" className="min-h-12 rounded-2xl border-2 border-line bg-card px-2 font-medium text-ink">{categories.map((c) => <option key={c}>{c}</option>)}</select>
-        <button aria-label="Add" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
+        <button aria-label="Add to the list" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
       </form>
       <p className="-mb-2 px-1 text-sm font-semibold text-muted lg:col-span-2">{left ? `${left} of ${trip.checklist.length} left` : 'All done'}</p>
       {categories.map((category) => (
@@ -166,6 +168,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
                   <p className={`text-base leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
                   {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
                 </div>
+                <button onClick={() => actions.onDeleteCheck(c)} aria-label={`Delete ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
               </li>
             ))}
           </ul>
@@ -217,6 +220,20 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
   )
 }
 
+function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
+  if (!trip.deleted.length) return <p className="py-8 text-center font-medium text-muted">Nothing deleted</p>
+  return (
+    <ul className={`${card} max-w-2xl`}>
+      {trip.deleted.map((d) => (
+        <li key={d.id} className={`flex items-center justify-between gap-3 px-4 py-3 ${row}`}>
+          <div className="min-w-0"><p className="leading-snug font-semibold">{d.label}</p><p className="text-[13px] font-semibold text-muted">{d.from}</p></div>
+          <button onClick={() => actions.onRestore(d)} className={small}>Restore</button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Flights({ trip }: { trip: Trip }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -240,13 +257,15 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
     Checklist: trip.checklist.filter((c) => !c.done).length,
     Ideas: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length,
     Flights: trip.flights.length,
+    Deleted: trip.deleted.length,
   }
+  const shown = SEGMENTS.filter((s) => s !== 'Deleted' || trip.deleted.length > 0 || segment === 'Deleted')
   return (
     <main className="pt-safe scroller h-full">
       <div className="mx-auto max-w-7xl px-4 pb-28 md:px-6 md:pb-8">
         <h1 className="pt-4 text-[44px] leading-none font-extrabold tracking-tight">To do</h1>
         <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-4 flex gap-1.5 overflow-x-auto bg-paper px-4 py-3 md:mx-0 md:px-0">
-          {SEGMENTS.map((s) => (
+          {shown.map((s) => (
             <a key={s} href={`#Lists/${s}`} aria-current={s === segment ? 'page' : undefined} className={`press flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${s === segment ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
               {s}<span className="opacity-70">{counts[s]}</span>
             </a>
@@ -257,6 +276,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
         {segment === 'Checklist' && <Checklist trip={trip} actions={actions} />}
         {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
         {segment === 'Flights' && <Flights trip={trip} />}
+        {segment === 'Deleted' && <Deleted trip={trip} actions={actions} />}
       </div>
     </main>
   )

@@ -66,14 +66,38 @@ for (let i = 0; i < 20 && !saved; i++) {
   await page.waitForTimeout(250)
   saved = (await doc()).tabs.Bookings.some((r) => r.Confirmation === 'TAN123' && r.Booked === 'TRUE')
 }
-check('ticking a booking asks for its confirmation', saved)
+check('ticking a booking asks for its confirmation', saved, JSON.stringify((await doc()).tabs.Bookings.map((r) => [r.Booked, r.Confirmation])))
 
 await page.getByRole('link', { name: /^Checklist/ }).click()
 const before = (await doc()).tabs.Checklist.length
 await page.getByLabel('New checklist item').fill('Pack hiking boots')
-await page.getByRole('button', { name: 'Add', exact: true }).click()
+await page.getByRole('button', { name: 'Add to the list' }).click()
 await page.waitForTimeout(500)
 check('the checklist takes a new item', (await doc()).tabs.Checklist.length === before + 1)
+
+await page.getByRole('button', { name: 'Delete Pack hiking boots' }).click()
+await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+await page.waitForTimeout(500)
+check('undo brings back a deleted item', await page.getByRole('button', { name: 'Delete Pack hiking boots' }).isVisible())
+await page.getByRole('button', { name: 'Delete Pack hiking boots' }).click()
+await page.getByRole('link', { name: /^Deleted/ }).click()
+await page.getByRole('button', { name: 'Restore' }).click()
+await page.waitForTimeout(500)
+check('the Deleted list restores it', (await doc()).tabs.Checklist.find((r) => r.Task === 'Pack hiking boots').Deleted === '')
+
+await page.getByRole('button', { name: 'Search', exact: true }).click()
+await page.getByLabel('Search this trip').fill('fushimi')
+await page.getByRole('button', { name: /Fushimi Inari/ }).first().click()
+await page.getByRole('dialog', { name: 'Activity details' }).waitFor()
+check('search opens the result', true)
+await page.keyboard.press('Escape')
+await page.waitForTimeout(350)
+
+await page.getByRole('button', { name: 'Add something' }).click()
+await page.getByLabel('What', { exact: true }).fill('Sunset walk')
+await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Add', exact: true }).last().click()
+await page.waitForTimeout(600)
+check('the add button works from any screen', (await doc()).tabs.Itinerary.some((r) => r.Plan === 'Sunset walk'))
 
 await page.getByRole('button', { name: 'Profile' }).click()
 await page.getByRole('dialog', { name: 'Profile' }).waitFor()

@@ -35,7 +35,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
-    'Notes', 'Plan B', 'Done', 'Place ID', ...AUDIT,
+    'Notes', 'Plan B', 'Done', 'Place ID', 'Deleted', ...AUDIT,
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
@@ -50,9 +50,9 @@ export const COLUMNS: Record<DataTab, string[]> = {
     'Booking ID', ...AUDIT,
   ],
   Expenses: [
-    'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', ...AUDIT,
+    'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', 'Deleted', ...AUDIT,
   ],
-  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', ...AUDIT],
+  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Deleted', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
   Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', ...AUDIT],
