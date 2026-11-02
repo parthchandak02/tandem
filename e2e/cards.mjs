@@ -61,9 +61,12 @@ await page.getByRole('button', { name: /^Mark done:/ }).first().click()
 const code = page.getByLabel('Confirmation number').first()
 await code.fill('TAN123')
 await code.blur()
-await page.waitForTimeout(500)
-d = await doc()
-check('ticking a booking asks for its confirmation', d.tabs.Bookings.some((r) => r.Confirmation === 'TAN123' && r.Booked === 'TRUE'))
+let saved = false
+for (let i = 0; i < 20 && !saved; i++) {
+  await page.waitForTimeout(250)
+  saved = (await doc()).tabs.Bookings.some((r) => r.Confirmation === 'TAN123' && r.Booked === 'TRUE')
+}
+check('ticking a booking asks for its confirmation', saved)
 
 await page.getByRole('link', { name: /^Checklist/ }).click()
 const before = (await doc()).tabs.Checklist.length
