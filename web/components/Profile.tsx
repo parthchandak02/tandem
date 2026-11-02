@@ -5,6 +5,7 @@ import type { Trip } from '../../shared/trip'
 import type { TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { rememberMap, setRememberMap } from '../lib/prefs'
 import { Icon } from './Icon'
 
 declare const __BUILT__: string
@@ -18,6 +19,7 @@ const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-pap
 export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void }) {
   const [map, setMap] = useState<MapState | null>(null)
   const [copied, setCopied] = useState(false)
+  const [remember, setRemember] = useState(rememberMap)
   useEffect(() => void mapState().then(setMap), [])
   const go = (hash: string) => {
     location.hash = hash
@@ -47,6 +49,14 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
             ))}
           </ul>
           <p className="mt-2 text-sm text-muted">To start a new trip, ask Claude to plan it in Tandem.</p>
+        </section>
+
+        <section aria-label="Map" className={section}>
+          <h3 className={label}>Map</h3>
+          <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+            Open the map where I left it
+            <input type="checkbox" checked={remember} onChange={(e) => { setRememberMap(e.target.checked); setRemember(e.target.checked) }} className="size-6 accent-[var(--teal)]" />
+          </label>
         </section>
 
         <section aria-label="Appearance" className={section}>

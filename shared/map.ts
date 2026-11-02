@@ -145,6 +145,13 @@ export function flightArcs(trip: Trip): FlightArc[] {
   })
 }
 
+/** "2 h 37 min", "45 min". */
+export function driveTime(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = Math.round(minutes % 60)
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`
+}
+
 /** Directions keep working from the pin when an item has no link of its own. */
 export function directionsUrl(trip: Trip, item: Item): string {
   if (item.mapsUrl) return item.mapsUrl

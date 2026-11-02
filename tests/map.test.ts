@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
-import { autoMode, dayStops, directionsUrl, flightArcs, tripLegs, tripPins } from '../shared/map'
+import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins } from '../shared/map'
 import { parseMapLink } from '../shared/maplink'
 import { parseTrip } from '../shared/trip'
 import { sampleRaw } from '../sample/sample-trip'
@@ -129,5 +129,13 @@ describe('map links', () => {
     expect(parseMapLink('https://example.com/?q=-44.69,169.13')).toBeNull()
     expect(parseMapLink('https://www.google.com/maps/search/coffee')).toBeNull()
     expect(parseMapLink('not a link')).toBeNull()
+  })
+})
+
+describe('drive times', () => {
+  it('reads like a person would say it', () => {
+    expect(driveTime(157)).toBe('2 h 37 min')
+    expect(driveTime(120)).toBe('2 h')
+    expect(driveTime(45)).toBe('45 min')
   })
 })

@@ -6,6 +6,15 @@ export type Target =
   | { to: 'item'; item: Item }
   | { to: 'list'; hash: string }
   | { to: 'place'; placeId: string }
+  | { to: 'spot'; spot: Spot }
+
+/** A place found by searching the map, not yet in the trip. */
+export interface Spot {
+  name: string
+  lat: number
+  lng: number
+  detail: string
+}
 
 export interface Hit {
   key: string
