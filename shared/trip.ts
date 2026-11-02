@@ -40,6 +40,8 @@ export interface Item extends Audit {
   planB: string
   done: boolean
   placeId: string
+  /** Set once someone drags the day into an order of their own. */
+  order: number | null
 }
 export interface Booking extends Audit {
   id: string
@@ -226,6 +228,7 @@ export function parseTrip(doc: TripDoc): Trip {
       planB: r['Plan B'] ?? '',
       done: toBool(r.Done),
       placeId: r['Place ID'] ?? '',
+      order: toNumber(r.Order),
     })),
     bookings: t.Bookings.map((r) => ({
       ...audit(r),

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Item } from '../../shared/trip'
 import { Chip } from './Chip'
 
@@ -16,7 +17,7 @@ export function Tick({ done, label, onTick }: { done: boolean; label: string; on
   )
 }
 
-export function ItemRow({ item, onOpen, onTick, showStatus }: { item: Item; onOpen: () => void; onTick: () => void; showStatus?: boolean }) {
+export function ItemRow({ item, onOpen, onTick, showStatus, handle }: { item: Item; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode }) {
   const alternative = item.kind === 'Alternative'
   return (
     <li className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
@@ -33,6 +34,7 @@ export function ItemRow({ item, onOpen, onTick, showStatus }: { item: Item; onOp
           </span>
         )}
       </button>
+      {handle}
     </li>
   )
 }

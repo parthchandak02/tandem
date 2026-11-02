@@ -4,11 +4,12 @@ import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
 import { toHome, type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
+import { validate, type Problem } from '../../shared/validate'
 import { flightTime } from '../../shared/wallet'
 import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
 
-export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Deleted'] as const
+export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export interface ListActions {
@@ -22,6 +23,7 @@ export interface ListActions {
   onIdeaToDay: (wish: Wish, day: number) => void
   onDeleteCheck: (c: ChecklistItem) => void
   onRestore: (row: DeletedRow) => void
+  onProblem: (problem: Problem) => void
 }
 
 const card = 'shadow-card rounded-card bg-card'
@@ -220,6 +222,22 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
   )
 }
 
+function Checks({ problems, actions }: { problems: Problem[]; actions: ListActions }) {
+  if (!problems.length) return <p className="py-8 text-center font-medium text-muted">No problems found in the plan</p>
+  return (
+    <ul className={`${card} max-w-3xl`}>
+      {problems.map((p, n) => (
+        <li key={`${p.rule}-${n}`} className={row}>
+          <button onClick={() => actions.onProblem(p)} className="press flex min-h-14 w-full items-start gap-3 px-4 py-3 text-left">
+            <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${p.level === 'error' ? 'bg-hot' : 'bg-sun'}`} />
+            <span className="min-w-0"><span className="block leading-snug font-semibold">{p.message}</span><span className="block text-[13px] font-semibold text-muted">{p.level === 'error' ? 'Needs fixing' : 'Worth a look'}</span></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
   if (!trip.deleted.length) return <p className="py-8 text-center font-medium text-muted">Nothing deleted</p>
   return (
@@ -251,12 +269,14 @@ function Flights({ trip }: { trip: Trip }) {
 
 export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: string; now: number; segment: Segment; actions: ListActions }) {
   const left = trip.bookings.filter((b) => !b.booked).length
+  const problems = validate(trip, localDate(now, trip.timeZone))
   const counts: Record<Segment, number> = {
     Stays: stayChoices(trip).filter((c) => !c.booked).length,
     Bookings: left,
     Checklist: trip.checklist.filter((c) => !c.done).length,
     Ideas: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length,
     Flights: trip.flights.length,
+    Checks: problems.length,
     Deleted: trip.deleted.length,
   }
   const shown = SEGMENTS.filter((s) => s !== 'Deleted' || trip.deleted.length > 0 || segment === 'Deleted')
@@ -276,6 +296,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
         {segment === 'Checklist' && <Checklist trip={trip} actions={actions} />}
         {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
         {segment === 'Flights' && <Flights trip={trip} />}
+        {segment === 'Checks' && <Checks problems={problems} actions={actions} />}
         {segment === 'Deleted' && <Deleted trip={trip} actions={actions} />}
       </div>
     </main>

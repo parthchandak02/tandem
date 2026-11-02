@@ -16,10 +16,12 @@ import { ToDo, type TodayActions } from './Today'
 
 export interface MapActions extends TodayActions {
   onPlace: (place: Place, cells: Record<string, string>) => void
+  onNewPin: (item: Item, lat: number, lng: number) => void
 }
 
 const NO_LINES: Lines = {}
 const NAV = 54
+const NEW_PIN = 'new'
 const SIDE = 424 // Room the docked panel takes on a wide screen.
 
 function useWide() {
@@ -204,7 +206,7 @@ function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
   )
 }
 
-export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void }) {
+export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
@@ -341,9 +343,28 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   }
   const saveMove = () => {
     const c = mapRef.current?.center()
-    if (moving && c) actions.onPlace(moving, { Lat: c.lat.toFixed(5), Lng: c.lng.toFixed(5), Source: 'You', Checked: 'TRUE' })
+    if (moving && c && moving.id === NEW_PIN && dropFor) actions.onNewPin(dropFor, c.lat, c.lng)
+    else if (moving && c) actions.onPlace(moving, { Lat: c.lat.toFixed(5), Lng: c.lng.toFixed(5), Source: 'You', Checked: 'TRUE' })
     setMoving(null)
+    onDropped()
   }
+  const cancelMove = () => {
+    setMoving(null)
+    onDropped()
+  }
+
+  // An item with no pin starts at that night's stay, or wherever the day goes.
+  useEffect(() => {
+    if (!dropFor || !visible) return
+    const existing = trip.places.find((p) => p.id === dropFor.placeId)
+    const near = existing ?? dayStops(trip, dropFor.day)[0] ?? tripPins(trip)[0]?.place
+    if (!near) return onDropped()
+    const place = existing ?? { ...near, id: NEW_PIN, name: dropFor.plan }
+    setPin(null)
+    setMoving(place)
+    setTimeout(() => mapRef.current?.focus(place), 450)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropFor, visible])
 
   const days = open ? dayItems(trip, open.day) : []
   const view = todayView(trip, now)
@@ -377,7 +398,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
             <div className="glass shadow-card rounded-card p-4">
               <p className="font-bold">Drag the map until the pin sits on {moving.name}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button onClick={() => setMoving(null)} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Cancel</button>
+                <button onClick={cancelMove} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Cancel</button>
                 <button onClick={saveMove} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Save here</button>
               </div>
             </div>
@@ -424,7 +445,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       )}
 
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
-      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} />}
+      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />}
     </div>
   )
 }

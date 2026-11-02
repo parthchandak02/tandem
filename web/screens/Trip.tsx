@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { ItemRow } from '../components/ItemRow'
-import { ItemSheet, type Edit } from '../components/ItemSheet'
+import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
+import { Reorder } from '../components/Reorder'
 
 const RANK = ['Easy', 'Moderate', 'Hard']
 const RING: Record<string, string> = { Easy: '#3fb37f', Moderate: '#ffb020', Hard: '#e5482d' }
@@ -39,9 +40,10 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => 
 /** One day fills a phone; a wide screen shows days side by side as columns. */
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, onOpen, onTick, onAdd }: {
+function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
   trip: TripData
   day: Day
+  onOrder: (items: Item[]) => void
   onOpen: (id: string, day: number) => void
   onTick: (item: Item) => void
   onAdd: (day: Day, plan: string) => void
@@ -62,11 +64,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
         </div>
       </div>
       {items.length > 0 ? (
-        <ul className="shadow-card rounded-card bg-card">
-          {items.map((i) => (
-            <ItemRow key={i.id} item={i} showStatus onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />
-          ))}
-        </ul>
+        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} />
       ) : (
         <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
       )}
@@ -76,7 +74,9 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places, visible }: {
+  onOrder: (items: Item[]) => void
+  places: PlaceActions
   trip: TripData
   now: number
   onTick: (item: Item) => void
@@ -150,11 +150,11 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
         className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
       >
         {trip.days.map((d) => (
-          <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} />
+          <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} />
         ))}
       </div>
       {open && (
-        <ItemSheet trip={trip} items={dayItems(trip, open.day)} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} />
+        <ItemSheet trip={trip} items={dayItems(trip, open.day)} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} />
       )}
     </main>
   )
