@@ -52,7 +52,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Expenses: [
     'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', 'Deleted', ...AUDIT,
   ],
-  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Deleted', ...AUDIT],
+  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'Deleted', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
   Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', ...AUDIT],

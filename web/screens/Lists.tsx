@@ -170,6 +170,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
                   <p className={`text-base leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
                   {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
                 </div>
+                {c.link && <a href={c.link} target="_blank" rel="noreferrer" aria-label={`Open the link for ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={18} /></a>}
                 <button onClick={() => actions.onDeleteCheck(c)} aria-label={`Delete ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
               </li>
             ))}
