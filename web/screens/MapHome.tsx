@@ -3,7 +3,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel } from '../../shared/time'
-import { dayStops, directionsUrl, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
+import { dayStops, directionsUrl, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
 import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow } from '../components/ItemRow'
@@ -33,6 +33,20 @@ function useWide() {
   return wide
 }
 type Snap = 'peek' | 'half' | 'tall'
+
+/** The key to the map, in the same shapes the map draws. */
+function Legend({ bottom }: { bottom: number }) {
+  const item = 'flex items-center gap-1.5'
+  return (
+    <div aria-label="Map key" className="glass shadow-card pointer-events-none absolute right-3 z-[4] flex gap-3 rounded-full px-3 py-1.5 text-[11px] font-bold" style={{ bottom }}>
+      <span className={item}><span className="h-[3px] w-4 rounded-full bg-teal" />Drive</span>
+      <span className={item}><span className="w-4 border-t-[3px] border-dotted border-muted" />Flight</span>
+      <span className={item}><span className="size-3 rounded-[3px] bg-ink" />Stay</span>
+      <span className={item}><span className="size-3 rounded-full border-2 border-hot" />To book</span>
+      <span className={item}><span className="size-3 rounded-full bg-teal" />Sorted</span>
+    </div>
+  )
+}
 
 function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
   return (
@@ -209,6 +223,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const [moving, setMoving] = useState<Place | null>(null)
   const [offline, setOffline] = useState<MapState | null>(null)
   const [panel, setPanel] = useState(false)
+  const [world, setWorld] = useState(false)
   const wide = useWide()
   const [basic, setBasic] = useState(false)
   const [share, setShare] = useState<number | null>(null)
@@ -253,14 +268,16 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const offset = heights.tall - heights[snap]
   const shown = moving ? 0 : heights[snap]
 
+  const arcs = useMemo(() => flightArcs(trip), [trip])
   const fit = useMemo(() => {
     if (moving) return []
+    const ends = (list: typeof arcs) => list.flatMap((a) => [a.coords[0], a.coords.at(-1)!].map(([lng, lat]) => ({ id: `${a.id}-${lng}`, lat, lng })))
     if (activeDay !== null) {
-      const stops = dayStops(trip, activeDay)
+      const stops = [...dayStops(trip, activeDay), ...ends(arcs.filter((a) => a.day === activeDay))]
       if (stops.length) return stops
-    }
+    } else if (world && arcs.length) return ends(arcs)
     return tripPins(trip).map((p) => p.place)
-  }, [trip, activeDay, moving])
+  }, [trip, activeDay, moving, world, arcs])
 
   const drag = useRef<{ y: number; base: number; at: number; moved: boolean; id: number } | null>(null)
   const down = (e: React.PointerEvent) => {
@@ -305,7 +322,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
     })
   }
 
-  const showDay = (day: number | null) => {
+  const showDay = (day: number | null, wholeWorld = false) => {
+    setWorld(wholeWorld)
     setPicked(day ?? (mode === 'trip' ? null : undefined))
     if (!wide && snap === 'peek') return
     const el = body.current
@@ -350,6 +368,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       </div>
       {panel && offline && <OfflinePanel state={offline} basic={basic} share={share} error={saveError} onSave={save} onClose={() => setPanel(false)} />}
 
+      {!moving && (wide || snap === 'peek') && <Legend bottom={wide ? 16 : peek + 8} />}
+
       {moving ? (
         <>
           <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -mt-[38px] -ml-[19px] text-hot"><Icon name="pin" size={38} /></div>
@@ -373,7 +393,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
             <div className="flex justify-center pt-2.5 pb-2 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
             {mode === 'plan' ? <PlanHeader trip={trip} now={now} /> : <TripHeader trip={trip} now={now} onOpen={setOpen} onTick={actions.onTick} />}
             <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2.5 flex touch-pan-x gap-1.5 overflow-x-auto px-5">
-              <button onClick={() => showDay(null)} aria-pressed={activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
+              <button onClick={() => showDay(null)} aria-pressed={activeDay === null && !world} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null && !world ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
+              {arcs.length > 0 && <button onClick={() => showDay(null, true)} aria-pressed={world && activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${world && activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>Flights</button>}
               {trip.days.map((d) => (
                 <button key={d.id} onClick={() => showDay(d.day)} aria-pressed={activeDay === d.day} aria-label={`Day ${d.day}, ${d.title}`} className={`press min-h-9 min-w-9 shrink-0 rounded-full text-[13px] font-bold ${activeDay === d.day ? 'bg-hot text-white' : 'bg-card text-muted'}`}>{d.day}</button>
               ))}

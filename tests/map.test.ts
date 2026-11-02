@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
-import { autoMode, dayStops, directionsUrl, tripLegs, tripPins } from '../shared/map'
+import { autoMode, dayStops, directionsUrl, flightArcs, tripLegs, tripPins } from '../shared/map'
 import { parseTrip } from '../shared/trip'
 import { sampleRaw } from '../sample/sample-trip'
 import { createApi } from '../server/app'
@@ -92,5 +92,25 @@ describe('line builder', () => {
 
   it('keeps a trip with no legs quiet', () => {
     expect(tripLegs(trip()).every((l) => l.from.id !== l.to.id)).toBe(true)
+  })
+})
+
+describe('flights', () => {
+  it('turns each known route into a curve between its airports', () => {
+    const arcs = flightArcs(trip())
+    expect(arcs).toHaveLength(2)
+    const arc = arcs[0]
+    expect(arc.coords[0][0]).toBeCloseTo(-122.309, 2)
+    expect(arc.coords.at(-1)![0]).toBeCloseTo(135.244 - 360, 2)
+    expect(arc.day).toBe(0)
+  })
+  it('lifts off the straight line', () => {
+    const arc = flightArcs(trip())[0]
+    const line = (arc.coords[0][1] + arc.coords.at(-1)![1]) / 2
+    expect(Math.abs(arc.middle[1] - line)).toBeGreaterThan(3)
+  })
+  it('skips an airport it does not know', () => {
+    const t = trip()
+    expect(flightArcs({ ...t, flights: t.flights.map((f) => ({ ...f, from: 'XXX' })) })).toEqual([])
   })
 })
