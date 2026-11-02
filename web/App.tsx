@@ -8,6 +8,7 @@ import type { Day, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
+import { useUpdate } from './lib/useUpdate'
 import { Icon } from './components/Icon'
 import { MapHome, type MapActions } from './screens/MapHome'
 import { Today } from './screens/Today'
@@ -22,7 +23,7 @@ const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Decide', 'Mon
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Decide: 'stays', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'Map')
 
-function SyncPill({ synced, queued }: { synced: string | null; queued: number }) {
+function SyncPill({ synced, queued, onUpdate }: { synced: string | null; queued: number; onUpdate: (() => void) | null }) {
   const net = useNet()
   const text = net === 'password' ? 'Password needed' : net === 'offline' ? 'Offline' : agoLabel(synced, Date.now())
   const dot = net === 'online' ? '#3fb37f' : net === 'offline' ? '#ffb020' : '#e5482d'
@@ -37,7 +38,12 @@ function SyncPill({ synced, queued }: { synced: string | null; queued: number })
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
       <div className="pointer-events-auto mt-2">
-        {net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
+        {net === 'online' && onUpdate ? (
+          <button onClick={onUpdate} className={`${style} press`}>
+            <span className="size-2 animate-pulse rounded-full bg-sun" />
+            New version: Reload
+          </button>
+        ) : net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
       </div>
     </div>
   )
@@ -82,6 +88,7 @@ function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => 
 
 export function App() {
   const [focus, setFocus] = useState<string | null>(null)
+  const update = useUpdate()
   const [tripId, setTripId] = useState<string | null>(null)
   const [who, setWho] = useState<string | null | undefined>(undefined)
   const { trip, doc, queued } = useTrip(tripId)
@@ -187,7 +194,7 @@ export function App() {
 
   return (
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
-      <SyncPill synced={doc.fetchedAt} queued={queued} />
+      <SyncPill synced={doc.fetchedAt} queued={queued} onUpdate={update} />
       {conflicts?.length ? (
         <div className="pt-safe absolute inset-x-0 top-0 z-40 pt-10">
           {conflicts.map((c) => <ConflictBanner key={c.id} conflict={c} doc={doc} who={who} />)}
