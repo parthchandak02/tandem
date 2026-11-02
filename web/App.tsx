@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
 import type { Row } from '../shared/doc'
-import type { Hit } from '../shared/search'
+import type { Hit, Spot } from '../shared/search'
 import { dayItems } from '../shared/time'
 import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
@@ -110,6 +110,7 @@ export function App() {
   const [adding, setAdding] = useState(false)
   const [openItem, setOpenItem] = useState<Item | null>(null)
   const [dropFor, setDropFor] = useState<Item | null>(null)
+  const [spot, setSpot] = useState<Spot | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
@@ -223,6 +224,12 @@ export function App() {
     onChecklist: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
     places,
     onNewPin: (item, lat, lng) => newPlace(item, lat, lng, item.plan, 'You'),
+    onAddSpot: (s, day) => {
+      const target = trip.days.find((d) => d.day === day)
+      if (!target) return
+      const placeId = addRow(doc.tripId, 'Places', { Name: s.name, Lat: s.lat.toFixed(5), Lng: s.lng.toFixed(5), Kind: 'Activity', Source: 'Search', Checked: 'FALSE' })
+      added(`Added ${s.name} to Day ${day}`, 'Itinerary', { Day: String(day), Date: target.date, Plan: s.name, Where: s.detail, Kind: 'Activity', Status: 'No booking', Done: 'FALSE', 'Place ID': placeId })
+    },
     onPlace: (place, cells) => {
       for (const [column, value] of Object.entries(cells)) void setCell(doc, 'Places', place.id, column, value)
     },
@@ -232,7 +239,10 @@ export function App() {
     setSearching(false)
     if (hit.target.to === 'item') setOpenItem(hit.target.item)
     else if (hit.target.to === 'list') location.hash = hit.target.hash
-    else lists.onShow(hit.target.placeId)
+    else if (hit.target.to === 'spot') {
+      setSpot(hit.target.spot)
+      location.hash = 'Map'
+    } else lists.onShow(hit.target.placeId)
   }
   const lists: ListActions = {
     onBooked: actions.onBooked,
@@ -311,7 +321,7 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
-          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}

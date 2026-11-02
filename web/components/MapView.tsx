@@ -1,14 +1,15 @@
 // The live map. Everything on it comes from props, so screens only say what to show.
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import type { FeatureCollection } from 'geojson'
+import type { FeatureCollection, LineString } from 'geojson'
 import type { GeoJSONSource, Map as MlMap, Marker } from 'maplibre-gl'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { dayStops, flightArcs, tripLegs, tripPins, type FlightArc, type Lines, type Pin } from '../../shared/map'
+import { dayStops, driveTime, flightArcs, tripLegs, tripPins, type FlightArc, type Lines, type Pin } from '../../shared/map'
 import type { Place, Trip } from '../../shared/trip'
 import { journalStyle, pinColours } from '../lib/mapStyle'
 import { tiles } from '../lib/offlineMap'
 import { getTheme, isDark } from '../lib/theme'
+import { saveView, savedView, type Basemap } from '../lib/prefs'
 
 export type LegTap = { kind: 'drive'; key: string; day: number } | { kind: 'flight'; id: string }
 
@@ -28,7 +29,11 @@ interface Props {
   visible: boolean
   onPin: (pin: Pin) => void
   onLeg: (leg: LegTap) => void
+  basemap: Basemap
+  linzKey: string
 }
+
+const SHOW_TIME_MIN = 5 // Shorter hops would only clutter the line.
 
 const gentle = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900)
 
@@ -37,7 +42,7 @@ function routeData(trip: Trip, lines: Lines, day: number | null): FeatureCollect
     type: 'FeatureCollection',
     features: tripLegs(trip).map((leg) => ({
       type: 'Feature',
-      properties: { active: day === leg.day, faded: day !== null && day !== leg.day, key: leg.key, day: leg.day },
+      properties: { active: day === leg.day, faded: day !== null && day !== leg.day, key: leg.key, day: leg.day, time: (lines[leg.key]?.minutes ?? 0) >= SHOW_TIME_MIN ? driveTime(lines[leg.key].minutes) : '' },
       geometry: {
         type: 'LineString',
         // A leg with no saved road yet still shows, as a straight line.
@@ -132,12 +137,15 @@ const look = (values: Record<string, string>, other: string) => [
   'match', ['get', 'look'], ...Object.entries(values).flat(), other,
 ]
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin, onLeg }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin, onLeg, basemap, linzKey }, ref) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MlMap | null>(null)
   const started = useRef(false)
   const first = useRef(true)
   const [ready, setReady] = useState(false)
+  const restored = useRef(false)
+  const dayRef = useRef(activeDay)
+  dayRef.current = activeDay
   const [marked, setMarked] = useState<Place | null>(null)
   const marker = useRef<Marker | null>(null)
   const pins = useMemo(() => tripPins(trip), [trip])
@@ -175,7 +183,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       addProtocol('pmtiles', protocol.tile)
       const dark = isDark()
       const c = pinColours(dark)
-      const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, bounds: [[167.3, -45.9], [174.2, -42]], transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      const view = savedView()
+      restored.current = !!view
+      const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, ...(view ? { center: [view.lng, view.lat] as [number, number], zoom: view.zoom } : { bounds: [[167.3, -45.9], [174.2, -42]] as [[number, number], [number, number]] }), transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false })
       m.touchZoomRotate.disableRotation()
       m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right')
       m.addControl(new AttributionControl({ compact: true }), 'top-right')
@@ -194,6 +204,9 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
         m.addSource('pins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.halo, 'line-width': ['case', ['get', 'active'], 8, 5], 'line-opacity': ['case', ['get', 'faded'], 0.15, 0.75] } })
         m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'active'], 1, 0] }, paint: { 'line-color': ['case', ['get', 'active'], c.today, c.route], 'line-width': ['case', ['get', 'active'], 5, 3], 'line-opacity': ['case', ['get', 'faded'], 0.25, 1] } })
+        // Flat labels at the middle of each drive: text bent along a winding road often can't be placed.
+        m.addSource('route-times', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        m.addLayer({ id: 'route-times', type: 'symbol', source: 'route-times', layout: { 'text-field': ['get', 'time'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-offset': [0, -1], 'text-allow-overlap': true }, paint: { 'text-color': c.ink, 'text-halo-color': c.halo, 'text-halo-width': 2.5 } })
         m.addLayer({ id: 'flights', type: 'line', source: 'flights', layout: { 'line-cap': 'round' }, paint: { 'line-color': c.flight, 'line-width': 2.5, 'line-dasharray': [1, 2.2], 'line-opacity': ['case', ['get', 'faded'], 0.2, 1] } })
         m.addLayer({ id: 'airports', type: 'circle', source: 'airports', paint: { 'circle-radius': 4.5, 'circle-color': c.halo, 'circle-stroke-color': c.flight, 'circle-stroke-width': 2, 'circle-opacity': ['case', ['get', 'faded'], 0.2, 1], 'circle-stroke-opacity': ['case', ['get', 'faded'], 0.2, 1] } })
         m.addLayer({ id: 'airport-codes', type: 'symbol', source: 'airports', layout: { 'text-field': ['get', 'code'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': c.flight, 'text-halo-color': c.halo, 'text-halo-width': 1.5, 'text-opacity': ['case', ['get', 'faded'], 0.25, 1] } })
@@ -246,6 +259,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
         })
         // The credit stays one tap away instead of sitting open over the map.
         m.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
+        m.on('moveend', () => {
+          const c = m.getCenter()
+          saveView({ lng: c.lng, lat: c.lat, zoom: m.getZoom(), day: dayRef.current })
+        })
         setReady(true)
       })
       map.current = m
@@ -263,7 +280,15 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
 
   useEffect(() => {
     if (!ready || !map.current) return
-    ;(map.current.getSource('route') as GeoJSONSource).setData(routeData(trip, lines, activeDay))
+    const route = routeData(trip, lines, activeDay)
+    ;(map.current.getSource('route') as GeoJSONSource).setData(route)
+    ;(map.current.getSource('route-times') as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: route.features.flatMap((f) => {
+        const coords = (f.geometry as LineString).coordinates
+        return f.properties?.active && f.properties.time ? [{ type: 'Feature' as const, properties: { time: f.properties.time }, geometry: { type: 'Point' as const, coordinates: coords[Math.floor(coords.length / 2)] } }] : []
+      }),
+    })
     ;(map.current.getSource('pins') as GeoJSONSource).setData(pinData(pins, trip, activeDay))
     const f = flightData(arcs, activeDay)
     ;(map.current.getSource('flights') as GeoJSONSource).setData(f.lines)
@@ -286,10 +311,45 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, marked, visible])
 
+  // Aerial photos sit under our routes and pins, with the map's own labels lifted above them.
+  // Topo adds hill shading and contour lines from free elevation data. Both need signal.
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m) return
+    for (const id of ['aerial', 'hillshade', 'contour-lines', 'contour-labels']) if (m.getLayer(id)) m.removeLayer(id)
+    for (const id of ['aerial', 'dem', 'contours']) if (m.getSource(id)) m.removeSource(id)
+    const above = 'route-glow'
+    if (basemap === 'aerial' && linzKey) {
+      m.addSource('aerial', { type: 'raster', tileSize: 256, maxzoom: 20, tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/3857/{z}/{x}/{y}.webp?api=${linzKey}`], attribution: '<a href="https://www.linz.govt.nz/copyright">LINZ CC BY 4.0</a>, <a href="https://basemaps.linz.govt.nz/@attribution">Imagery Basemap contributors</a>' })
+      m.addLayer({ id: 'aerial', type: 'raster', source: 'aerial' }, above)
+      for (const l of m.getStyle().layers) if (l.type === 'symbol' && (l as { source?: string }).source === 'protomaps') m.moveLayer(l.id, above)
+    }
+    if (basemap === 'topo') {
+      void import('maplibre-contour').then(async ({ default: mlcontour }) => {
+        const maplibre = await import('maplibre-gl')
+        const dem = new mlcontour.DemSource({ url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', encoding: 'terrarium', maxzoom: 13, worker: true })
+        dem.setupMaplibre(maplibre)
+        if (m.getSource('dem')) return
+        const credit = '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain data sources</a>'
+        m.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tiles: [dem.sharedDemProtocolUrl], maxzoom: 13, tileSize: 256, attribution: credit })
+        m.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': isDark() ? '#000000' : '#5d6650' } }, above)
+        m.addSource('contours', { type: 'vector', maxzoom: 15, tiles: [dem.contourProtocolUrl({ thresholds: { 11: [200, 1000], 12: [100, 500], 13: [50, 250], 14: [20, 100] }, contourLayer: 'contours', elevationKey: 'ele', levelKey: 'level' })] })
+        const ink = pinColours(isDark()).quiet
+        m.addLayer({ id: 'contour-lines', type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11, paint: { 'line-color': ink, 'line-opacity': 0.45, 'line-width': ['match', ['get', 'level'], 1, 1, 0.5] } }, above)
+        m.addLayer({ id: 'contour-labels', type: 'symbol', source: 'contours', 'source-layer': 'contours', minzoom: 12, filter: ['>', ['get', 'level'], 0], layout: { 'symbol-placement': 'line', 'text-size': 10, 'text-field': ['concat', ['number-format', ['get', 'ele'], {}], ' m'], 'text-font': ['Noto Sans Medium'] }, paint: { 'text-color': ink, 'text-halo-color': pinColours(isDark()).halo, 'text-halo-width': 1 } }, above)
+      })
+    }
+  }, [ready, basemap, linzKey])
+
   const fitKey = `${fit.map((p) => p.id).join()}|${padding.top}|${padding.bottom}|${padding.left}`
   useEffect(() => {
     const m = map.current
     if (!ready || !m || !fit.length || !visible) return
+    // Reopening where you left off: the first fit would undo that.
+    if (first.current && restored.current) {
+      first.current = false
+      return
+    }
     const lngs = fit.map((p) => p.lng)
     const lats = fit.map((p) => p.lat)
     m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {

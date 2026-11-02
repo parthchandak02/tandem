@@ -3,7 +3,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel } from '../../shared/time'
-import { dayStops, directionsUrl, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
+import { dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
+import type { Spot } from '../../shared/search'
+import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow } from '../components/ItemRow'
@@ -18,6 +20,7 @@ import { flightTime } from '../../shared/wallet'
 export interface MapActions extends TodayActions {
   onPlace: (place: Place, cells: Record<string, string>) => void
   onNewPin: (item: Item, lat: number, lng: number) => void
+  onAddSpot: (spot: Spot, day: number) => void
 }
 
 const NO_LINES: Lines = {}
@@ -90,11 +93,6 @@ function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: 
   )
 }
 
-const hours = (minutes: number) => {
-  const h = Math.floor(minutes / 60)
-  const m = Math.round(minutes % 60)
-  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`
-}
 
 /** What a tapped road or flight is: where it goes, how long, and what to do about it. */
 function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Lines; leg: LegTap; onClose: () => void; onDay: (day: number) => void }) {
@@ -110,7 +108,7 @@ function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Line
       <>
         <p className="text-sm font-semibold text-muted">Drive, Day {leg.day}{day ? `, ${dayLabel(day.date)}` : ''}</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{found.from.name} to {found.to.name}</h2>
-        <p className="mt-2 text-[17px] font-semibold">{road ? `About ${hours(road.minutes)}, ${Math.round(road.km)} km` : 'Road not worked out yet, so this is a straight line'}</p>
+        <p className="mt-2 text-[17px] font-semibold">{road ? `About ${driveTime(road.minutes)}, ${Math.round(road.km)} km` : 'Road not worked out yet, so this is a straight line'}</p>
         <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
           <a href={url} target="_blank" rel="noreferrer" className={`${button} border-0 bg-hot text-white`}><Icon name="directions" size={18} />Directions</a>
           <button onClick={() => onDay(leg.day)} className={button}>See Day {leg.day}</button>
@@ -145,6 +143,56 @@ function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Line
   )
 }
 
+/** A place found by search: where it is, and a one-tap way into the plan. */
+function SpotCard({ trip, spot, onAdd, onClose }: { trip: Trip; spot: Spot; onAdd: (day: number) => void; onClose: () => void }) {
+  const [day, setDay] = useState(trip.days[0]?.day ?? 0)
+  return (
+    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40 md:justify-center" onClick={onClose}>
+      <div role="dialog" aria-label={spot.name} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto w-full max-w-xl rounded-t-sheet bg-card px-5 pt-5 pb-5 md:rounded-sheet">
+        <p className="text-sm font-semibold text-muted">New place</p>
+        <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{spot.name}</h2>
+        {spot.detail && <p className="mt-1 font-medium text-muted">{spot.detail}</p>}
+        <label className="mt-4 block text-sm text-muted">Add to
+          <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 font-medium text-ink">
+            {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
+          </select>
+        </label>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button onClick={onClose} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Not now</button>
+          <button onClick={() => onAdd(day)} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Add to the plan</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const BASEMAPS: [Basemap, string][] = [['map', 'Map'], ['aerial', 'Aerial'], ['topo', 'Topo']]
+
+/** Picks the look under the routes. The online-only ones say so instead of failing quietly. */
+function BasemapMenu({ value, hasKey, onPick }: { value: Basemap; hasKey: boolean; onPick: (b: Basemap) => void }) {
+  const [open, setOpen] = useState(false)
+  const online = navigator.onLine
+  const note = (b: Basemap) => (b === 'map' ? 'Works with no signal' : !online ? 'Needs signal' : b === 'aerial' && !hasKey ? 'Needs a LINZ key' : 'Needs signal')
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Map style" className="glass shadow-card press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold"><Icon name="layers" size={15} />{BASEMAPS.find(([b]) => b === value)?.[1]}</button>
+      {open && (
+        <div role="menu" className="glass shadow-card absolute top-10 left-0 z-20 w-52 rounded-card p-1.5">
+          {BASEMAPS.map(([b, name]) => {
+            const off = b !== 'map' && (!online || (b === 'aerial' && !hasKey))
+            return (
+              <button key={b} role="menuitemradio" aria-checked={b === value} disabled={off} onClick={() => { onPick(b); setOpen(false) }} className={`press flex min-h-11 w-full flex-col items-start justify-center rounded-xl px-3 text-left ${b === value ? 'bg-teal text-on-teal' : ''} ${off ? 'opacity-50' : ''}`}>
+                <span className="text-sm font-bold">{name}</span>
+                <span className="text-[11px] font-semibold opacity-80">{note(b)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Trip; pin: Pin; onClose: () => void; onOpen: (item: Item) => void; onMove: () => void; onConfirm: () => void }) {
   const place = trip.places.find((p) => p.id === pin.place.id) ?? pin.place
   const stays = trip.stays.filter((s) => s.placeId === place.id && s.pick === 'Pick')
@@ -167,17 +215,14 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
           </ul>
         )}
         {!place.checked && (
-          <div className="mt-3 rounded-2xl border-2 border-dashed border-sun p-3">
-            <p className="text-[15px] font-semibold">{place.source === 'Estimate' ? 'This pin is an estimate.' : 'This pin came from a map search.'} Is it in the right spot?</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button onClick={onConfirm} className="press min-h-11 rounded-xl border-2 border-line font-bold">Looks right</button>
-              <button onClick={onMove} className="press min-h-11 rounded-xl bg-hot font-bold text-white">Move pin</button>
-            </div>
-          </div>
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-muted">
+            <span>{place.source === 'Estimate' ? 'Spot is an estimate' : 'Spot from a map search'}</span>
+            <button onClick={onConfirm} className="press min-h-9 font-bold text-teal">Looks right</button>
+          </p>
         )}
         <div className="mt-3 mb-5 grid grid-cols-2 gap-2">
           <a href={`https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}`} target="_blank" rel="noreferrer" className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="directions" size={18} />Directions</a>
-          {place.checked ? <button onClick={onMove} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="pin" size={18} />Move pin</button> : <button onClick={onClose} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Close</button>}
+          <button onClick={onMove} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="pin" size={18} />Move pin</button>
         </div>
       </div>
     </div>
@@ -262,7 +307,7 @@ function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
   )
 }
 
-export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void }) {
+export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
@@ -274,7 +319,11 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const [peek, setPeek] = useState(190)
   const [snap, setSnap] = useState<Snap>('peek')
   const today = mode === 'trip' ? (todayView(trip, now).day?.day ?? null) : null
-  const [picked, setPicked] = useState<number | null | undefined>(undefined)
+  // Reopening where you left off includes the day you were looking at.
+  const [picked, setPicked] = useState<number | null | undefined>(() => savedView()?.day ?? undefined)
+  const [style, setStyle] = useState<Basemap>(savedBasemap)
+  const [linz, setLinz] = useState(savedLinzKey)
+  const [spotOpen, setSpotOpen] = useState(false)
   const activeDay = picked === undefined ? today : picked
   const [open, setOpen] = useState<Item | null>(null)
   const [pin, setPin] = useState<Pin | null>(null)
@@ -289,6 +338,12 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => void mapState().then(setOffline), [])
+  useEffect(() => void loadLinzKey().then(setLinz), [])
+  useEffect(() => {
+    if (!spot || !visible) return
+    mapRef.current?.mark({ id: 'spot', name: spot.name, lat: spot.lat, lng: spot.lng, kind: '', source: 'Search', checked: false, updatedAt: '', updatedBy: '' })
+    setSpotOpen(true)
+  }, [spot, visible])
   useEffect(() => void mapSource().then((s) => setBasic(s === 'basic')), [])
   const save = () => {
     setSaveError('')
@@ -429,11 +484,12 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">
-      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} onLeg={setLeg} />
+      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} onLeg={setLeg} basemap={style} linzKey={linz} />
 
       <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[412px]">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
           <ModeSwitch mode={mode} onMode={onMode} />
+          <BasemapMenu value={style} hasKey={!!linz} onPick={(b) => { setBasemap(b); setStyle(b) }} />
           {trips.length > 1 && (
             <select aria-label="Trip" value={trip.id} onChange={(e) => onTrip(e.target.value)} className="glass shadow-card min-h-9 max-w-48 rounded-full border-0 px-3 text-[13px] font-bold text-ink">
               {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -504,6 +560,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
         </div>
       )}
 
+      {spot && spotOpen && <SpotCard trip={trip} spot={spot} onClose={() => { setSpotOpen(false); onSpotDone() }} onAdd={(day) => { setSpotOpen(false); actions.onAddSpot(spot, day); onSpotDone() }} />}
       {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }} />}
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
       {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />}

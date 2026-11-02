@@ -21,6 +21,8 @@ export function createApi(store: Store, lines?: LineBuilder) {
   const api = new Hono()
 
   api.get('/health', (c) => c.json({ ok: true }))
+  // LINZ keys are free and sent with every tile request, so the phone may see it.
+  api.get('/map-config', (c) => c.json({ linzKey: process.env.TANDEM_LINZ_KEY ?? '' }))
   // Short Google Maps links only say where they lead when opened, and the phone can't follow
   // them itself. Only map sites are followed, one hop at a time.
   api.get('/resolve-link', async (c) => {

@@ -23,6 +23,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "hono": "^4.13.16",
+    "maplibre-contour": "^0.1.1",
     "maplibre-gl": "^6.16.0",
     "pmtiles": "^4.5.0",
     "react": "^19.3.1",
