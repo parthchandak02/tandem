@@ -18,7 +18,7 @@ const LIGHT: Partial<Flavor> = {
 }
 
 const DARK: Partial<Flavor> = {
-  background: '#1d2523', earth: '#352a1c', water: '#1d2523', glacier: '#6b5b43', sand: '#463823', beach: '#463823',
+  background: '#141a19', earth: '#3b2f1f', water: '#141a19', glacier: '#6b5b43', sand: '#463823', beach: '#463823',
   park_a: '#3a3220', park_b: '#3a3220', wood_a: '#3d3621', wood_b: '#3d3621', scrub_a: '#3a2f1f', scrub_b: '#3a2f1f',
   highway: '#94703c', highway_casing_early: '#2a2115', highway_casing_late: '#2a2115',
   major: '#6e5737', major_casing_early: '#2a2115', major_casing_late: '#2a2115',

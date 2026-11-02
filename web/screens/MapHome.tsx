@@ -8,11 +8,12 @@ import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow } from '../components/ItemRow'
 import { ItemSheet } from '../components/ItemSheet'
-import { MapView, type MapHandle } from '../components/MapView'
+import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
 import type { TripChoice } from '../lib/sync'
 import { ToDo, type TodayActions } from './Today'
+import { flightTime } from '../../shared/wallet'
 
 export interface MapActions extends TodayActions {
   onPlace: (place: Place, cells: Record<string, string>) => void
@@ -54,7 +55,7 @@ function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void })
   return (
     <div role="group" aria-label="Mode" className="glass shadow-card flex rounded-full p-1 text-sm font-bold">
       {(['plan', 'trip'] as const).map((m) => (
-        <button key={m} onClick={() => onMode(m)} aria-pressed={m === mode} className={`press min-h-9 rounded-full px-4 ${m === mode ? 'bg-teal text-on-teal' : 'text-muted'}`}>
+        <button key={m} onClick={() => onMode(m)} aria-pressed={m === mode} className={`press min-h-8 rounded-full px-3.5 text-[13px] ${m === mode ? 'bg-teal text-on-teal' : 'text-muted'}`}>
           {m === 'plan' ? 'Plan' : 'Trip'}
         </button>
       ))}
@@ -85,6 +86,61 @@ function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: 
       ) : (
         state.supported && !state.saved && <button onClick={onSave} className="press mt-3 min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Save full map to this phone</button>
       )}
+    </div>
+  )
+}
+
+const hours = (minutes: number) => {
+  const h = Math.floor(minutes / 60)
+  const m = Math.round(minutes % 60)
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`
+}
+
+/** What a tapped road or flight is: where it goes, how long, and what to do about it. */
+function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Lines; leg: LegTap; onClose: () => void; onDay: (day: number) => void }) {
+  const button = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold'
+  let body: React.ReactNode = null
+  if (leg.kind === 'drive') {
+    const found = tripLegs(trip).find((l) => l.key === leg.key && l.day === leg.day)
+    if (!found) return null
+    const road = lines[leg.key]
+    const day = trip.days.find((d) => d.day === leg.day)
+    const url = `https://maps.apple.com/?saddr=${found.from.lat},${found.from.lng}&daddr=${found.to.lat},${found.to.lng}&dirflg=d`
+    body = (
+      <>
+        <p className="text-sm font-semibold text-muted">Drive, Day {leg.day}{day ? `, ${dayLabel(day.date)}` : ''}</p>
+        <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{found.from.name} to {found.to.name}</h2>
+        <p className="mt-2 text-[17px] font-semibold">{road ? `About ${hours(road.minutes)}, ${Math.round(road.km)} km` : 'Road not worked out yet, so this is a straight line'}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
+          <a href={url} target="_blank" rel="noreferrer" className={`${button} border-0 bg-hot text-white`}><Icon name="directions" size={18} />Directions</a>
+          <button onClick={() => onDay(leg.day)} className={button}>See Day {leg.day}</button>
+        </div>
+      </>
+    )
+  } else {
+    const f = trip.flights.find((x) => x.id === leg.id)
+    if (!f) return null
+    const booking = trip.bookings.find((b) => b.id === f.bookingId)
+    const code = f.confirmation || booking?.confirmation
+    body = (
+      <>
+        <p className="text-sm font-semibold text-muted">Flight {f.flightNumber}, {f.airline}</p>
+        <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{f.from} to {f.to}</h2>
+        <p className="mt-2 font-medium">Leaves {flightTime(f.depart)}</p>
+        <p className="font-medium">Lands {flightTime(f.arrive)}</p>
+        <p className={`mt-2 font-bold ${booking?.booked || code ? 'text-teal' : 'text-hot'}`}>{code ? `Booked, confirmation ${code}` : booking?.booked ? 'Booked' : 'Not booked yet'}</p>
+        <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
+          <a href="#Lists/Bookings" onClick={onClose} className={button}>Booking</a>
+          <a href="#Lists/Flights" onClick={onClose} className={button}>All flights</a>
+        </div>
+      </>
+    )
+  }
+  return (
+    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40 md:justify-center" onClick={onClose}>
+      <div role="dialog" aria-label={leg.kind === 'drive' ? 'Drive' : 'Flight'} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto w-full max-w-xl rounded-t-sheet bg-card px-5 pt-5 md:rounded-sheet">
+        {body}
+      </div>
     </div>
   )
 }
@@ -222,6 +278,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const activeDay = picked === undefined ? today : picked
   const [open, setOpen] = useState<Item | null>(null)
   const [pin, setPin] = useState<Pin | null>(null)
+  const [leg, setLeg] = useState<LegTap | null>(null)
   const [moving, setMoving] = useState<Place | null>(null)
   const [offline, setOffline] = useState<MapState | null>(null)
   const [panel, setPanel] = useState(false)
@@ -372,7 +429,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">
-      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} />
+      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} onLeg={setLeg} />
 
       <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[412px]">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
@@ -382,9 +439,12 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
               {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           )}
-          <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
-            <Icon name={offline?.saved ? 'check' : 'offline'} size={16} />{share !== null ? `Saving ${Math.round(share * 100)}%` : offline?.saved ? 'Map saved' : basic ? 'Basic map' : 'Save map'}
-          </button>
+          {/* Once the map is saved there is nothing to say here; its status lives in the profile. */}
+          {(!offline?.saved || share !== null || panel) && (
+            <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold">
+              <Icon name={offline?.saved ? 'check' : 'offline'} size={15} />{share !== null ? `Saving ${Math.round(share * 100)}%` : offline?.saved ? 'Map saved' : basic ? 'Basic map' : 'Save map'}
+            </button>
+          )}
         </div>
       </div>
       {panel && offline && <OfflinePanel state={offline} basic={basic} share={share} error={saveError} onSave={save} onClose={() => setPanel(false)} />}
@@ -444,6 +504,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
         </div>
       )}
 
+      {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }} />}
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
       {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />}
     </div>

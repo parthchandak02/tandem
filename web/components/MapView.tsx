@@ -10,6 +10,8 @@ import { journalStyle, pinColours } from '../lib/mapStyle'
 import { tiles } from '../lib/offlineMap'
 import { getTheme, isDark } from '../lib/theme'
 
+export type LegTap = { kind: 'drive'; key: string; day: number } | { kind: 'flight'; id: string }
+
 export interface MapHandle {
   center: () => { lat: number; lng: number } | null
   focus: (place: Place) => void
@@ -25,6 +27,7 @@ interface Props {
   padding: { top: number; bottom: number; left?: number }
   visible: boolean
   onPin: (pin: Pin) => void
+  onLeg: (leg: LegTap) => void
 }
 
 const gentle = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900)
@@ -34,7 +37,7 @@ function routeData(trip: Trip, lines: Lines, day: number | null): FeatureCollect
     type: 'FeatureCollection',
     features: tripLegs(trip).map((leg) => ({
       type: 'Feature',
-      properties: { active: day === leg.day, faded: day !== null && day !== leg.day },
+      properties: { active: day === leg.day, faded: day !== null && day !== leg.day, key: leg.key, day: leg.day },
       geometry: {
         type: 'LineString',
         // A leg with no saved road yet still shows, as a straight line.
@@ -54,8 +57,8 @@ function flightData(arcs: FlightArc[], day: number | null): { lines: FeatureColl
   }
   const point = (coordinates: [number, number], properties: object) => ({ type: 'Feature' as const, properties, geometry: { type: 'Point' as const, coordinates } })
   return {
-    lines: { type: 'FeatureCollection', features: arcs.map((a) => ({ type: 'Feature', properties: { faded: faded(a) }, geometry: { type: 'LineString', coordinates: a.coords } })) },
-    planes: { type: 'FeatureCollection', features: arcs.map((a) => point(a.middle, { bearing: a.bearing, label: a.label, faded: faded(a) })) },
+    lines: { type: 'FeatureCollection', features: arcs.map((a) => ({ type: 'Feature', properties: { faded: faded(a), id: a.id }, geometry: { type: 'LineString', coordinates: a.coords } })) },
+    planes: { type: 'FeatureCollection', features: arcs.map((a) => point(a.middle, { bearing: a.bearing, label: a.label, faded: faded(a), id: a.id })) },
     airports: { type: 'FeatureCollection', features: [...ends].map(([code, e]) => point(e.at, { code, faded: e.faded })) },
   }
 }
@@ -129,7 +132,7 @@ const look = (values: Record<string, string>, other: string) => [
   'match', ['get', 'look'], ...Object.entries(values).flat(), other,
 ]
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin, onLeg }, ref) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MlMap | null>(null)
   const started = useRef(false)
@@ -143,6 +146,8 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
   pinRef.current = pins
   const tap = useRef(onPin)
   tap.current = onPin
+  const legTap = useRef(onLeg)
+  legTap.current = onLeg
 
   useImperativeHandle(ref, () => ({
     center: () => {
@@ -225,10 +230,19 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
           },
           paint: { 'text-color': c.onPin, 'icon-opacity': ['case', ['get', 'active'], 1, 0.35], 'text-opacity': ['case', ['get', 'active'], 1, 0.35] },
         })
+        for (const layer of ['stays', 'pins', 'route', 'flights', 'planes']) {
+          m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
+          m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
+        }
         m.on('click', (e) => {
           const hit = m.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['stays', 'pins'] })[0]
           const pin = pinRef.current.find((p) => p.place.id === hit?.properties?.id)
-          if (pin) tap.current(pin)
+          if (pin) return tap.current(pin)
+          // Lines are thin, so a tap anywhere close counts.
+          const line = m.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['planes', 'flights', 'route'] })[0]
+          if (!line) return
+          if (line.layer.id === 'route') legTap.current({ kind: 'drive', key: line.properties.key, day: Number(line.properties.day) })
+          else legTap.current({ kind: 'flight', id: line.properties.id })
         })
         // The credit stays one tap away instead of sitting open over the map.
         m.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')

@@ -1,6 +1,6 @@
 // Who's on this phone, their trips and how the app looks. Opens from the initial at the top of every screen.
 import { useEffect, useState } from 'react'
-import { dayLabel } from '../../shared/time'
+import { agoLabel, dayLabel } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
 import type { TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
@@ -15,7 +15,7 @@ const section = 'border-t-2 border-dashed border-line py-4'
 const label = 'font-hand mb-2 text-teal'
 const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-paper px-3 font-semibold'
 
-export function Profile({ trip, trips, who, onClose, onTrip, onSwitch }: { trip: Trip; trips: TripChoice[]; who: string; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void }) {
+export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void }) {
   const [map, setMap] = useState<MapState | null>(null)
   const [copied, setCopied] = useState(false)
   useEffect(() => void mapState().then(setMap), [])
@@ -86,7 +86,7 @@ export function Profile({ trip, trips, who, onClose, onTrip, onSwitch }: { trip:
           </button>
         </section>
 
-        <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">Tandem, built {__BUILT__}</p>
+        <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">{agoLabel(synced, Date.now())}. Tandem, built {__BUILT__}</p>
       </div>
     </div>
   )
