@@ -216,11 +216,19 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
       ? text(add(trip_id, 'Expenses', clean({ Date: a.date, Description: a.description, Category: a.category, Amount: a.amount, Currency: a.currency, 'Paid by': a.paid_by, 'Item ID': a.item_id })))
       : noTrip(trip_id))
 
+  const checkLink = z.string().url().describe('Where to do it: the official page for a form or visa, a shop page for something to buy, or a booking page. Use the real page you found, never a guessed address.')
   server.registerTool('add_checklist_item', {
-    description: 'Add a preparation or packing task.',
-    inputSchema: { trip_id: tripId, task: z.string().min(1), category: z.string().optional(), due: date.optional(), notes: z.string().optional() },
+    description: 'Add a preparation or packing task, with a link to where it gets done when there is one.',
+    inputSchema: { trip_id: tripId, task: z.string().min(1), category: z.string().optional(), due: date.optional(), notes: z.string().optional(), link: checkLink.optional() },
     annotations: writes,
-  }, ({ trip_id, ...a }) => (load(trip_id) ? text(add(trip_id, 'Checklist', clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Done: 'FALSE' }))) : noTrip(trip_id)))
+  }, ({ trip_id, ...a }) => (load(trip_id) ? text(add(trip_id, 'Checklist', clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Link: a.link, Done: 'FALSE' }))) : noTrip(trip_id)))
+
+  server.registerTool('update_checklist_item', {
+    description: 'Change a checklist task: add its link or notes, move its due date, or tick it off. Send only the fields that change.',
+    inputSchema: { trip_id: tripId, checklist_id: z.string(), task: z.string().min(1).optional(), category: z.string().optional(), due: date.optional(), notes: z.string().optional(), link: checkLink.optional(), done: z.boolean().optional() },
+    annotations: writes,
+  }, ({ trip_id, checklist_id, ...a }) =>
+    changed(checklist_id, update(trip_id, 'Checklist', checklist_id, clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Link: a.link, Done: a.done === undefined ? undefined : a.done ? 'TRUE' : 'FALSE' }))))
 
   return server
 }

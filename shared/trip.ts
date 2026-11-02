@@ -107,6 +107,8 @@ export interface ChecklistItem extends Audit {
   task: string
   done: boolean
   notes: string
+  /** Where to do it: an official form, a shop, a booking page. */
+  link: string
 }
 export interface Wish extends Audit {
   id: string
@@ -299,6 +301,7 @@ export function parseTrip(doc: TripDoc): Trip {
       task: r.Task ?? '',
       done: toBool(r.Done),
       notes: r.Notes ?? '',
+      link: r.Link ?? '',
     })),
     wishlist: t.Wishlist.map((r) => ({
       ...audit(r),

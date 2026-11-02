@@ -130,6 +130,13 @@ describe('tools', () => {
     expect(row.Booked).toBe('TRUE')
     expect(row.Confirmation).toBe('ABC123')
   })
+  it('adds a link to a checklist task', async () => {
+    const { access_token: t } = await signIn()
+    const id = store.getDoc('sample', 'x')!.tabs.Checklist[0].ID
+    await call(t, 'update_checklist_item', { trip_id: 'sample', checklist_id: id, link: 'https://www.immigration.govt.nz/' })
+    expect(store.getDoc('sample', 'x')!.tabs.Checklist.find((r) => r.ID === id)!.Link).toBe('https://www.immigration.govt.nz/')
+    expect((await call(t, 'update_checklist_item', { trip_id: 'sample', checklist_id: id, link: 'not a link' })).result.isError).toBe(true)
+  })
   it('says so when an update finds nothing', async () => {
     const { access_token: t } = await signIn()
     expect((await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-9999', notes: 'x' })).result.isError).toBe(true)

@@ -98,6 +98,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
                     <p className="text-[13px] font-semibold text-muted">{c.category}</p>
                     <p className="text-base leading-snug font-semibold">{c.task}</p>
                   </div>
+                  {c.link && <a href={c.link} target="_blank" rel="noreferrer" aria-label={`Open the link for ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={18} /></a>}
                 </li>
               ))}
             </ul>
