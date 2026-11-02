@@ -30,7 +30,7 @@ function SyncPill({ synced, queued }: { synced: string | null; queued: number })
   )
   const style = 'glass flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   return (
-    <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3">
+    <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
       <div className="pointer-events-auto mt-2">
         {net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
       </div>
@@ -72,7 +72,7 @@ function Soon({ name }: { name: string }) {
 
 function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => void }) {
   return (
-    <main className="flex h-full flex-col justify-center gap-3 px-8">
+    <main className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-3 px-8">
       <h1 className="text-[40px] leading-[1.02] font-extrabold tracking-tight">Who's on this phone?</h1>
       <p className="font-medium text-muted">Your name shows on the edits you make.</p>
       {names.map((n) => (
@@ -163,7 +163,7 @@ export function App() {
   }
 
   return (
-    <div className="relative mx-auto flex h-full max-w-xl flex-col">
+    <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
       <SyncPill synced={doc.fetchedAt} queued={queued} />
       {conflicts?.length ? (
         <div className="pt-safe absolute inset-x-0 top-0 z-40 pt-10">
@@ -172,21 +172,22 @@ export function App() {
       ) : null}
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
-        <div key={t} hidden={t !== tab} className="min-h-0 flex-1">
+        <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
           {(t === 'Money' || t === 'Wallet') && <Soon name={t} />}
         </div>
       ))}
-      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line">
-        <ul className="mx-auto flex max-w-xl">
+      {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
+      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:w-20 md:shrink-0 md:border-t-0 md:border-r">
+        <ul className="mx-auto flex max-w-xl md:flex-col md:pt-3">
           {MODE_TABS[mode].map((t) => (
-            <li key={t} className="flex-1">
+            <li key={t} className="flex-1 md:flex-none">
               <a
                 href={`#${t}`}
                 aria-current={t === tab ? 'page' : undefined}
-                className={`press flex h-[54px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
+                className={`press flex h-[54px] md:h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
               >
                 <Icon name={ICONS[t]} size={23} />
                 {t}

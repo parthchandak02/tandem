@@ -36,6 +36,9 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => 
   )
 }
 
+/** One day fills a phone; a wide screen shows days side by side as columns. */
+const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
+
 function DayPage({ trip, day, onOpen, onTick, onAdd }: {
   trip: TripData
   day: Day
@@ -46,7 +49,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd }: {
   const items = dayItems(trip, day.day)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   return (
-    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28" aria-label={`Day ${day.day}`}>
+    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28 md:w-[400px] md:snap-start md:pb-6" aria-label={`Day ${day.day}`}>
       <div className="relative mb-3 flex h-40 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
@@ -95,9 +98,9 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
     if (!visible || !pager.current) return
     placed.current = false
     const el = pager.current
-    el.scrollLeft = el.clientWidth * index
+    el.scrollLeft = pageWidth(el) * index
     const frame = requestAnimationFrame(() => {
-      el.scrollLeft = el.clientWidth * index
+      el.scrollLeft = pageWidth(el) * index
       placed.current = true
     })
     return () => cancelAnimationFrame(frame)
@@ -110,7 +113,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
 
   const go = (i: number) => {
     const el = pager.current
-    if (el) el.scrollTo({ left: el.clientWidth * i, behavior: 'smooth' })
+    if (el) el.scrollTo({ left: pageWidth(el) * i, behavior: 'smooth' })
   }
 
   return (
@@ -142,7 +145,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
         data-day-pager
         onScroll={(e) => {
           const el = e.currentTarget
-          if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth))
+          if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / pageWidth(el)))
         }}
         className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
       >

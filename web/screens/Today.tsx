@@ -126,7 +126,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
         </Hero>
       }
     >
-      <div className="enter grid gap-4 px-4 pt-4">
+      <div className="enter mx-auto grid max-w-5xl items-start gap-4 px-4 pt-4 md:pb-6 lg:grid-cols-2 lg:px-8">
         <section className="ticket rounded-card bg-card px-5 py-4">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-extrabold">
@@ -179,7 +179,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         </Hero>
       }
     >
-      <div className="enter grid gap-4 px-4 pt-4">
+      <div className="enter mx-auto grid max-w-5xl items-start gap-4 px-4 pt-4 md:pb-6 lg:grid-cols-2 lg:px-8">
         {view.now && <Ticket trip={trip} now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />}
         {view.next && (
           <Ticket trip={trip} now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />

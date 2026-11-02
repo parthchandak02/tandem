@@ -46,23 +46,31 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Night Sky: Tekapo after dark. */
-    --paper: #0b1026;
-    --card: #151b3a;
-    --ink: #eef0ff;
-    --muted: #a4abd6;
-    --line: #2a3263;
-    --teal: #7ee8d4;
-    --on-teal: #071226;
-    --hot: #ff5fa2;
-    --sun: #ffd166;
-    --photo-a: #151b3a;
-    --photo-b: #2a3263;
-    --glass: rgb(16 21 52 / 0.8);
-    --shadow: 0 0 24px rgb(126 232 212 / 0.14);
-    --sheet-shadow: 0 -6px 24px rgb(0 0 0 / 0.5);
-    --card-edge: 1px solid #2a3263;
+    /* The same park poster in sepia, as if read by lamplight. */
+    --paper: #1f1810;
+    --card: #2c2317;
+    --ink: #f3e7cd;
+    --muted: #bcab8a;
+    --line: #4d3e2a;
+    --teal: #e6b566;
+    --on-teal: #241a0e;
+    --hot: #c25a2a;
+    --sun: #e6b566;
+    --photo-a: #4d3e2a;
+    --photo-b: #2c2317;
+    --glass: rgb(44 35 23 / 0.88);
+    --shadow: 0 2px 0 #120d07;
+    --sheet-shadow: 0 -4px 18px rgb(0 0 0 / 0.5);
+    --card-edge: 1.5px solid #4d3e2a;
     color-scheme: dark;
+  }
+  .maplibregl-ctrl-group,
+  .maplibregl-ctrl-attrib {
+    background-color: var(--card) !important;
+  }
+  .maplibregl-ctrl-icon,
+  .maplibregl-ctrl-attrib-button {
+    filter: invert(0.9) sepia(0.4);
   }
 }
 
@@ -72,6 +80,18 @@ body,
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+}
+
+/* On iPhone the Home Screen app's viewport stops short of the screen's bottom edge, so it gets its
+   height from the screen. The transform makes fixed elements measure from this box too. */
+.ios-app,
+.ios-app body,
+.ios-app #root {
+  height: var(--app-height);
+}
+.ios-app body {
+  bottom: auto;
+  transform: translateZ(0);
 }
 
 html {

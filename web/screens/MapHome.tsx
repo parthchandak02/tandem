@@ -10,7 +10,7 @@ import { ItemRow } from '../components/ItemRow'
 import { ItemSheet } from '../components/ItemSheet'
 import { MapView, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
-import { mapState, saveMap, type MapState } from '../lib/offlineMap'
+import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
 import type { TripChoice } from '../lib/sync'
 import { ToDo, type TodayActions } from './Today'
 
@@ -20,6 +20,18 @@ export interface MapActions extends TodayActions {
 
 const NO_LINES: Lines = {}
 const NAV = 54
+const SIDE = 424 // Room the docked panel takes on a wide screen.
+
+function useWide() {
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 768px)').matches)
+  useEffect(() => {
+    const q = matchMedia('(min-width: 768px)')
+    const change = () => setWide(q.matches)
+    q.addEventListener('change', change)
+    return () => q.removeEventListener('change', change)
+  }, [])
+  return wide
+}
 type Snap = 'peek' | 'half' | 'tall'
 
 function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
@@ -36,32 +48,26 @@ function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void })
 
 const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 
-function OfflinePanel({ state, onState, onClose }: { state: MapState; onState: (s: MapState) => void; onClose: () => void }) {
-  const [share, setShare] = useState<number | null>(null)
-  const [error, setError] = useState('')
-  const start = () => {
-    setError('')
-    setShare(0)
-    saveMap(setShare).then(onState).catch((e: Error) => setError(e.message)).finally(() => setShare(null))
-  }
+function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: MapState; basic: boolean; share: number | null; error: string; onSave: () => void; onClose: () => void }) {
   return (
-    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-card p-4">
+    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-card p-4 md:right-auto md:left-[424px] md:w-96">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-extrabold">Offline map</h2>
         <button onClick={onClose} aria-label="Close" className="press -mt-2 -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
       </div>
-      {!state.supported && <p className="text-[15px] font-medium">This browser can't save the map. Add Tandem to your Home Screen and try again.</p>}
-      {state.supported && state.saved && <p className="text-[15px] font-medium">Saved on this phone, {size(state.bytes)}. Works with no signal.</p>}
-      {state.supported && !state.saved && <p className="text-[15px] font-medium">Saves the trip area from Christchurch and Kaikōura to Milford and Te Anau. About 180 MB, so use Wi-Fi.</p>}
+      {!state.supported && <p className="text-[15px] font-medium">This browser can't save the full map. Add Tandem to your Home Screen and try again.</p>}
+      {state.supported && state.saved && <p className="text-[15px] font-medium">Saved on this phone, {size(state.bytes)}. Every street and trail works with no signal.</p>}
+      {state.supported && !state.saved && basic && <p className="text-[15px] font-medium">No signal, so this is the basic map: towns and main roads. Connect to Wi-Fi to save the full map.</p>}
+      {state.supported && !state.saved && !basic && <p className="text-[15px] font-medium">With no signal you get towns and main roads. Saving adds every street and trail from Kaikōura to Milford. About 180 MB, so use Wi-Fi.</p>}
       {state.saved && !state.persisted && <p className="mt-1 text-sm font-semibold text-hot">This phone hasn't promised to keep it. Open Tandem from the Home Screen.</p>}
       {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}. Try again and it will pick up where it stopped.</p>}
       {share !== null ? (
         <div className="mt-3" role="status" aria-label={`Saving, ${Math.round(share * 100)} percent`}>
           <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
-          <p className="mt-1 text-sm font-semibold text-muted">Keep Tandem open while it saves.</p>
+          <p className="mt-1 text-sm font-semibold text-muted">Keep Tandem open while it saves. You can close this card.</p>
         </div>
       ) : (
-        state.supported && !state.saved && <button onClick={start} className="press mt-3 min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Save map to this phone</button>
+        state.supported && !state.saved && <button onClick={onSave} className="press mt-3 min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Save full map to this phone</button>
       )}
     </div>
   )
@@ -71,7 +77,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
   const place = trip.places.find((p) => p.id === pin.place.id) ?? pin.place
   const stays = trip.stays.filter((s) => s.placeId === place.id && s.pick === 'Pick')
   return (
-    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
+    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/40 md:justify-center" onClick={onClose}>
       <div role="dialog" aria-label={place.name} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto max-h-[72dvh] w-full max-w-xl overflow-y-auto rounded-t-sheet bg-card px-5 pt-5">
         <p className="text-sm font-semibold text-muted">{place.kind}{pin.days.length ? `, Day ${pin.days.join(', ')}` : ''}</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{place.name}</h2>
@@ -203,14 +209,31 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const [moving, setMoving] = useState<Place | null>(null)
   const [offline, setOffline] = useState<MapState | null>(null)
   const [panel, setPanel] = useState(false)
+  const wide = useWide()
+  const [basic, setBasic] = useState(false)
+  const [share, setShare] = useState<number | null>(null)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => void mapState().then(setOffline), [])
+  useEffect(() => void mapSource().then((s) => setBasic(s === 'basic')), [])
+  const save = () => {
+    setSaveError('')
+    setShare(0)
+    saveMap(setShare)
+      .then((s) => {
+        setOffline(s)
+        // The basic map's source is fixed for this session, so a restart picks up the full one.
+        if (basic) location.reload()
+      })
+      .catch((e: Error) => setSaveError(e.message))
+      .finally(() => setShare(null))
+  }
   useEffect(() => setPicked(undefined), [mode])
 
   useLayoutEffect(() => {
     const measure = () => {
       if (root.current?.clientHeight) setHeight(root.current.clientHeight)
-      if (header.current) setPeek(header.current.offsetHeight + NAV + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')) || 0))
+      if (header.current) setPeek(header.current.offsetHeight + (document.querySelector<HTMLElement>('nav[aria-label="Main"]')?.offsetHeight ?? NAV))
     }
     measure()
     const seen = new ResizeObserver(measure)
@@ -234,6 +257,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
   const drag = useRef<{ y: number; base: number; at: number; moved: boolean; id: number } | null>(null)
   const down = (e: React.PointerEvent) => {
+    if (wide) return
     drag.current = { y: e.clientY, base: offset, at: e.timeStamp, moved: false, id: e.pointerId }
   }
   const move = (e: React.PointerEvent) => {
@@ -276,7 +300,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
   const showDay = (day: number | null) => {
     setPicked(day ?? (mode === 'trip' ? null : undefined))
-    if (snap === 'peek') return
+    if (!wide && snap === 'peek') return
     const el = body.current
     if (day === null) el?.scrollTo({ top: 0, behavior: 'smooth' })
     else el?.querySelector(`[data-day="${day}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -302,9 +326,9 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">
-      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={{ top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} />
+      <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} />
 
-      <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10">
+      <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[412px]">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
           <ModeSwitch mode={mode} onMode={onMode} />
           {trips.length > 1 && (
@@ -313,16 +337,16 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
             </select>
           )}
           <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
-            <Icon name={offline?.saved ? 'check' : 'offline'} size={16} />{offline?.saved ? 'Map saved' : 'Save map'}
+            <Icon name={offline?.saved ? 'check' : 'offline'} size={16} />{share !== null ? `Saving ${Math.round(share * 100)}%` : offline?.saved ? 'Map saved' : basic ? 'Basic map' : 'Save map'}
           </button>
         </div>
       </div>
-      {panel && offline && <OfflinePanel state={offline} onState={setOffline} onClose={() => setPanel(false)} />}
+      {panel && offline && <OfflinePanel state={offline} basic={basic} share={share} error={saveError} onSave={save} onClose={() => setPanel(false)} />}
 
       {moving ? (
         <>
           <div className="pointer-events-none absolute top-1/2 left-1/2 z-10 -mt-[38px] -ml-[19px] text-hot"><Icon name="pin" size={38} /></div>
-          <div className="pb-safe absolute inset-x-3 bottom-[70px] z-20">
+          <div className="pb-safe absolute inset-x-3 bottom-[70px] z-20 md:right-auto md:bottom-6 md:left-1/2 md:w-96 md:-translate-x-1/2">
             <div className="glass shadow-card rounded-card p-4">
               <p className="font-bold">Drag the map until the pin sits on {moving.name}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -335,11 +359,11 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       ) : (
         <div
           ref={sheet}
-          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)]"
-          style={{ height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
+          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] md:top-3 md:right-auto md:bottom-3 md:left-3 md:mx-0 md:w-[400px] md:max-w-none md:rounded-sheet"
+          style={wide ? undefined : { height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
         >
-          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2">
-            <div className="flex justify-center pt-2.5 pb-2"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
+          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2 md:pt-4">
+            <div className="flex justify-center pt-2.5 pb-2 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
             {mode === 'plan' ? <PlanHeader trip={trip} now={now} /> : <TripHeader trip={trip} now={now} onOpen={setOpen} onTick={actions.onTick} />}
             <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2.5 flex touch-pan-x gap-1.5 overflow-x-auto px-5">
               <button onClick={() => showDay(null)} aria-pressed={activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
@@ -348,7 +372,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
               ))}
             </div>
           </div>
-          <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-4 pt-2" style={{ paddingBottom: NAV + 40 + (heights.tall - heights[snap]) }}>
+          <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-4 pt-2" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
             {/* An inner grid, because a height-limited grid would squash the cards instead of scrolling. */}
             <div className="grid gap-4">
             {mode === 'plan' ? (

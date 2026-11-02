@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b6e69"/><stop offset="1" stop-color="#10304a"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><circle cx="356" cy="164" r="72" fill="#ff9a3d"/><path d="M0 396 150 214l92 106 58-62 212 200v54H0z" fill="#fff" opacity=".95"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><clipPath id="c"><rect width="1024" height="1024" rx="180"/></clipPath><g clip-path="url(#c)">
+<rect width="1024" height="1024" fill="#efe6d2"/>
+<circle cx="536" cy="286" r="124" fill="#d99a2b"/>
+<path d="M430 790 720 300l304 400v324H430z" fill="#4c7d56"/>
+<path d="M720 300l84 110-49-25-35 40-30-40-39 25z" fill="#fbf5e6"/>
+<path d="M0 800 340 200l340 600v224H0z" fill="#23301f"/>
+<path d="M340 200l92 162-52-32-40 50-44-48-48 32z" fill="#fbf5e6"/>
+<path d="M0 770c200-70 420 60 1024-40v294H0z" fill="#2f5d3a"/>
+<path d="M372 1044c190-84-70-136 150-196 110-30 60-58 100-82" fill="none" stroke="#fbf5e6" stroke-width="36" stroke-linecap="round"/>
+<circle cx="520" cy="849" r="34" fill="#d99a2b" stroke="#23301f" stroke-width="10"/>
+<circle cx="420" cy="948" r="34" fill="#b5451b" stroke="#23301f" stroke-width="10"/></g></svg>

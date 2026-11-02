@@ -1,4 +1,4 @@
-// Tandem's own map: Trail Map paper by day, Night Sky after dark.
+// Tandem's own map: Trail Map paper by day, the same map in sepia after dark.
 // Past the edge of the saved area the background shows, so it matches the sea.
 // Fonts and icons are served by the app itself, so the map keeps its labels with no signal.
 import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps'
@@ -18,20 +18,22 @@ const LIGHT: Partial<Flavor> = {
 }
 
 const DARK: Partial<Flavor> = {
-  background: '#080d22', earth: '#141a3c', water: '#080d22', glacier: '#2a3263', sand: '#1c2348', beach: '#1c2348',
-  park_a: '#182247', park_b: '#182247', wood_a: '#1a2650', wood_b: '#1a2650', scrub_a: '#171f44', scrub_b: '#171f44',
-  highway: '#3d4688', highway_casing_early: '#141a3c', highway_casing_late: '#141a3c',
-  major: '#2a3263', major_casing_early: '#141a3c', major_casing_late: '#141a3c',
-  minor_a: '#232b5a', minor_b: '#232b5a', minor_casing: '#141a3c', other: '#232b5a', link: '#232b5a', buildings: '#1f2750',
-  city_label: '#eef0ff', city_label_halo: '#0b1026', subplace_label: '#a4abd6', subplace_label_halo: '#0b1026',
-  state_label: '#a4abd6', state_label_halo: '#0b1026', ocean_label: '#7ee8d4',
-  roads_label_major: '#a4abd6', roads_label_major_halo: '#0b1026', roads_label_minor: '#8a92c2', roads_label_minor_halo: '#0b1026',
+  background: '#1d2523', earth: '#352a1c', water: '#1d2523', glacier: '#6b5b43', sand: '#463823', beach: '#463823',
+  park_a: '#3a3220', park_b: '#3a3220', wood_a: '#3d3621', wood_b: '#3d3621', scrub_a: '#3a2f1f', scrub_b: '#3a2f1f',
+  highway: '#94703c', highway_casing_early: '#2a2115', highway_casing_late: '#2a2115',
+  major: '#6e5737', major_casing_early: '#2a2115', major_casing_late: '#2a2115',
+  minor_a: '#55432b', minor_b: '#55432b', minor_casing: '#2a2115', other: '#55432b', link: '#55432b', buildings: '#463823',
+  city_label: '#f3e7cd', city_label_halo: '#1f1810', subplace_label: '#bcab8a', subplace_label_halo: '#1f1810',
+  state_label: '#bcab8a', state_label_halo: '#1f1810', ocean_label: '#8ea59c',
+  roads_label_major: '#bcab8a', roads_label_major_halo: '#1f1810', roads_label_minor: '#a3926f', roads_label_minor_halo: '#1f1810',
+  // Land cover paints over earth, so the sepia has to be set here too.
+  landcover: { grassland: '#3b2f1e', barren: '#4a3b28', urban_area: '#463823', farmland: '#403320', glacier: '#6b5b43', scrub: '#3a2f1f', forest: '#352c1b' },
 }
 
 /** Colours for what Tandem draws on top of the base map. */
 export const pinColours = (dark: boolean) =>
   dark
-    ? { route: '#7ee8d4', today: '#ff5fa2', pin: '#7ee8d4', stay: '#ffd166', onPin: '#071226', halo: '#0b1026', ink: '#eef0ff', quiet: '#a4abd6' }
+    ? { route: '#e6b566', today: '#e8804a', pin: '#e6b566', stay: '#f3e7cd', onPin: '#241a0e', halo: '#1f1810', ink: '#f3e7cd', quiet: '#bcab8a' }
     : { route: '#2f5d3a', today: '#b5451b', pin: '#2f5d3a', stay: '#23301f', onPin: '#fbf5e6', halo: '#fbf5e6', ink: '#23301f', quiet: '#5d6650' }
 
 export function journalStyle(dark: boolean): StyleSpecification {

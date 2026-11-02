@@ -19,7 +19,7 @@ interface Props {
   lines: Lines
   activeDay: number | null
   fit: Place[]
-  padding: { top: number; bottom: number }
+  padding: { top: number; bottom: number; left?: number }
   visible: boolean
   onPin: (pin: Pin) => void
 }
@@ -58,6 +58,7 @@ function pinData(pins: Pin[], trip: Trip, day: number | null): FeatureCollection
           stay: pin.stay,
           active,
           named: active && (day !== null || pin.stay),
+          focused: day !== null,
         },
         geometry: { type: 'Point', coordinates: [pin.place.lng, pin.place.lat] },
       }
@@ -115,6 +116,12 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
         m.addSource('pins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
         m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': c.halo, 'line-width': ['case', ['get', 'active'], 8, 5], 'line-opacity': 0.75 } })
         m.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['case', ['get', 'active'], 1, 0] }, paint: { 'line-color': ['case', ['get', 'active'], c.today, c.route], 'line-width': ['case', ['get', 'active'], 5, 3] } })
+        // Names go under the pins, and a whole-trip view leaves them off until there is room.
+        m.addLayer({
+          id: 'pin-names', type: 'symbol', source: 'pins', filter: ['all', ['get', 'named'], ['any', ['get', 'focused'], ['>=', ['zoom'], 7.5]]],
+          layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true },
+          paint: { 'text-color': c.ink, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
+        })
         m.addLayer({
           id: 'pins', type: 'circle', source: 'pins',
           layout: { 'circle-sort-key': ['case', ['get', 'stay'], 1, 0] },
@@ -133,11 +140,6 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
           filter: ['any', ['get', 'stay'], ['>=', ['zoom'], 9.5]],
           layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-allow-overlap': true, 'text-ignore-placement': true },
           paint: { 'text-color': look({ todo: c.today, optional: c.quiet }, c.onPin) as never, 'text-opacity': ['case', ['get', 'active'], 1, 0.3] },
-        })
-        m.addLayer({
-          id: 'pin-names', type: 'symbol', source: 'pins', filter: ['get', 'named'],
-          layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true },
-          paint: { 'text-color': c.ink, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
         })
         m.on('click', (e) => {
           const hit = m.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['pins'] })[0]
@@ -167,14 +169,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
     ;(map.current.getSource('pins') as GeoJSONSource).setData(pinData(pins, trip, activeDay))
   }, [ready, trip, lines, activeDay, pins])
 
-  const fitKey = `${fit.map((p) => p.id).join()}|${padding.top}|${padding.bottom}`
+  const fitKey = `${fit.map((p) => p.id).join()}|${padding.top}|${padding.bottom}|${padding.left}`
   useEffect(() => {
     const m = map.current
     if (!ready || !m || !fit.length || !visible) return
     const lngs = fit.map((p) => p.lng)
     const lats = fit.map((p) => p.lat)
     m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
-      padding: { top: padding.top, bottom: padding.bottom, left: 48, right: 48 },
+      padding: { top: padding.top, bottom: padding.bottom, left: padding.left ?? 48, right: 48 },
       maxZoom: 12.5,
       duration: first.current ? 0 : gentle(),
     })
