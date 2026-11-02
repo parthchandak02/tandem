@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { computeBudget, settle, spent, type BudgetLine } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { dayLabel, localDate } from '../../shared/time'
-import type { Trip } from '../../shared/trip'
+import type { Expense, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 
 export type NewExpense = Record<string, string>
@@ -50,7 +50,7 @@ function AddExpense({ trip, who, now, onAdd }: { trip: Trip; who: string; now: n
   )
 }
 
-export function Money({ trip, who, now, onAdd }: { trip: Trip; who: string; now: number; onAdd: (e: NewExpense) => void }) {
+export function Money({ trip, who, now, onAdd, onDelete }: { trip: Trip; who: string; now: number; onAdd: (e: NewExpense) => void; onDelete: (e: Expense) => void }) {
   const budget = computeBudget(trip)
   const out = spent(trip)
   const even = settle(trip)
@@ -93,7 +93,8 @@ export function Money({ trip, who, now, onAdd }: { trip: Trip; who: string; now:
                   {expenses.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line px-4 py-3 last:border-b-0">
                       <div className="min-w-0"><p className="truncate font-semibold">{e.description}</p><p className="text-[13px] font-semibold text-muted">{e.date ? dayLabel(e.date) : ''}, {e.category}{e.paidBy ? `, ${e.paidBy}` : ''}</p></div>
-                      <p className="shrink-0 font-bold">{(e.amount ?? 0).toLocaleString()} {e.currency}</p>
+                      <p className="ml-auto shrink-0 font-bold">{(e.amount ?? 0).toLocaleString()} {e.currency}</p>
+                      <button onClick={() => onDelete(e)} aria-label={`Delete ${e.description}`} className="press -mr-2 flex size-10 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
                     </li>
                   ))}
                 </ul>

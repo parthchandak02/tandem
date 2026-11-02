@@ -1,15 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { choosePick } from '../shared/decide'
+import { choosePick, type CellEdit } from '../shared/decide'
+import type { Row } from '../shared/doc'
+import type { Hit } from '../shared/search'
+import { dayItems } from '../shared/time'
 import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
 import { agoLabel } from '../shared/time'
-import type { Day, Item } from '../shared/trip'
+import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
+import { AddSheet } from './components/AddSheet'
 import { Icon } from './components/Icon'
+import { ItemSheet } from './components/ItemSheet'
+import { Search } from './components/Search'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
 import { Today } from './screens/Today'
@@ -23,6 +29,7 @@ const TABS = ['Map', 'Plan', 'Lists', 'Money', 'Today', 'Wallet']
 const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Money'], trip: ['Map', 'Today', 'Wallet', 'Money'] }
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'stays', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const LABELS: Record<string, string> = { Lists: 'To do' }
+const TOAST_MS = 5000
 const tabFromHash = () => {
   const tab = location.hash.slice(1).split('/')[0]
   return TABS.includes(tab) ? tab : 'Map'
@@ -32,7 +39,7 @@ const segmentFromHash = (): Segment => {
   return SEGMENTS.includes(part) ? part : 'Stays'
 }
 
-function SyncPill({ synced, queued, onUpdate, who, onProfile }: { synced: string | null; queued: number; onUpdate: (() => void) | null; who: string; onProfile: () => void }) {
+function SyncPill({ synced, queued, onUpdate, who, onProfile, onSearch }: { synced: string | null; queued: number; onUpdate: (() => void) | null; who: string; onProfile: () => void; onSearch: () => void }) {
   const net = useNet()
   const text = net === 'password' ? 'Password needed' : net === 'offline' ? 'Offline' : agoLabel(synced, Date.now())
   const dot = net === 'online' ? '#3fb37f' : net === 'offline' ? '#ffb020' : '#e5482d'
@@ -53,6 +60,7 @@ function SyncPill({ synced, queued, onUpdate, who, onProfile }: { synced: string
             New version: Reload
           </button>
         ) : net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
+        <button onClick={onSearch} aria-label="Search" className="press glass flex size-7 items-center justify-center rounded-full text-ink"><Icon name="search" size={15} /></button>
         <button onClick={onProfile} aria-label="Profile" className="press glass flex size-7 items-center justify-center rounded-full text-xs font-extrabold text-ink">{who.slice(0, 1)}</button>
       </div>
     </div>
@@ -107,6 +115,10 @@ export function App() {
   const [tab, setTab] = useState(tabFromHash)
   const [segment, setSegment] = useState(segmentFromHash)
   const [profile, setProfile] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [openItem, setOpenItem] = useState<Item | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
 
@@ -127,6 +139,12 @@ export function App() {
   }, [])
 
   useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   // Warm the photo cache so every day has its picture offline.
   useEffect(() => {
@@ -152,10 +170,31 @@ export function App() {
     )
   }
 
+  const say = (text: string, undo?: () => void) => setToast({ text, undo, at: Date.now() })
+  /** Makes the edits and offers one Undo that puts every cell back. */
+  const change = (text: string, edits: CellEdit[]) => {
+    const before = edits.map((e) => ({ ...e, value: doc.tabs[e.tab].find((r) => r.ID === e.rowId)?.[e.column] ?? '' }))
+    for (const e of edits) void setCell(doc, e.tab, e.rowId, e.column, e.value)
+    say(text, () => {
+      for (const e of before) void setCell(doc, e.tab, e.rowId, e.column, e.value)
+    })
+  }
+  const remove = (tab: DeletedRow['tab'], id: string, label: string) => change(`Deleted ${label}`, [{ tab, rowId: id, column: 'Deleted', value: 'TRUE' }])
+  const added = (text: string, tab: DeletedRow['tab'], row: Row) => {
+    const id = addRow(doc.tripId, tab, row)
+    say(text, () => void setCell(doc, tab, id, 'Deleted', 'TRUE'))
+  }
   const tick = (item: Item) => void setCell(doc, 'Itinerary', item.id, 'Done', item.done ? 'FALSE' : 'TRUE')
-  const edit = (item: Item, column: string, value: string) => void setCell(doc, 'Itinerary', item.id, column, value)
+  const edit = (item: Item, column: string, value: string) => {
+    if (column === 'Deleted') {
+      setOpenItem(null)
+      remove('Itinerary', item.id, item.plan)
+    } else void setCell(doc, 'Itinerary', item.id, column, value)
+  }
   const add = (day: Day, plan: string) =>
-    void addRow(doc.tripId, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: 'No booking', Done: 'FALSE' })
+    added(`Added to Day ${day.day}`, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: 'No booking', Done: 'FALSE' })
+  const addCheck = (task: string, category: string) => added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
+  const addSpend = (e: Record<string, string>) => added('Spending logged', 'Expenses', e)
   const swap = (item: Item) => {
     void setCell(doc, 'Itinerary', item.id, 'Plan', item.planB)
     void setCell(doc, 'Itinerary', item.id, 'Plan B', item.plan)
@@ -181,11 +220,19 @@ export function App() {
     },
   }
 
+  const pick = (hit: Hit) => {
+    setSearching(false)
+    if (hit.target.to === 'item') setOpenItem(hit.target.item)
+    else if (hit.target.to === 'list') location.hash = hit.target.hash
+    else lists.onShow(hit.target.placeId)
+  }
   const lists: ListActions = {
     onBooked: actions.onBooked,
     onChecklist: actions.onChecklist,
     onConfirm: (b, code) => void setCell(doc, 'Bookings', b.id, 'Confirmation', code),
-    onAddChecklist: (task, category) => void addRow(doc.tripId, 'Checklist', { Task: task, Category: category, Done: 'FALSE' }),
+    onAddChecklist: addCheck,
+    onDeleteCheck: (c) => remove('Checklist', c.id, c.task),
+    onRestore: (d) => change(`Restored ${d.label}`, [{ tab: d.tab, rowId: d.id, column: 'Deleted', value: '' }]),
     onIdeaToDay: (wish, day) => {
       const target = trip.days.find((d) => d.day === day)
       if (target) add(target, wish.wish)
@@ -200,7 +247,7 @@ export function App() {
       }
     },
     onChoose: (stay) => {
-      for (const e of choosePick(trip, stay)) void setCell(doc, e.tab, e.rowId, e.column, e.value)
+      change(`${stay.place} is now the plan`, choosePick(trip, stay))
     },
     onShow: (placeId) => {
       setFocus(placeId)
@@ -216,7 +263,19 @@ export function App() {
 
   return (
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
-      <SyncPill synced={doc.fetchedAt} queued={queued} onUpdate={update} who={who} onProfile={() => setProfile(true)} />
+      <SyncPill synced={doc.fetchedAt} queued={queued} onUpdate={update} who={who} onProfile={() => setProfile(true)} onSearch={() => setSearching(true)} />
+      {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
+      {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
+      {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} />}
+      {tab !== 'Map' && (
+        <button onClick={() => setAdding(true)} aria-label="Add something" className="press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6"><Icon name="plus" size={26} /></button>
+      )}
+      {toast && (
+        <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
+          <p className="min-w-0 truncate text-sm font-semibold">{toast.text}</p>
+          {toast.undo && <button onClick={() => { toast.undo!(); setToast(null) }} className="press min-h-9 shrink-0 text-sm font-bold text-teal">Undo</button>}
+        </div>
+      )}
       {profile && (
         <Profile
           trip={trip}
@@ -239,7 +298,7 @@ export function App() {
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
-          {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={(e) => void addRow(doc.tripId, 'Expenses', e)} />}
+          {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={addSpend} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} />}
         </div>
       ))}

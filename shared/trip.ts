@@ -124,6 +124,13 @@ export interface Place extends Audit {
   checked: boolean
 }
 
+export interface DeletedRow {
+  tab: 'Itinerary' | 'Checklist' | 'Expenses'
+  id: string
+  label: string
+  from: string
+}
+
 export interface Trip {
   id: string
   sheetId: string
@@ -147,9 +154,13 @@ export interface Trip {
   checklist: ChecklistItem[]
   wishlist: Wish[]
   places: Place[]
+  /** Set aside, not gone: every screen and rule ignores these until someone restores them. */
+  deleted: DeletedRow[]
   doc: TripDoc
 }
 
+const gone = (r: Row) => toBool(r.Deleted)
+const live = (r: Row) => !gone(r)
 const audit = (r: Row): Audit => ({ updatedAt: r['Updated at'] ?? '', updatedBy: r['Updated by'] ?? '' })
 const list = (s: string | undefined) => (s ?? '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean)
 const dayNum = (s: string | undefined) => {
@@ -191,7 +202,7 @@ export function parseTrip(doc: TripDoc): Trip {
       photo: r.Photo ?? '',
       photoCredit: r['Photo credit'] ?? '',
     })).sort((a, b) => a.day - b.day),
-    items: t.Itinerary.map((r) => ({
+    items: t.Itinerary.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       day: dayNum(r.Day),
@@ -266,7 +277,7 @@ export function parseTrip(doc: TripDoc): Trip {
       confirmation: r.Confirmation ?? '',
       bookingId: r['Booking ID'] ?? '',
     })),
-    expenses: t.Expenses.map((r) => ({
+    expenses: t.Expenses.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       date: toIsoDate(r.Date),
@@ -277,7 +288,7 @@ export function parseTrip(doc: TripDoc): Trip {
       paidBy: r['Paid by'] ?? '',
       itemId: r['Item ID'] ?? '',
     })),
-    checklist: t.Checklist.map((r) => ({
+    checklist: t.Checklist.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       category: r.Category ?? '',
@@ -302,6 +313,11 @@ export function parseTrip(doc: TripDoc): Trip {
       if (lat === null || lng === null) return []
       return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked) }]
     }),
+    deleted: [
+      ...t.Itinerary.filter(gone).map((r): DeletedRow => ({ tab: 'Itinerary', id: r.ID, label: r.Plan ?? '', from: `Day ${r.Day}` })),
+      ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: 'Checklist' })),
+      ...t.Expenses.filter(gone).map((r): DeletedRow => ({ tab: 'Expenses', id: r.ID, label: r.Description ?? '', from: 'Spending' })),
+    ],
     doc,
   }
 }

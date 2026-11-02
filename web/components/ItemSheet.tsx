@@ -70,6 +70,7 @@ function Editor({ trip, item, onEdit }: { trip: Trip; item: Item; onEdit: Edit }
       <Field label="Where"><Text value={item.where} onSave={(v) => onEdit(item, 'Where', v)} /></Field>
       <Field label="Notes"><Text multiline value={item.notes} onSave={(v) => onEdit(item, 'Notes', v)} /></Field>
       <Field label="Plan B"><Text value={item.planB} onSave={(v) => onEdit(item, 'Plan B', v)} /></Field>
+      <button onClick={() => onEdit(item, 'Deleted', 'TRUE')} className="press min-h-11 w-full text-sm font-bold text-hot">Delete this</button>
     </div>
   )
 }

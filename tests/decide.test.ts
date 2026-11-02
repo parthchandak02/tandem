@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { settle } from '../shared/budget'
 import { decide, mergeList, type SetChange } from '../shared/changes'
 import { choosePick, stayChoices } from '../shared/decide'
+import { search } from '../shared/search'
 import { passes } from '../shared/wallet'
 import { addRow, setCell, trip } from './helpers'
 
@@ -92,5 +93,33 @@ describe('wallet', () => {
     const t = trip()
     const stay = t.stays.find((s) => s.pick === 'Pick' && s.bookingId)
     if (stay) expect(passes(t).some((p) => p.id === stay.bookingId)).toBe(false)
+  })
+})
+
+describe('search', () => {
+  it('ignores accents and capitals', () => {
+    const t = trip((raw) => addRow(raw, 'Checklist', { ID: 'ck-x', Task: 'Book Kaikōura whales', Category: 'Other' }))
+    expect(search(t, 'KAIKOURA whales').map((h) => h.key)).toContain('ck-x')
+  })
+  it('needs every word', () => expect(search(trip(), 'zzz fushimi')).toEqual([]))
+  it('labels a stay that is not in the plan', () => {
+    const t = trip(addOption)
+    expect(search(t, 'other inn')[0].note).toContain('other option')
+  })
+  it('returns nothing for an empty box', () => expect(search(trip(), '  ')).toEqual([]))
+})
+
+describe('deleting', () => {
+  const id = () => trip().items[0].id
+  it('takes an item out of the trip but keeps it to restore', () => {
+    const gone = id()
+    const t = trip((raw) => setCell(raw, 'Itinerary', gone, 'Deleted', 'TRUE'))
+    expect(t.items.some((i) => i.id === gone)).toBe(false)
+    expect(t.deleted.map((d) => d.id)).toContain(gone)
+  })
+  it('hides it from search too', () => {
+    const item = trip().items[0]
+    const t = trip((raw) => setCell(raw, 'Itinerary', item.id, 'Deleted', 'TRUE'))
+    expect(search(t, item.plan).some((h) => h.key === item.id)).toBe(false)
   })
 })
