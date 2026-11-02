@@ -1,27 +1,46 @@
-// One map source for the whole app: the file on the phone once saved, the server until then.
+// One map source for the whole app. Best first: the full file saved on the phone, the server, then
+// the small overview that ships inside the app, so the map is never blank with no signal.
 import { FetchSource, type RangeResponse, type Source } from 'pmtiles'
 import { getPref, setPref } from './db'
 
 const NAME = 'south-island.pmtiles'
 const URL_PATH = `/maps/${NAME}`
 const SAVED_PREF = 'mapSaved'
+const OVERVIEW_PATH = '/map/overview.pmtiles'
+const PROBE_MS = 4000
+
+export type MapSource = 'saved' | 'server' | 'basic'
 
 let file: File | null = null
-/** Set on load, so the first tile request can't reach the network before the file is found. */
-let looked: Promise<unknown> | null = null
+const remote = new FetchSource(URL_PATH)
+let overview: Promise<ArrayBuffer> | null = null
+/** Decided once on load: a map's byte offsets belong to one file, so it can't change mid-session. */
+let chosen: Promise<MapSource> | null = null
 
-export const tiles: Source = (() => {
-  const remote = new FetchSource(URL_PATH)
-  return {
-    getKey: () => 'south-island',
-    getBytes: async (offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<RangeResponse> => {
-      looked ??= mapState()
-      await looked
-      if (file) return { data: await file.slice(offset, offset + length).arrayBuffer() }
-      return remote.getBytes(offset, length, signal, etag)
-    },
-  }
-})()
+export function mapSource(): Promise<MapSource> {
+  chosen ??= (async () => {
+    await mapState()
+    if (file) return 'saved'
+    try {
+      await remote.getBytes(0, 1024, AbortSignal.timeout(PROBE_MS))
+      return 'server'
+    } catch {
+      return 'basic'
+    }
+  })()
+  return chosen
+}
+
+export const tiles: Source = {
+  getKey: () => 'south-island',
+  getBytes: async (offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<RangeResponse> => {
+    const source = await mapSource()
+    if (source === 'saved' && file) return { data: await file.slice(offset, offset + length).arrayBuffer() }
+    if (source === 'server') return remote.getBytes(offset, length, signal, etag)
+    overview ??= fetch(OVERVIEW_PATH).then((res) => res.arrayBuffer())
+    return { data: (await overview).slice(offset, offset + length) }
+  },
+}
 
 export interface MapState {
   saved: boolean
