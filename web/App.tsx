@@ -6,7 +6,6 @@ import type { Hit } from '../shared/search'
 import { dayItems } from '../shared/time'
 import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
-import { agoLabel } from '../shared/time'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
@@ -39,29 +38,21 @@ const segmentFromHash = (): Segment => {
   return SEGMENTS.includes(part) ? part : 'Stays'
 }
 
-function SyncPill({ synced, queued, onUpdate, who, onProfile, onSearch }: { synced: string | null; queued: number; onUpdate: (() => void) | null; who: string; onProfile: () => void; onSearch: () => void }) {
+/** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */
+function StatusBar({ queued, onUpdate, onSearch }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void }) {
   const net = useNet()
-  const text = net === 'password' ? 'Password needed' : net === 'offline' ? 'Offline' : agoLabel(synced, Date.now())
-  const dot = net === 'online' ? '#3fb37f' : net === 'offline' ? '#ffb020' : '#e5482d'
-  const body = (
-    <>
-      <span className="size-2 rounded-full" style={{ background: dot }} />
-      {text}
-      {queued > 0 ? `, ${queued} to send` : ''}
-    </>
-  )
   const style = 'glass flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
+  const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
+  let note: React.ReactNode = null
+  if (net === 'online' && onUpdate) note = <button onClick={onUpdate} className={`${style} press`}><span className="size-2 animate-pulse rounded-full bg-sun" />New version: Reload</button>
+  else if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
+  else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
+  else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
-        {net === 'online' && onUpdate ? (
-          <button onClick={onUpdate} className={`${style} press`}>
-            <span className="size-2 animate-pulse rounded-full bg-sun" />
-            New version: Reload
-          </button>
-        ) : net === 'password' ? <a href="/" className={style}>{body}</a> : <p className={style}>{body}</p>}
-        <button onClick={onSearch} aria-label="Search" className="press glass flex size-7 items-center justify-center rounded-full text-ink"><Icon name="search" size={15} /></button>
-        <button onClick={onProfile} aria-label="Profile" className="press glass flex size-7 items-center justify-center rounded-full text-xs font-extrabold text-ink">{who.slice(0, 1)}</button>
+        {note}
+        <button onClick={onSearch} aria-label="Search" className="press glass flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
       </div>
     </div>
   )
@@ -288,7 +279,7 @@ export function App() {
 
   return (
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
-      <SyncPill synced={doc.fetchedAt} queued={queued} onUpdate={update} who={who} onProfile={() => setProfile(true)} onSearch={() => setSearching(true)} />
+      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} />
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
@@ -306,6 +297,7 @@ export function App() {
           trip={trip}
           trips={trips}
           who={who}
+          synced={doc.fetchedAt}
           onClose={() => setProfile(false)}
           onTrip={(id) => { void setPref('trip', id); setTripId(id) }}
           onSwitch={() => { setProfile(false); void setPref('who', '').then(() => setWho('')) }}
@@ -328,8 +320,8 @@ export function App() {
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
-      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:w-20 md:shrink-0 md:border-t-0 md:border-r">
-        <ul className="mx-auto flex max-w-xl md:flex-col md:pt-3">
+      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-20 md:shrink-0 md:flex-col md:border-t-0 md:border-r">
+        <ul className="mx-auto flex max-w-xl md:h-full md:w-full md:flex-col md:pt-3">
           {MODE_TABS[mode].map((t) => (
             <li key={t} className="flex-1 md:flex-none">
               <a
@@ -342,6 +334,12 @@ export function App() {
               </a>
             </li>
           ))}
+          <li className="flex-1 md:mt-auto md:flex-none md:pb-3">
+            <button onClick={() => setProfile(true)} aria-label="Profile" className="press flex h-[54px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-muted md:h-16">
+              <span className="flex size-[23px] items-center justify-center rounded-full border-2 border-current text-[11px] font-extrabold">{who.slice(0, 1)}</span>
+              {who}
+            </button>
+          </li>
         </ul>
       </nav>
     </div>
