@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeBudget, spent } from '../shared/budget'
 import { trip, setCell } from './helpers'
+import { fmt, money } from '../shared/money'
 
 describe('budget', () => {
   it('adds items, picks, standalone bookings and planned extras, without double counting', () => {
@@ -32,4 +33,18 @@ describe('budget', () => {
     expect(s.total.local).toBe(3000)
     expect(s.total.home).toBeCloseTo(21)
   })
+})
+
+describe('showing amounts', () => {
+  it('puts the home currency first and the local amount after', () => {
+    const t = trip()
+    const shown = money(t, 1000, t.localCurrency)
+    expect(shown.main).toBe(fmt(1000 * t.fxRate, t.homeCurrency))
+    expect(shown.sub).toBe(fmt(1000, t.localCurrency))
+  })
+  it('shows a home-currency amount with its local equivalent', () => {
+    const t = trip()
+    expect(money(t, 100, t.homeCurrency)).toEqual({ main: fmt(100, t.homeCurrency), sub: fmt(100 / t.fxRate, t.localCurrency) })
+  })
+  it('still shows a currency the browser does not know', () => expect(fmt(5, 'ZZZ')).toContain('5'))
 })

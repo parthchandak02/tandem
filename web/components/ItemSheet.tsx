@@ -6,7 +6,8 @@ import { ENUMS } from '../../shared/format'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
-import { toHome, type Item, type Trip } from '../../shared/trip'
+import type { Item, Trip } from '../../shared/trip'
+import { Amount } from './Amount'
 import { Chip } from './Chip'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
@@ -147,8 +148,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
           </div>
           {cost > 0 && (
             <p className="mt-4 text-[15px]">
-              {item.currency} {cost.toLocaleString()} for both, about {trip.homeCurrency}{' '}
-              {Math.round(toHome(trip, cost, item.currency)).toLocaleString()}
+              <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
           {booking?.confirmation && <p className="mt-2 text-[15px]">Confirmation: {booking.confirmation}</p>}

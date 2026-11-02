@@ -5,6 +5,8 @@ import { ENUMS } from '../../shared/format'
 import { dayLabel, localDate } from '../../shared/time'
 import type { Expense, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
+import { Amount } from '../components/Amount'
+import { money, moneyLine } from '../../shared/money'
 
 export type NewExpense = Record<string, string>
 
@@ -14,8 +16,8 @@ function Figure({ label, line, trip }: { label: string; line: BudgetLine; trip: 
   return (
     <div className="shadow-card rounded-card bg-card px-4 py-3">
       <p className="font-hand text-teal">{label}</p>
-      <p className="mt-1 text-3xl font-extrabold tracking-tight">{line.local.toLocaleString()} <span className="text-base">{trip.localCurrency}</span></p>
-      <p className="text-sm font-semibold text-muted">about {trip.homeCurrency} {line.home.toLocaleString()}</p>
+      <p className="mt-1 text-3xl font-extrabold tracking-tight">{moneyLine(trip, line).main}</p>
+      {moneyLine(trip, line).sub && <p className="text-sm font-semibold text-muted">{moneyLine(trip, line).sub}</p>}
     </div>
   )
 }
@@ -73,8 +75,8 @@ export function Money({ trip, who, now, onAdd, onDelete }: { trip: Trip; who: st
             <ul className="mt-2 grid gap-3">
               {lines.map((l) => (
                 <li key={l.label}>
-                  <p className="flex justify-between gap-3 text-[15px] font-semibold"><span>{l.label}</span><span>{l.local.toLocaleString()} {trip.localCurrency}</span></p>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-teal" style={{ width: `${Math.max((l.local / (budget.total.local || 1)) * 100, 1)}%` }} /></div>
+                  <p className="flex justify-between gap-3 text-[15px] font-semibold"><span>{l.label}</span><Amount shown={moneyLine(trip, l)} /></p>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-teal" style={{ width: `${Math.max((l.home / (budget.total.home || 1)) * 100, 1)}%` }} /></div>
                 </li>
               ))}
             </ul>
@@ -83,8 +85,8 @@ export function Money({ trip, who, now, onAdd, onDelete }: { trip: Trip; who: st
             <AddExpense trip={trip} who={who} now={now} onAdd={onAdd} />
             <section aria-label="Even up" className="shadow-card rounded-card bg-card p-4">
               <h2 className="font-hand text-teal">Even up</h2>
-              <p className="mt-1 text-lg font-extrabold">{even.owes ? `${even.owes.from} owes ${even.owes.to} ${even.owes.local.toLocaleString()} ${trip.localCurrency}` : 'You are even'}</p>
-              <p className="mt-1 text-sm font-semibold text-muted">{even.paid.map((p) => `${p.name} paid ${p.local.toLocaleString()}`).join(', ')}. Shared costs split equally.</p>
+              <p className="mt-1 text-lg font-extrabold">{even.owes ? <>{even.owes.from} owes {even.owes.to} <Amount trip={trip} amount={even.owes.local} /></> : 'You are even'}</p>
+              <p className="mt-1 text-sm font-semibold text-muted">{even.paid.map((p) => `${p.name} paid ${money(trip, p.local).main}`).join(', ')}. Shared costs split equally.</p>
             </section>
             {expenses.length > 0 && (
               <section aria-label="Spending">
@@ -93,7 +95,7 @@ export function Money({ trip, who, now, onAdd, onDelete }: { trip: Trip; who: st
                   {expenses.map((e) => (
                     <li key={e.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line px-4 py-3 last:border-b-0">
                       <div className="min-w-0"><p className="truncate font-semibold">{e.description}</p><p className="text-[13px] font-semibold text-muted">{e.date ? dayLabel(e.date) : ''}, {e.category}{e.paidBy ? `, ${e.paidBy}` : ''}</p></div>
-                      <p className="ml-auto shrink-0 font-bold">{(e.amount ?? 0).toLocaleString()} {e.currency}</p>
+                      <Amount trip={trip} amount={e.amount ?? 0} currency={e.currency} className="ml-auto shrink-0 text-right font-bold" />
                       <button onClick={() => onDelete(e)} aria-label={`Delete ${e.description}`} className="press -mr-2 flex size-10 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
                     </li>
                   ))}

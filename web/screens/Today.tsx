@@ -8,6 +8,8 @@ import { ItemRow, Tick } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { Hero, Screen } from '../components/Screen'
 import { SwipeCard } from '../components/SwipeCard'
+import { Amount } from '../components/Amount'
+import { moneyLine } from '../../shared/money'
 
 export interface TodayActions {
   onTick: (item: Item) => void
@@ -75,7 +77,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
                   <a href={b.link || undefined} target="_blank" rel="noreferrer" className="press min-h-16 min-w-0 flex-1 py-3 pr-4">
                     <span className={`block text-[13px] font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>
                       {when.text}
-                      {b.costTotal ? `, ${b.costTotal.toLocaleString()} ${b.currency}` : ''}
+                      {b.costTotal ? <>, <Amount trip={trip} amount={b.costTotal} currency={b.currency} /></> : ''}
                     </span>
                     <span className="block text-base leading-snug font-semibold">{b.what}</span>
                   </a>
@@ -135,7 +137,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
               {booked} of {total} booked
             </h2>
             <p className="text-sm font-semibold text-muted">
-              {budget.committed.local.toLocaleString()} of {budget.total.local.toLocaleString()} {trip.localCurrency}
+              {moneyLine(trip, budget.committed).main} of {moneyLine(trip, budget.total).main}
             </p>
           </div>
           <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
