@@ -1,4 +1,4 @@
-// Swiping cards away, voting on stays, logging spending and filling in the wallet.
+// Swiping cards away, the To do lists, the profile, logging spending and filling in the wallet.
 // Run against a throwaway server: PORT=8796 node e2e/cards.mjs
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT ?? 8796}`
@@ -48,15 +48,39 @@ if (second) {
 await page.keyboard.press('Escape')
 await page.waitForTimeout(350)
 
-await page.getByRole('button', { name: 'Plan', exact: true }).first().click().catch(() => {})
-await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Decide`)
-await page.getByRole('heading', { name: 'Decide' }).waitFor()
-await page.getByRole('button', { name: 'Vote', exact: true }).first().click()
-await page.getByRole('button', { name: 'Your vote' }).first().waitFor()
+await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Lists`)
+await page.getByRole('heading', { name: 'To do' }).waitFor()
+await page.getByRole('button', { name: 'Like', exact: true }).first().click()
 await page.waitForTimeout(500)
 d = await doc()
-check('a vote reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'))
-await page.screenshot({ path: 'local/shots/decide-sample.png' })
+check('a like reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'))
+await page.screenshot({ path: 'local/shots/lists-sample.png' })
+
+await page.getByRole('link', { name: /^Bookings/ }).click()
+await page.getByRole('button', { name: /^Mark done:/ }).first().click()
+const code = page.getByLabel('Confirmation number').first()
+await code.fill('TAN123')
+await code.blur()
+await page.waitForTimeout(500)
+d = await doc()
+check('ticking a booking asks for its confirmation', d.tabs.Bookings.some((r) => r.Confirmation === 'TAN123' && r.Booked === 'TRUE'))
+
+await page.getByRole('link', { name: /^Checklist/ }).click()
+const before = (await doc()).tabs.Checklist.length
+await page.getByLabel('New checklist item').fill('Pack hiking boots')
+await page.getByRole('button', { name: 'Add', exact: true }).click()
+await page.waitForTimeout(500)
+check('the checklist takes a new item', (await doc()).tabs.Checklist.length === before + 1)
+
+await page.getByRole('button', { name: 'Profile' }).click()
+await page.getByRole('dialog', { name: 'Profile' }).waitFor()
+await page.screenshot({ path: 'local/shots/profile-sample.png' })
+await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Dark', exact: true }).click()])
+await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+check('dark mode can be chosen by hand', true)
+await page.reload()
+check('the choice sticks', await page.evaluate(() => document.documentElement.classList.contains('dark')))
+await page.evaluate(() => localStorage.removeItem('theme'))
 
 await page.getByRole('link', { name: 'Money' }).click()
 await page.getByRole('button', { name: 'Log spending' }).click()

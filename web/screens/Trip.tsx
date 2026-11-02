@@ -118,7 +118,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, visible }: {
 
   return (
     <main className="pt-safe flex h-full flex-col">
-      <p className="h-11 shrink-0 truncate pr-44 pl-5 text-[15px] leading-[44px] font-bold">{trip.name}</p>
+      <p className="h-11 shrink-0 truncate pr-52 pl-5 text-[15px] leading-[44px] font-bold">{trip.name}</p>
       <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-4 pt-1 pb-3">
         {trip.days.map((d, i) => {
           const energy = dayEnergy(trip, d.day)

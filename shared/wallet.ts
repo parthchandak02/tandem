@@ -20,7 +20,7 @@ export interface Pass {
   flightId: string
 }
 
-const flightTime = (depart: string) => {
+export const flightTime = (depart: string) => {
   const [date, time] = depart.split(/[ T]/)
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? [dayLabel(date), time?.slice(0, 5)].filter(Boolean).join(', ') : depart
 }

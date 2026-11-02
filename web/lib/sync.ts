@@ -46,6 +46,8 @@ export async function pickTrip(): Promise<string | null> {
 export interface TripChoice {
   id: string
   name: string
+  startDate?: string
+  endDate?: string
 }
 
 /** Every trip on the server, kept so the picker still works with no signal. */
