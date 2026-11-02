@@ -44,34 +44,33 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* The same park poster in sepia, as if read by lamplight. */
-    --paper: #1f1810;
-    --card: #2c2317;
-    --ink: #f3e7cd;
-    --muted: #bcab8a;
-    --line: #4d3e2a;
-    --teal: #e6b566;
-    --on-teal: #241a0e;
-    --hot: #c25a2a;
-    --sun: #e6b566;
-    --photo-a: #4d3e2a;
-    --photo-b: #2c2317;
-    --glass: rgb(44 35 23 / 0.88);
-    --shadow: 0 2px 0 #120d07;
-    --sheet-shadow: 0 -4px 18px rgb(0 0 0 / 0.5);
-    --card-edge: 1.5px solid #4d3e2a;
-    color-scheme: dark;
-  }
-  .maplibregl-ctrl-group,
-  .maplibregl-ctrl-attrib {
-    background-color: var(--card) !important;
-  }
-  .maplibregl-ctrl-icon,
-  .maplibregl-ctrl-attrib-button {
-    filter: invert(0.9) sepia(0.4);
-  }
+:root.dark {
+
+  /* The same park poster in sepia, as if read by lamplight. */
+  --paper: #1f1810;
+  --card: #2c2317;
+  --ink: #f3e7cd;
+  --muted: #bcab8a;
+  --line: #4d3e2a;
+  --teal: #e6b566;
+  --on-teal: #241a0e;
+  --hot: #c25a2a;
+  --sun: #e6b566;
+  --photo-a: #4d3e2a;
+  --photo-b: #2c2317;
+  --glass: rgb(44 35 23 / 0.88);
+  --shadow: 0 2px 0 #120d07;
+  --sheet-shadow: 0 -4px 18px rgb(0 0 0 / 0.5);
+  --card-edge: 1.5px solid #4d3e2a;
+  color-scheme: dark;
+}
+.dark .maplibregl-ctrl-group,
+.dark .maplibregl-ctrl-attrib {
+  background-color: var(--card) !important;
+}
+.dark .maplibregl-ctrl-icon,
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(0.9) sepia(0.4);
 }
 
 html,

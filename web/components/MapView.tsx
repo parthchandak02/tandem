@@ -8,6 +8,7 @@ import { dayStops, flightArcs, tripLegs, tripPins, type FlightArc, type Lines, t
 import type { Place, Trip } from '../../shared/trip'
 import { journalStyle, pinColours } from '../lib/mapStyle'
 import { tiles } from '../lib/offlineMap'
+import { getTheme, isDark } from '../lib/theme'
 
 export interface MapHandle {
   center: () => { lat: number; lng: number } | null
@@ -167,7 +168,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       const protocol = new Protocol({ metadata: true })
       protocol.add(new PMTiles(tiles))
       addProtocol('pmtiles', protocol.tile)
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches
+      const dark = isDark()
       const c = pinColours(dark)
       const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, bounds: [[167.3, -45.9], [174.2, -42]], transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false })
       m.touchZoomRotate.disableRotation()
@@ -241,7 +242,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
   // The map's colours are set when it starts, so a switch to dark mode restarts the screen.
   useEffect(() => {
     const scheme = matchMedia('(prefers-color-scheme: dark)')
-    const restart = () => location.reload()
+    const restart = () => getTheme() === 'auto' && location.reload()
     scheme.addEventListener('change', restart)
     return () => scheme.removeEventListener('change', restart)
   }, [])
@@ -263,7 +264,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
     const timer = setTimeout(() => {
       void import('maplibre-gl').then(({ Marker }) => {
         marker.current?.remove()
-        marker.current = new Marker({ color: pinColours(matchMedia('(prefers-color-scheme: dark)').matches).today }).setLngLat([marked.lng, marked.lat]).addTo(m)
+        marker.current = new Marker({ color: pinColours(isDark()).today }).setLngLat([marked.lng, marked.lat]).addTo(m)
         m.flyTo({ center: [marked.lng, marked.lat], zoom: 13, duration: gentle(), offset: [((padding.left ?? 48) - 48) / 2, (padding.top - padding.bottom) / 2] })
       })
     }, 450)

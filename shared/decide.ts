@@ -1,10 +1,8 @@
-// What the two of you still have to settle: which stay at each stop, and who agreed to what.
+// The stays at each stop, and what changes when you pick a different one.
 
 import { nights, stayCost } from './budget'
 import type { DataTab } from './format'
 import type { Stay, Trip } from './trip'
-
-export type StayState = 'booked' | 'agreed' | 'adopt' | 'split' | 'waiting' | 'yours'
 
 export interface StayChoice {
   base: string
@@ -12,12 +10,11 @@ export interface StayChoice {
   nights: number
   options: Stay[]
   plan: Stay | null
-  /** The stay both people voted for, when they agree. */
-  agreed: Stay | null
-  state: StayState
+  booked: boolean
 }
 
-export function stayChoices(trip: Trip, who: string): StayChoice[] {
+/** Each stop with the planned stay first. Likes are only a note between the two of you. */
+export function stayChoices(trip: Trip): StayChoice[] {
   const bases = new Map<string, Stay[]>()
   for (const s of trip.stays) bases.set(s.base, [...(bases.get(s.base) ?? []), s])
   const rank = (s: Stay) => (s.pick === 'Pick' ? 0 : s.pick === 'Backup' ? 1 : 2)
@@ -26,11 +23,7 @@ export function stayChoices(trip: Trip, who: string): StayChoice[] {
       const options = [...stays].sort((a, b) => rank(a) - rank(b))
       const plan = options.find((s) => s.pick === 'Pick') ?? null
       const booked = !!plan && trip.bookings.some((b) => b.id === plan.bookingId && b.booked)
-      const agreed = options.find((s) => trip.travellers.length > 0 && trip.travellers.every((t) => s.votes.includes(t))) ?? null
-      const voted = (name: string) => options.some((s) => s.votes.includes(name))
-      const everyone = trip.travellers.every(voted)
-      const state: StayState = booked ? 'booked' : agreed ? (agreed.id === plan?.id ? 'agreed' : 'adopt') : everyone ? 'split' : voted(who) ? 'waiting' : 'yours'
-      return { base, checkIn: plan?.checkIn ?? options[0].checkIn, nights: nights(plan ?? options[0]), options, plan, agreed, state }
+      return { base, checkIn: plan?.checkIn ?? options[0].checkIn, nights: nights(plan ?? options[0]), options, plan, booked }
     })
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
 }

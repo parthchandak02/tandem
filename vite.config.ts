@@ -13,6 +13,7 @@ const inlineTouchIcon = {
 }
 
 export default defineConfig({
+  define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     inlineTouchIcon,
     react(),

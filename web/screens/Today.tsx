@@ -64,7 +64,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
   return (
     <>
         <section>
-          <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Book next</h2>
+          <h2 className="font-hand mb-1 flex justify-between px-1 text-[28px] leading-none text-teal">Book next<a href="#Lists/Bookings" className="press">See all</a></h2>
           <ul className="shadow-card rounded-card bg-card">
             {next.map((b) => {
               const when = deadline(b.bookBy, today)
@@ -86,7 +86,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
 
         {prep.length > 0 && (
           <section>
-            <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Get ready</h2>
+            <h2 className="font-hand mb-1 flex justify-between px-1 text-[28px] leading-none text-teal">Get ready<a href="#Lists/Checklist" className="press">See all</a></h2>
             <ul className="shadow-card rounded-card bg-card">
               {prep.map((c) => (
                 <li key={c.id} className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">

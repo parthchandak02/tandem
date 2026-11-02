@@ -28,23 +28,16 @@ describe('votes', () => {
 })
 
 describe('stay choices', () => {
-  const stateFor = (votes: Record<string, string>, who = a) => {
-    const t = trip((raw) => {
-      addOption(raw)
-      for (const [id, value] of Object.entries(votes)) setCell(raw, 'Stays', id, 'Votes', value)
-    })
-    return stayChoices(t, who).find((c) => c.base === plan().base)!
-  }
-  it('asks for your vote first', () => expect(stateFor({}).state).toBe('yours'))
-  it('waits for the other person', () => expect(stateFor({ [plan().id]: a }).state).toBe('waiting'))
-  it('notices a split', () => expect(stateFor({ [plan().id]: a, 'st-new': b }).state).toBe('split'))
-  it('agrees on the plan', () => expect(stateFor({ [plan().id]: `${a}, ${b}` }).state).toBe('agreed'))
-  it('offers a change when you agree on something else', () => {
-    const c = stateFor({ 'st-new': `${a}, ${b}` })
-    expect(c.state).toBe('adopt')
-    expect(c.agreed?.id).toBe('st-new')
+  const choice = (edit?: Parameters<typeof trip>[0]) => stayChoices(trip((raw) => { addOption(raw); edit?.(raw) })).find((c) => c.base === plan().base)!
+  it('leads with the stay in the plan', () => {
+    expect(choice().options[0].pick).toBe('Pick')
+    expect(choice().plan?.id).toBe(plan().id)
   })
-  it('leads with the stay in the plan', () => expect(stateFor({}).options[0].pick).toBe('Pick'))
+  it('keeps every option at the stop', () => expect(choice().options).toHaveLength(stays().length + 1))
+  it('knows when the stop is booked', () => {
+    const id = plan().bookingId
+    if (id) expect(choice((raw) => setCell(raw, 'Bookings', id, 'Booked', 'TRUE')).booked).toBe(true)
+  })
 })
 
 describe('choosing a stay', () => {

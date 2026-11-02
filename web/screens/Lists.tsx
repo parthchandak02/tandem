@@ -1,0 +1,264 @@
+// Everything still to sort out, one list at a time: stays, bookings, checklist, ideas and flights.
+import { useState } from 'react'
+import { stayCost } from '../../shared/budget'
+import { stayChoices, type StayChoice } from '../../shared/decide'
+import { dayLabel, daysUntil, localDate } from '../../shared/time'
+import { toHome, type Booking, type ChecklistItem, type Stay, type Trip, type Wish } from '../../shared/trip'
+import { flightTime } from '../../shared/wallet'
+import { Icon } from '../components/Icon'
+import { Tick } from '../components/ItemRow'
+
+export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights'] as const
+export type Segment = (typeof SEGMENTS)[number]
+
+export interface ListActions {
+  onLike: (stay: Stay) => void
+  onChoose: (stay: Stay) => void
+  onShow: (placeId: string) => void
+  onBooked: (b: Booking) => void
+  onConfirm: (b: Booking, code: string) => void
+  onChecklist: (c: ChecklistItem) => void
+  onAddChecklist: (task: string, category: string) => void
+  onIdeaToDay: (wish: Wish, day: number) => void
+}
+
+const card = 'shadow-card rounded-card bg-card'
+const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const heading = 'font-hand mb-1 px-1 text-teal'
+const row = 'border-b-2 border-dashed border-line last:border-b-0'
+
+function Option({ trip, stay, who, canChoose, actions }: { trip: Trip; stay: Stay; who: string; canChoose: boolean; actions: ListActions }) {
+  const total = stayCost(stay)
+  const liked = stay.votes.includes(who)
+  return (
+    <article aria-label={stay.place} className={`${card} flex flex-col p-4`}>
+      <h3 className="text-lg leading-snug font-extrabold">{stay.place}</h3>
+      <p className="mt-0.5 text-sm font-semibold text-muted">{[stay.type, stay.rating].filter(Boolean).join(', ')}</p>
+      <p className="mt-2 text-[15px] font-bold">
+        {total.toLocaleString()} {stay.currency}
+        <span className="font-medium text-muted"> total, about {trip.homeCurrency} {Math.round(toHome(trip, total, stay.currency)).toLocaleString()}</span>
+      </p>
+      {stay.why && <p className="mt-2 text-[15px] leading-snug">{stay.why}</p>}
+      {stay.tip && <p className="mt-1 text-sm leading-snug text-muted">{stay.tip}</p>}
+      {stay.votes.length > 0 && <p className="mt-2 text-sm font-semibold text-teal">Liked by {stay.votes.join(' and ')}</p>}
+      <div className="mt-auto flex flex-wrap gap-2 pt-3">
+        {canChoose && <button onClick={() => actions.onChoose(stay)} className="press min-h-11 rounded-xl bg-hot px-4 text-sm font-bold text-white">Use this stay</button>}
+        <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-teal bg-teal text-on-teal' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
+        {stay.placeId && <button onClick={() => actions.onShow(stay.placeId)} aria-label={`Show ${stay.place} on the map`} className={`${small} w-11 px-0`}><Icon name="pin" size={18} /></button>}
+        {stay.link && <a href={stay.link} target="_blank" rel="noreferrer" aria-label={`Open ${stay.place}`} className={`${small} w-11 px-0`}><Icon name="link" size={18} /></a>}
+      </div>
+    </article>
+  )
+}
+
+function Stop({ trip, choice, who, actions }: { trip: Trip; choice: StayChoice; who: string; actions: ListActions }) {
+  const [open, setOpen] = useState(false)
+  const others = choice.options.filter((s) => s.id !== choice.plan?.id)
+  const liked = others.find((s) => s.votes.length > 0)
+  return (
+    <section aria-label={choice.base}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+        <h2 className="text-2xl font-extrabold tracking-tight">{choice.base}</h2>
+        <p className="text-sm font-semibold text-muted">{dayLabel(choice.checkIn)}, {choice.nights} night{choice.nights === 1 ? '' : 's'}{choice.booked ? ', booked' : ''}</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {choice.plan && <Option trip={trip} stay={choice.plan} who={who} canChoose={false} actions={actions} />}
+        {open && others.map((s) => <Option key={s.id} trip={trip} stay={s} who={who} canChoose={!choice.booked} actions={actions} />)}
+      </div>
+      {others.length > 0 && !choice.booked && (
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="press mt-1 min-h-11 px-1 text-sm font-bold text-teal">
+          {open ? 'Hide other options' : `${others.length} other option${others.length === 1 ? '' : 's'}${liked ? `, ${liked.votes.join(' and ')} liked one` : ''}`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
+  return <div className="grid gap-7">{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}</div>
+}
+
+function BookingRow({ booking, today, onJustBooked, actions }: { booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
+  const [open, setOpen] = useState(false)
+  const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
+  const when = booking.booked ? (booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked') : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
+  const tick = () => {
+    if (!booking.booked) {
+      setOpen(true)
+      onJustBooked()
+    }
+    actions.onBooked(booking)
+  }
+  return (
+    <li className={row}>
+      <div className="flex items-stretch">
+        <Tick done={booking.booked} label={booking.what} onTick={tick} />
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
+          <span className={`block text-[13px] font-bold ${!booking.booked && left !== null && left <= 7 ? 'text-hot' : 'text-muted'}`}>
+            {when}{booking.costTotal ? `, ${booking.costTotal.toLocaleString()} ${booking.currency}` : ''}
+          </span>
+          <span className="block text-base leading-snug font-semibold">{booking.what}</span>
+        </button>
+      </div>
+      {open && (
+        <div className="grid gap-2 px-4 pb-4 pl-12">
+          {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
+          {booking.cancelBy && <p className="text-sm font-semibold">Free to cancel until {dayLabel(booking.cancelBy)}</p>}
+          <label className="text-sm text-muted">
+            Confirmation number
+            <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
+          </label>
+          {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" className={small}><Icon name="link" size={16} />Open booking site</a>}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: ListActions }) {
+  const today = localDate(now, trip.timeZone)
+  const byDate = [...trip.bookings].sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999'))
+  // A booking stays where it is until you leave this list, so its confirmation can be typed in.
+  const [justBooked, setJustBooked] = useState<string[]>([])
+  const open = byDate.filter((b) => !b.booked || justBooked.includes(b.id))
+  const soon = (b: Booking) => !!b.bookBy && daysUntil(b.bookBy, today) <= 7
+  const groups: [string, Booking[]][] = [['Book this week', open.filter(soon)], ['Book later', open.filter((b) => !soon(b))], ['Booked', byDate.filter((b) => b.booked && !justBooked.includes(b.id))]]
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      {groups.filter(([, list]) => list.length).map(([name, list]) => (
+        <section key={name} aria-label={name}>
+          <h2 className={heading}>{name}</h2>
+          <ul className={card}>{list.map((b) => <BookingRow key={b.id} booking={b} today={today} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
+  const categories = [...new Set(trip.checklist.map((c) => c.category))]
+  const left = trip.checklist.filter((c) => !c.done).length
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <form
+        className="flex gap-2 lg:col-span-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const form = e.currentTarget
+          const data = new FormData(form)
+          actions.onAddChecklist(String(data.get('task')).trim(), String(data.get('category')))
+          form.reset()
+        }}
+      >
+        <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-line bg-card px-3 font-medium text-ink" />
+        <select name="category" aria-label="Category" className="min-h-12 rounded-2xl border-2 border-line bg-card px-2 font-medium text-ink">{categories.map((c) => <option key={c}>{c}</option>)}</select>
+        <button aria-label="Add" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
+      </form>
+      <p className="-mb-2 px-1 text-sm font-semibold text-muted lg:col-span-2">{left ? `${left} of ${trip.checklist.length} left` : 'All done'}</p>
+      {categories.map((category) => (
+        <section key={category} aria-label={category}>
+          <h2 className={heading}>{category}</h2>
+          <ul className={card}>
+            {trip.checklist.filter((c) => c.category === category).map((c) => (
+              <li key={c.id} className={`flex items-stretch ${row}`}>
+                <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
+                <div className="min-h-14 min-w-0 flex-1 py-3 pr-4">
+                  <p className={`text-base leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
+                  {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
+  const skipped = trip.wishlist.filter((w) => w.inPlan !== 'In plan')
+  const planned = trip.wishlist.filter((w) => w.inPlan === 'In plan')
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      {skipped.length > 0 && (
+        <section aria-label="Not in the plan">
+          <h2 className={heading}>Not in the plan</h2>
+          <ul className={card}>
+            {skipped.map((w) => (
+              <li key={w.id} className={`px-4 py-3 ${row}`}>
+                <p className="text-base leading-snug font-semibold">{w.wish}</p>
+                {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
+                <select
+                  aria-label={`Add ${w.wish} to a day`}
+                  value=""
+                  onChange={(e) => e.target.value && actions.onIdeaToDay(w, Number(e.target.value))}
+                  className="mt-2 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-2 text-sm font-bold text-ink"
+                >
+                  <option value="">Add to a day</option>
+                  {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section aria-label="In the plan">
+        <h2 className={heading}>In the plan</h2>
+        <ul className={card}>
+          {planned.map((w) => (
+            <li key={w.id} className={`px-4 py-3 ${row}`}>
+              <p className="text-base leading-snug font-semibold">{w.wish}</p>
+              {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
+function Flights({ trip }: { trip: Trip }) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {trip.flights.map((f) => (
+        <article key={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-5 py-4">
+          <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{f.flightNumber}, {f.airline}</span><span>{f.seat ? `Seat ${f.seat}` : ''}</span></p>
+          <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
+          <p className="mt-1 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart)}</p>
+          <p className="text-[15px] font-medium text-muted">Lands {flightTime(f.arrive)}</p>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: string; now: number; segment: Segment; actions: ListActions }) {
+  const left = trip.bookings.filter((b) => !b.booked).length
+  const counts: Record<Segment, number> = {
+    Stays: stayChoices(trip).filter((c) => !c.booked).length,
+    Bookings: left,
+    Checklist: trip.checklist.filter((c) => !c.done).length,
+    Ideas: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length,
+    Flights: trip.flights.length,
+  }
+  return (
+    <main className="pt-safe scroller h-full">
+      <div className="mx-auto max-w-7xl px-4 pb-28 md:px-6 md:pb-8">
+        <h1 className="pt-4 text-[44px] leading-none font-extrabold tracking-tight">To do</h1>
+        <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-4 flex gap-1.5 overflow-x-auto bg-paper px-4 py-3 md:mx-0 md:px-0">
+          {SEGMENTS.map((s) => (
+            <a key={s} href={`#Lists/${s}`} aria-current={s === segment ? 'page' : undefined} className={`press flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${s === segment ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
+              {s}<span className="opacity-70">{counts[s]}</span>
+            </a>
+          ))}
+        </nav>
+        {segment === 'Stays' && <Stays trip={trip} who={who} actions={actions} />}
+        {segment === 'Bookings' && <Bookings trip={trip} now={now} actions={actions} />}
+        {segment === 'Checklist' && <Checklist trip={trip} actions={actions} />}
+        {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
+        {segment === 'Flights' && <Flights trip={trip} />}
+      </div>
+    </main>
+  )
+}
+
