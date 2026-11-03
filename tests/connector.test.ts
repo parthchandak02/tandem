@@ -137,6 +137,11 @@ describe('tools', () => {
     expect(store.getDoc('sample', 'x')!.tabs.Checklist.find((r) => r.ID === id)!.Link).toBe('https://www.immigration.govt.nz/')
     expect((await call(t, 'update_checklist_item', { trip_id: 'sample', checklist_id: id, link: 'not a link' })).result.isError).toBe(true)
   })
+  it('fixes a booking link', async () => {
+    const { access_token: t } = await signIn()
+    await call(t, 'update_booking', { trip_id: 'sample', booking_id: 'bk-0002', link: 'https://example.com/book' })
+    expect(store.getDoc('sample', 'x')!.tabs.Bookings.find((r) => r.ID === 'bk-0002')!.Link).toBe('https://example.com/book')
+  })
   it('says so when an update finds nothing', async () => {
     const { access_token: t } = await signIn()
     expect((await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-9999', notes: 'x' })).result.isError).toBe(true)

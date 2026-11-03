@@ -29,8 +29,13 @@ await page.getByRole('menuitemradio', { name: /Topo/ }).click()
 await page.waitForFunction(() => tandemMap.getLayer('hillshade') && tandemMap.getLayer('contour-lines'), null, { timeout: 20000 }).then(() => check('Topo adds hill shading and contours', true)).catch(() => check('Topo adds hill shading and contours', false))
 await page.waitForTimeout(2500)
 await page.screenshot({ path: 'local/shots/topo.png' })
-check('Aerial waits for a LINZ key', await page.getByRole('button', { name: 'Map style' }).click().then(() => page.getByRole('menuitemradio', { name: /Aerial/ }).isDisabled()))
-await page.keyboard.press('Escape')
+const hasKey = !!(await (await fetch(`${base}/api/map-config`)).json()).linzKey
+await page.getByRole('button', { name: 'Map style' }).click()
+if (hasKey) {
+  await page.getByRole('menuitemradio', { name: /Aerial/ }).click()
+  check('Aerial adds the photo layer', await page.waitForFunction(() => tandemMap.getLayer('aerial'), null, { timeout: 10000 }).then(() => true).catch(() => false))
+  await page.getByRole('button', { name: 'Map style' }).click()
+} else check('Aerial waits for a LINZ key', await page.getByRole('menuitemradio', { name: /Aerial/ }).isDisabled())
 await page.getByRole('menuitemradio', { name: /^Map/ }).click().catch(() => {})
 
 const before = await page.evaluate(() => ({ z: tandemMap.getZoom(), c: tandemMap.getCenter() }))

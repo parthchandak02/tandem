@@ -25,6 +25,10 @@ const tripId = z.string().describe('Trip ID from list_trips')
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD')
 const time = z.string().regex(/^\d{2}:\d{2}$/).describe('24-hour HH:MM, local to the trip')
 
+// Claude writes links people tap on a phone, so it is told what a good one looks like.
+const LINK_RULES = 'Link straight to where this gets booked or done: the provider\'s own booking page, or an official page for forms and visas. Use only a page you have opened, never a guessed address. Tandem adds Google Flights, Kayak and Skyscanner price searches to flights by itself, so a flight booking should link to the airline or the agent you plan to book with. If you write a Google Flights search, use exactly https://www.google.com/travel/flights?q=Flights%20to%20{TO}%20from%20{FROM}%20on%20{YYYY-MM-DD}%20oneway with airport codes, and nothing else in the text: Google ignores the search if an airline name is added.'
+const bookingLink = z.string().url().describe(LINK_RULES)
+
 const itemFields = {
   plan: z.string().min(1).describe('What happens, in a short sentence'),
   kind: z.enum(ENUMS.kind).optional(),
@@ -38,7 +42,7 @@ const itemFields = {
   cost_total: z.number().optional().describe('Total for all travellers, in local currency unless currency is set'),
   currency: z.string().optional(),
   booking_id: z.string().optional(),
-  link: z.string().url().optional(),
+  link: bookingLink.optional(),
   notes: z.string().optional(),
   plan_b: z.string().optional().describe('What to do instead if this falls through'),
 }
@@ -60,7 +64,7 @@ const stayFields = {
   tip: z.string().optional(),
   rating: z.string().optional(),
   address: z.string().optional(),
-  link: z.string().url().optional(),
+  link: bookingLink.optional(),
   place_id: z.string().optional(),
   booking_id: z.string().optional(),
 }
@@ -199,6 +203,13 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
     load(trip_id)
       ? text(add(trip_id, 'Bookings', clean({ What: a.what, 'Book by': a.book_by, For: a.for_when, Priority: a.priority, 'Cost total': a.cost_total, Currency: a.currency, Terms: a.terms, 'Cancel by': a.cancel_by, Link: a.link, 'Item IDs': a.item_ids?.join(', '), Booked: 'FALSE' })))
       : noTrip(trip_id))
+
+  server.registerTool('update_booking', {
+    description: 'Change a booking: fix its link, deadline, price, terms or what it covers. Send only the fields that change. Use log_booking once it is booked.',
+    inputSchema: { trip_id: tripId, booking_id: z.string(), what: z.string().min(1).optional(), book_by: date.optional(), for_when: z.string().optional(), priority: z.enum(ENUMS.priority).optional(), cost_total: z.number().optional(), currency: z.string().optional(), terms: z.string().optional(), cancel_by: date.optional(), link: bookingLink.optional() },
+    annotations: writes,
+  }, ({ trip_id, booking_id, ...a }) =>
+    changed(booking_id, update(trip_id, 'Bookings', booking_id, clean({ What: a.what, 'Book by': a.book_by, For: a.for_when, Priority: a.priority, 'Cost total': a.cost_total, Currency: a.currency, Terms: a.terms, 'Cancel by': a.cancel_by, Link: a.link }))))
 
   server.registerTool('log_booking', {
     description: 'Mark a booking as done and record its confirmation.',
