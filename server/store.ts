@@ -4,12 +4,18 @@ import { DatabaseSync } from 'node:sqlite'
 import { decide, type Change, type ChangeResult } from '../shared/changes'
 import type { Row, TripDoc } from '../shared/doc'
 import { DATA_TABS, type DataTab } from '../shared/format'
+import { blankPerson, cleanPerson, type Person } from '../shared/people'
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS trips (
   id TEXT PRIMARY KEY,
   settings TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS people (
+  name TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS rows (
@@ -68,6 +74,23 @@ export class Store {
 
   deleteTrip(id: string) {
     this.db.prepare('DELETE FROM trips WHERE id = ?').run(id)
+  }
+
+  /** Travellers' standing details, shared across every trip they're on. */
+  people(): Person[] {
+    const rows = this.db.prepare('SELECT name, data FROM people').all() as { name: string; data: string }[]
+    return rows.map((r) => cleanPerson(r.name, JSON.parse(r.data)))
+  }
+
+  person(name: string): Person {
+    const row = this.db.prepare('SELECT data FROM people WHERE name = ?').get(name) as { data: string } | undefined
+    return row ? cleanPerson(name, JSON.parse(row.data)) : blankPerson(name)
+  }
+
+  putPerson(person: Person, at: string): Person {
+    const saved = cleanPerson(person.name, { ...person, updatedAt: at })
+    this.db.prepare('INSERT INTO people (name, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(saved.name, JSON.stringify(saved), at)
+    return saved
   }
 
   listTrips(): TripSummary[] {
