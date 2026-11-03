@@ -9,6 +9,8 @@ import { flightTime } from '../../shared/wallet'
 import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
 import { Amount } from '../components/Amount'
+import { FlightLinks } from '../components/FlightLinks'
+import { bookingFlights, flightSearch } from '../../shared/links'
 
 export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
@@ -84,6 +86,7 @@ function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListA
 
 function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
   const [open, setOpen] = useState(false)
+  const search = flightSearch(trip, bookingFlights(trip, booking.id))
   const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
   const when = booking.booked ? (booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked') : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
   const tick = () => {
@@ -113,6 +116,7 @@ function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Tri
             <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
           </label>
           {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" className={small}><Icon name="link" size={16} />Open booking site</a>}
+          {search && <FlightLinks search={search} />}
         </div>
       )}
     </li>
@@ -262,6 +266,7 @@ function Flights({ trip }: { trip: Trip }) {
           <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
           <p className="mt-1 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart)}</p>
           <p className="text-[15px] font-medium text-muted">Lands {flightTime(f.arrive)}</p>
+          {flightSearch(trip, [f]) && <div className="mt-3"><FlightLinks search={flightSearch(trip, [f])!} /></div>}
         </article>
       ))}
     </div>

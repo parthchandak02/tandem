@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
 import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins } from '../shared/map'
 import { parseMapLink } from '../shared/maplink'
+import { flightSearch } from '../shared/links'
 import { parseTrip } from '../shared/trip'
 import { sampleRaw } from '../sample/sample-trip'
 import { createApi } from '../server/app'
@@ -137,5 +138,19 @@ describe('drive times', () => {
     expect(driveTime(157)).toBe('2 h 37 min')
     expect(driveTime(120)).toBe('2 h')
     expect(driveTime(45)).toBe('45 min')
+  })
+})
+
+describe('flight searches', () => {
+  it('builds one search for a whole ticket in the formats that work', () => {
+    const t = trip()
+    const s = flightSearch(t, t.flights.filter((f) => f.id === 'fl-0001'))!
+    expect(s.google).toBe('https://www.google.com/travel/flights?q=Flights%20to%20KIX%20from%20SEA%20on%202027-04-10%20oneway&hl=en&curr=' + t.homeCurrency)
+    expect(s.kayak).toBe(`https://www.kayak.com/flights/SEA-KIX/2027-04-10/${t.travellers.length}adults?fs=airlines=ZZ`)
+    expect(s.skyscanner).toContain('/transport/flights/sea/kix/270410/')
+  })
+  it('has nothing to build without a date', () => {
+    const t = trip()
+    expect(flightSearch(t, [{ ...t.flights[0], depart: '' }])).toBeNull()
   })
 })

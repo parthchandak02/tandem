@@ -16,6 +16,8 @@ import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
 import type { TripChoice } from '../lib/sync'
 import { ToDo, type TodayActions } from './Today'
 import { flightTime } from '../../shared/wallet'
+import { bookingFlights, flightSearch } from '../../shared/links'
+import { FlightLinks } from '../components/FlightLinks'
 
 export interface MapActions extends TodayActions {
   onPlace: (place: Place, cells: Record<string, string>) => void
@@ -127,6 +129,10 @@ function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Line
         <p className="mt-2 font-medium">Leaves {flightTime(f.depart)}</p>
         <p className="font-medium">Lands {flightTime(f.arrive)}</p>
         <p className={`mt-2 font-bold ${booking?.booked || code ? 'text-teal' : 'text-hot'}`}>{code ? `Booked, confirmation ${code}` : booking?.booked ? 'Booked' : 'Not booked yet'}</p>
+        {(() => {
+          const search = booking ? flightSearch(trip, bookingFlights(trip, booking.id)) : flightSearch(trip, [f])
+          return search && !booking?.booked ? <div className="mt-3"><FlightLinks search={search} /></div> : null
+        })()}
         <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
           <a href="#Lists/Bookings" onClick={onClose} className={button}>Booking</a>
           <a href="#Lists/Flights" onClick={onClose} className={button}>All flights</a>
