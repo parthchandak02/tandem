@@ -1,7 +1,7 @@
 // Everything to show at a counter: flights, stays and bookings, in the order they happen.
 
 import { nights } from './budget'
-import { dayLabel } from './time'
+import { clock, dayLabel } from './time'
 import type { Trip } from './trip'
 
 export interface Pass {
@@ -20,9 +20,11 @@ export interface Pass {
   flightId: string
 }
 
-export const flightTime = (depart: string) => {
-  const [date, time] = depart.split(/[ T]/)
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? [dayLabel(date), time?.slice(0, 5)].filter(Boolean).join(', ') : depart
+/** A flight time is local to its airport, so it can carry the airport code to say so. */
+export const flightTime = (at: string, airport?: string) => {
+  const [date, time] = at.split(/[ T]/)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return at
+  return [dayLabel(date), time && `${clock(time.slice(0, 5))}${airport ? ` ${airport.trim().toUpperCase()} time` : ''}`].filter(Boolean).join(', ')
 }
 
 export function passes(trip: Trip): Pass[] {
@@ -35,7 +37,7 @@ export function passes(trip: Trip): Pass[] {
     out.push({
       id: f.id, kind: 'Flight', title: `${f.flightNumber} ${f.from} to ${f.to}`.trim(),
       detail: [f.airline, f.seat && `Seat ${f.seat}`].filter(Boolean).join(', '),
-      when: f.depart.slice(0, 10), whenLabel: flightTime(f.depart), booked: !!b?.booked || !!f.confirmation,
+      when: f.depart.slice(0, 10), whenLabel: flightTime(f.depart, f.from), booked: !!b?.booked || !!f.confirmation,
       confirmation: f.confirmation || b?.confirmation || '', bookingId: f.bookingId, link: b?.link ?? '', flightId: f.id,
     })
   }

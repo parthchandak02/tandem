@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countdown, dayItems, itemEnd, itemStart, todayView, zonedInstant } from '../shared/time'
+import { clock, clockRange, countdown, dayItems, itemEnd, itemStart, todayView, whenLabel, zonedInstant, zoneName } from '../shared/time'
 import { trip, setCell } from './helpers'
 
 const at = (s: string) => Date.parse(s)
@@ -75,5 +75,25 @@ describe('Today', () => {
     expect(countdown(90 * 60_000)).toBe('in 1 h 30 min')
     expect(countdown(4 * 3_600_000)).toBe('in 4 h')
     expect(countdown(3 * 86_400_000)).toBe('in 3 days')
+  })
+})
+
+describe('12-hour times', () => {
+  it('writes clock times the way people say them', () => {
+    expect(clock('09:30')).toBe('9:30 AM')
+    expect(clock('00:05')).toBe('12:05 AM')
+    expect(clock('12:00')).toBe('12:00 PM')
+    expect(clock('23:35')).toBe('11:35 PM')
+  })
+  it('shares AM or PM in a range when it can', () => {
+    expect(clockRange('09:30', '10:30')).toBe('9:30 to 10:30 AM')
+    expect(clockRange('11:30', '13:00')).toBe('11:30 AM to 1:00 PM')
+    expect(clockRange('13:00', '')).toBe('1:00 PM')
+  })
+  it('names the time zone only when it differs from the trip', () => {
+    const base = trip().items.find((i) => i.start)!
+    expect(whenLabel({ ...base, start: '23:35', end: '', timeZone: 'Asia/Kolkata' }, 'Pacific/Auckland')).toBe('11:35 PM, India time')
+    expect(whenLabel({ ...base, start: '23:35', end: '', timeZone: 'Pacific/Auckland' }, 'Pacific/Auckland')).toBe('11:35 PM')
+    expect(zoneName('America/Argentina/Buenos_Aires')).toBe('Buenos Aires time')
   })
 })

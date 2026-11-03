@@ -64,7 +64,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
         </div>
       </div>
       {items.length > 0 ? (
-        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} />
+        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} />
       ) : (
         <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
       )}

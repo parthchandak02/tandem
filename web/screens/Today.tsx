@@ -30,7 +30,7 @@ function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: s
         </span>
         <span className="mt-1.5 block text-2xl leading-[1.12] font-extrabold tracking-tight">{item.plan}</span>
         <span className={`mt-1 block text-[15px] font-medium ${now ? '' : 'text-muted'}`}>
-          {whenLabel(item)}
+          {whenLabel(item, trip.timeZone)}
           {item.where ? `, ${item.where}` : ''}
         </span>
       </button>
@@ -201,7 +201,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
             <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h2>
             <ul className="shadow-card rounded-card bg-card">
               {view.rest.map((i) => (
-                <ItemRow key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
+                <ItemRow zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
               ))}
             </ul>
           </section>
