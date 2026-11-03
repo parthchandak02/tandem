@@ -142,8 +142,35 @@ export function dayLabel(iso: string): string {
   return dateFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`)).replace(',', '')
 }
 
-export function whenLabel(item: Item): string {
-  return item.start ? (item.end ? `${item.start} to ${item.end}` : item.start) : item.slot
+/** "09:30" becomes "9:30 AM". Anything that isn't a clock time is shown as it was written. */
+export function clock(hhmm: string): string {
+  const m = hhmm.match(/^(\d{1,2}):(\d{2})/)
+  if (!m) return hhmm
+  const h = Number(m[1]) % 24
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+/** "9:30 to 10:30 AM" when both share AM or PM, otherwise "11:30 AM to 1:00 PM". */
+export function clockRange(start: string, end: string): string {
+  if (!end) return clock(start)
+  const a = clock(start)
+  const b = clock(end)
+  return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} to ${b}` : `${a} to ${b}`
+}
+
+const ZONE_NAMES: Record<string, string> = {
+  'Asia/Kolkata': 'India time', 'Asia/Calcutta': 'India time', 'Asia/Singapore': 'Singapore time', 'Pacific/Auckland': 'NZ time',
+  'America/Los_Angeles': 'California time', 'America/New_York': 'New York time', 'Europe/London': 'UK time', 'Asia/Tokyo': 'Japan time',
+  'Australia/Sydney': 'Sydney time', 'Asia/Dubai': 'Dubai time',
+}
+
+/** A short name for a time zone, like "Singapore time". */
+export const zoneName = (zone: string) => ZONE_NAMES[zone] ?? `${zone.split('/').pop()!.replace(/_/g, ' ')} time`
+
+/** When it happens, in 12-hour time. An item in another time zone says which, so a flight's times aren't misread. */
+export function whenLabel(item: Item, tripZone?: string): string {
+  const when = item.start ? clockRange(item.start, item.end) : item.slot
+  return item.start && item.timeZone && tripZone && item.timeZone !== tripZone ? `${when}, ${zoneName(item.timeZone)}` : when
 }
 
 export function countdown(ms: number): string {

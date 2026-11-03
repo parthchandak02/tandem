@@ -264,8 +264,8 @@ function Flights({ trip }: { trip: Trip }) {
         <article key={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-5 py-4">
           <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{f.flightNumber}, {f.airline}</span><span>{f.seat ? `Seat ${f.seat}` : ''}</span></p>
           <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
-          <p className="mt-1 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart)}</p>
-          <p className="text-[15px] font-medium text-muted">Lands {flightTime(f.arrive)}</p>
+          <p className="mt-1 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart, f.from)}</p>
+          <p className="text-[15px] font-medium text-muted">Lands {flightTime(f.arrive, f.to)}</p>
           {flightSearch(trip, [f]) && <div className="mt-3"><FlightLinks search={flightSearch(trip, [f])!} /></div>}
         </article>
       ))}

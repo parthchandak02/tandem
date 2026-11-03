@@ -2,7 +2,7 @@
 // written for. Same rules for the app and for Claude (via check_trip or the playbook).
 
 import { computeBudget } from './budget'
-import { dayItems, itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
+import { clock, dayItems, itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
 import type { Item, Trip } from './trip'
 
 export interface Problem {
@@ -42,7 +42,7 @@ const overlaps: Rule = (trip) => {
             level: 'error',
             day,
             ids: [timed[a].i.id, timed[b].i.id],
-            message: `Day ${day}: "${short(timed[a].i)}" (${timed[a].i.start}) overlaps "${short(timed[b].i)}" (${timed[b].i.start})`,
+            message: `Day ${day}: "${short(timed[a].i)}" (${clock(timed[a].i.start)}) overlaps "${short(timed[b].i)}" (${clock(timed[b].i.start)})`,
           })
         }
       }
@@ -65,7 +65,7 @@ const outOfOrder: Rule = (trip) => {
           level: 'warning',
           day,
           ids: [prev.id, i.id],
-          message: `Day ${day}: ${i.start} "${short(i)}" is listed after ${prev.start} "${short(prev)}"`,
+          message: `Day ${day}: ${clock(i.start)} "${short(i)}" is listed after ${clock(prev.start)} "${short(prev)}"`,
         })
       }
       prev = i

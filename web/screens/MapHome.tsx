@@ -126,8 +126,8 @@ function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Line
       <>
         <p className="text-sm font-semibold text-muted">Flight {f.flightNumber}, {f.airline}</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{f.from} to {f.to}</h2>
-        <p className="mt-2 font-medium">Leaves {flightTime(f.depart)}</p>
-        <p className="font-medium">Lands {flightTime(f.arrive)}</p>
+        <p className="mt-2 font-medium">Leaves {flightTime(f.depart, f.from)}</p>
+        <p className="font-medium">Lands {flightTime(f.arrive, f.to)}</p>
         <p className={`mt-2 font-bold ${booking?.booked || code ? 'text-teal' : 'text-hot'}`}>{code ? `Booked, confirmation ${code}` : booking?.booked ? 'Booked' : 'Not booked yet'}</p>
         {(() => {
           const search = booking ? flightSearch(trip, bookingFlights(trip, booking.id)) : flightSearch(trip, [f])
@@ -213,7 +213,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
             {pin.items.map((i) => (
               <li key={i.id} className="border-b-2 border-dashed border-line last:border-b-0">
                 <button onClick={() => onOpen(i)} className="press min-h-14 w-full px-3 py-2 text-left">
-                  <span className="block text-[13px] font-semibold text-muted">Day {i.day}{whenLabel(i) ? `, ${whenLabel(i)}` : ''}</span>
+                  <span className="block text-[13px] font-semibold text-muted">Day {i.day}{whenLabel(i, trip.timeZone) ? `, ${whenLabel(i, trip.timeZone)}` : ''}</span>
                   <span className="block leading-snug font-semibold">{i.plan}</span>
                 </button>
               </li>
@@ -257,7 +257,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
         </p>
       )}
       {items.length > 0 ? (
-        <ul>{items.map((i) => <ItemRow key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}</ul>
+        <ul>{items.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}</ul>
       ) : (
         <p className="px-4 py-3 font-medium text-muted">Nothing planned yet.</p>
       )}
@@ -291,7 +291,7 @@ function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; on
       <button onClick={() => onOpen(item)} className="press block w-full text-left">
         <span className="block text-sm font-bold text-hot">{label}</span>
         <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{item.plan}</span>
-        <span className="block truncate text-sm font-medium text-muted">{whenLabel(item)}{item.where ? `, ${item.where}` : ''}</span>
+        <span className="block truncate text-sm font-medium text-muted">{whenLabel(item, trip.timeZone)}{item.where ? `, ${item.where}` : ''}</span>
       </button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
@@ -308,7 +308,7 @@ function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
   return (
     <section className="shadow-card rounded-card bg-card px-5 py-4">
       {stay && <><h3 className="text-[13px] font-semibold text-muted">Tonight</h3><p className="text-lg leading-tight font-extrabold">{stay.place}</p></>}
-      {tomorrow && <><h3 className="mt-2 text-[13px] font-semibold text-muted">Tomorrow starts</h3><p className="leading-tight font-bold">{tomorrow.start}, {tomorrow.plan}</p></>}
+      {tomorrow && <><h3 className="mt-2 text-[13px] font-semibold text-muted">Tomorrow starts</h3><p className="leading-tight font-bold">{whenLabel(tomorrow, trip.timeZone)}, {tomorrow.plan}</p></>}
     </section>
   )
 }
@@ -553,7 +553,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
                 {view.rest.length > 0 && (
                   <section>
                     <h3 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h3>
-                    <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
+                    <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
                   </section>
                 )}
                 {todayRow && <TonightTomorrow trip={trip} day={todayRow} />}
