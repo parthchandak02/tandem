@@ -5,6 +5,7 @@ import { DATA_TABS } from '../shared/format'
 import type { LineBuilder } from './lines'
 import type { Store } from './store'
 import { MAP_HOSTS, SHORT_LINK_HOSTS } from '../shared/maplink'
+import { cleanPerson } from '../shared/people'
 
 const MAX_CHANGES = 500
 
@@ -43,6 +44,16 @@ export function createApi(store: Store, lines?: LineBuilder) {
     return c.json({ error: 'too many hops' }, 502)
   })
   api.get('/trips', (c) => c.json(store.listTrips()))
+  // Everyone on any trip, with their details filled in from defaults when nothing is saved yet.
+  api.get('/people', (c) => {
+    const names = new Set(store.listTrips().flatMap((t) => store.getDoc(t.id, '')?.settings.travellers?.split(',').map((n) => n.trim()).filter(Boolean) ?? []))
+    return c.json([...names].map((n) => store.person(n)))
+  })
+  api.put('/people/:name', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    if (!body) return c.json({ error: 'bad body' }, 400)
+    return c.json(store.putPerson(cleanPerson(c.req.param('name'), body), new Date().toISOString()))
+  })
 
   api.get('/trips/:id', (c) => {
     const id = c.req.param('id')

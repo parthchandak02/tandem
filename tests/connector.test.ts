@@ -137,6 +137,12 @@ describe('tools', () => {
     expect(store.getDoc('sample', 'x')!.tabs.Checklist.find((r) => r.ID === id)!.Link).toBe('https://www.immigration.govt.nz/')
     expect((await call(t, 'update_checklist_item', { trip_id: 'sample', checklist_id: id, link: 'not a link' })).result.isError).toBe(true)
   })
+  it('keeps traveller details for bookings', async () => {
+    const { access_token: t } = await signIn()
+    await call(t, 'update_traveller', { name: 'Alex', add_code: { label: 'Avis Worldwide Discount (AWD)', code: 'D1' } })
+    const people = JSON.parse((await call(t, 'get_travellers', {})).result.content![0].text)
+    expect(people.find((p: { name: string }) => p.name === 'Alex')).toMatchObject({ rentalCar: 'Avis', codes: [{ code: 'D1' }] })
+  })
   it('fixes a booking link', async () => {
     const { access_token: t } = await signIn()
     await call(t, 'update_booking', { trip_id: 'sample', booking_id: 'bk-0002', link: 'https://example.com/book' })

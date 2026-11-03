@@ -10,6 +10,8 @@ import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
 import { Amount } from '../components/Amount'
 import { FlightLinks } from '../components/FlightLinks'
+import { usePeople } from '../lib/people'
+import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
 
 export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
@@ -87,6 +89,8 @@ function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListA
 function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
   const [open, setOpen] = useState(false)
   const search = flightSearch(trip, bookingFlights(trip, booking.id))
+  const [people] = usePeople()
+  const codes = codesFor(people, booking.what)
   const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
   const when = booking.booked ? (booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked') : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
   const tick = () => {
@@ -117,6 +121,9 @@ function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Tri
           </label>
           {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" className={small}><Icon name="link" size={16} />Open booking site</a>}
           {search && <FlightLinks search={search} />}
+          {codes.map(({ person, code }) => (
+            <p key={code.id} className="rounded-xl bg-paper px-3 py-2 text-sm"><span className="font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}: </span><span className="font-mono font-bold select-text">{code.code}</span>{code.notes ? <span className="text-muted">. {code.notes}</span> : null}</p>
+          ))}
         </div>
       )}
     </li>

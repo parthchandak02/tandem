@@ -6,6 +6,8 @@ import type { TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { rememberMap, setRememberMap } from '../lib/prefs'
+import { usePeople } from '../lib/people'
+import { blankPerson, type Person } from '../../shared/people'
 import { Icon } from './Icon'
 
 declare const __BUILT__: string
@@ -16,10 +18,60 @@ const section = 'border-t-2 border-dashed border-line py-4'
 const label = 'font-hand mb-2 text-teal'
 const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-paper px-3 font-semibold'
 
+/** The details Claude and the booking screens use: rental company, discount codes, memberships. */
+function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState('')
+  const save = async (next: Person) => setError((await onSave(next)) ?? '')
+  const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
+  return (
+    <section aria-label="Travel details" className={section}>
+      <h3 className={label}>Travel details</h3>
+      <label className="block text-sm text-muted">
+        Rental car company
+        <input key={person.rentalCar} defaultValue={person.rentalCar} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== person.rentalCar && void save({ ...person, rentalCar: e.target.value.trim() })} className={`mt-1 ${field}`} />
+      </label>
+      <p className="mt-3 text-sm text-muted">Discount codes and memberships</p>
+      <ul className="mt-1 grid gap-2">
+        {person.codes.map((c) => (
+          <li key={c.id} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-muted">{c.label}</p>
+              <p className="font-mono font-medium select-text">{c.code}</p>
+              {c.notes && <p className="text-[13px] text-muted">{c.notes}</p>}
+            </div>
+            <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-10 px-1 text-sm font-bold text-teal">{copied === c.id ? 'Copied' : 'Copy'}</button>
+            <button onClick={() => void save({ ...person, codes: person.codes.filter((x) => x.id !== c.id) })} aria-label={`Remove ${c.label}`} className="press flex size-10 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-2 grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const form = e.currentTarget
+          const d = new FormData(form)
+          void save({ ...person, codes: [...person.codes, { id: `code-${Date.now().toString(36)}`, label: String(d.get('label')).trim(), code: String(d.get('code')).trim(), notes: String(d.get('notes')).trim() }] }).then(() => form.reset())
+        }}
+      >
+        <input name="label" required aria-label="What the code is for" placeholder="What it's for, like Avis Worldwide Discount (AWD)" autoComplete="off" className={field} />
+        <div className="flex gap-2">
+          <input name="code" required aria-label="Code" placeholder="Code" autoComplete="off" className={`${field} min-w-0 flex-1 font-mono`} />
+          <button className="press min-h-11 shrink-0 rounded-xl bg-hot px-4 text-sm font-bold text-white">Add</button>
+        </div>
+        <input name="notes" aria-label="Notes" placeholder="Notes (optional)" autoComplete="off" className={field} />
+      </form>
+      {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}</p>}
+      <p className="mt-2 text-xs text-muted">Shared with Claude for bookings. Don't add passport, licence or card numbers.</p>
+    </section>
+  )
+}
+
 export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void }) {
   const [map, setMap] = useState<MapState | null>(null)
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
+  const [people, savePerson] = usePeople()
   useEffect(() => void mapState().then(setMap), [])
   const go = (hash: string) => {
     location.hash = hash
@@ -50,6 +102,8 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
           </ul>
           <p className="mt-2 text-sm text-muted">To start a new trip, ask Claude to plan it in Tandem.</p>
         </section>
+
+        <TravelDetails person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
 
         <section aria-label="Map" className={section}>
           <h3 className={label}>Map</h3>
