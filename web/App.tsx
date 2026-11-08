@@ -357,7 +357,6 @@ export function App() {
   return (
     <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
-      <div aria-hidden="true" className="edge-bar" />
       <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
       {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}

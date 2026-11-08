@@ -72,7 +72,7 @@ const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 
 function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: MapState; basic: boolean; share: number | null; error: string; onSave: () => void; onClose: () => void }) {
   return (
-    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+56px)] right-3 left-3 z-20 rounded-card p-4 md:right-auto md:left-[424px] md:w-96">
+    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+var(--edge)+56px)] right-3 left-3 z-20 rounded-card p-4 md:right-auto md:left-[424px] md:w-96">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-extrabold">Offline map</h2>
         <button onClick={onClose} aria-label="Close" className="press -mt-2 -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>

@@ -152,29 +152,23 @@ a {
   scrollbar-width: none;
 }
 
-.pt-safe { padding-top: env(safe-area-inset-top); }
+.pt-safe { padding-top: calc(env(safe-area-inset-top) + var(--edge)); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
-.maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top) + 44px); }
+.maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top) + var(--edge) + 44px); }
 .maplibregl-ctrl-group { border-radius: 999px; overflow: hidden; }
 .glass {
   background: var(--glass);
   -webkit-backdrop-filter: saturate(170%) blur(18px);
   backdrop-filter: saturate(170%) blur(18px);
 }
-/* iOS 26 blurs the top of Home Screen web apps, reaching past the status bar onto our buttons.
-   It skips the blur when a solid, full-width, fixed box sits at the top, and fills the status bar
-   with that box's colour instead. This is that box: exactly the status bar's height, in the app's
-   own paper colour, and only in the Home Screen app. */
-.edge-bar { display: none; }
+/* iOS 26 softly blurs the top of Home Screen web apps, a little past the status bar. The blur is
+   fine over the map; useful things just shouldn't sit in it. So in the Home Screen app on an
+   iPhone, everything that hugs the top edge starts this much lower. Browsers and Android, which
+   don't blur, keep the usual spacing. */
+:root { --edge: 0px; }
 @media (display-mode: standalone) {
-  .edge-bar {
-    display: block;
-    position: fixed;
-    inset: 0 0 auto 0;
-    height: env(safe-area-inset-top);
-    background: var(--paper);
-    z-index: 60;
-    pointer-events: none;
+  @supports (-webkit-touch-callout: none) {
+    :root { --edge: 24px; }
   }
 }
 
