@@ -1,9 +1,17 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/dm-mono/500.css';
 
 @theme {
-  --font-sans: 'Fraunces Variable', Georgia, serif;
+  /* Inter for everything you read and tap; Fraunces only for headings, where it gives character. */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  /* Inter looks heavier than Fraunces at the same number, so each weight steps down a little. */
+  --font-weight-medium: 480;
+  --font-weight-semibold: 560;
+  --font-weight-bold: 640;
+  --font-weight-extrabold: 720;
   --font-hand: 'DM Mono', ui-monospace, monospace;
   --color-paper: var(--paper);
   --color-card: var(--card);
@@ -93,10 +101,18 @@ body,
   transform: translateZ(0);
 }
 
+@layer base {
+  h1, h2, h3 { font-family: var(--font-display); }
+}
+
 html {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  /* Inter's clearer forms: a single-storey a and an open 4 and 6, easier to read at a glance. */
+  font-feature-settings: 'cv05', 'cv08', 'cv11';
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -170,6 +186,13 @@ a {
   @supports (-webkit-touch-callout: none) {
     :root { --edge: 24px; }
   }
+}
+
+/* With a mouse, a row's drag handle shows only when you point at the row or tab to it, so lists
+   aren't striped with dots. On a touch screen it always shows, since there is no hover. */
+@media (hover: hover) and (pointer: fine) {
+  .drag-handle { opacity: 0; transition: opacity 0.15s; }
+  .drag-row:hover .drag-handle, .drag-handle:focus-visible, .dragging .drag-handle { opacity: 1; }
 }
 
 /* The same frosted glass, with the blur on a layer behind the content. iPhone Safari can draw a

@@ -21,7 +21,7 @@ export function Tick({ done, label, onTick }: { done: boolean; label: string; on
 export function ItemRow({ item, zone, onOpen, onTick, showStatus, handle }: { item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode }) {
   const alternative = item.kind === 'Alternative'
   return (
-    <li className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
+    <li className="drag-row flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
       <Tick done={item.done} label={item.plan} onTick={onTick} />
       <button onClick={onOpen} className="press min-h-16 min-w-0 flex-1 py-3 pr-3 text-left">
         <span className="block text-[13px] font-semibold text-muted">
