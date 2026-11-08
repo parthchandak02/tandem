@@ -161,6 +161,23 @@ a {
   -webkit-backdrop-filter: saturate(170%) blur(18px);
   backdrop-filter: saturate(170%) blur(18px);
 }
+/* iOS 26 blurs the top of Home Screen web apps, reaching past the status bar onto our buttons.
+   It skips the blur when a solid, full-width, fixed box sits at the top, and fills the status bar
+   with that box's colour instead. This is that box: exactly the status bar's height, in the app's
+   own paper colour, and only in the Home Screen app. */
+.edge-bar { display: none; }
+@media (display-mode: standalone) {
+  .edge-bar {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top);
+    background: var(--paper);
+    z-index: 60;
+    pointer-events: none;
+  }
+}
+
 /* The same frosted glass, with the blur on a layer behind the content. iPhone Safari can draw a
    fixed element that blurs its backdrop at low resolution, icons and badges included; with the
    blur moved to a pseudo-element, the button itself is drawn sharp. For static or relative
