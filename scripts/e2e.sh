@@ -3,7 +3,10 @@
 # Usage: sh scripts/e2e.sh cards
 set -e
 cd "$(dirname "$0")/.."
-NODE_BIN=$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$HOME/Library/LaunchAgents/com.parth.tandem-server.plist")
+# The server runs as a system service since 8 Nov 2026; before that it was a login agent.
+PLIST=/Library/LaunchDaemons/com.parth.tandem-server.plist
+[ -f "$PLIST" ] || PLIST="$HOME/Library/LaunchAgents/com.parth.tandem-server.plist"
+NODE_BIN=$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$PLIST")
 export PATH="$(dirname "$NODE_BIN"):$PATH"
 PORT=${E2E_PORT:-8896}
 CONNECTOR_PORT=${E2E_CONNECTOR_PORT:-8898}

@@ -161,6 +161,24 @@ a {
   -webkit-backdrop-filter: saturate(170%) blur(18px);
   backdrop-filter: saturate(170%) blur(18px);
 }
+/* The same frosted glass, with the blur on a layer behind the content. iPhone Safari can draw a
+   fixed element that blurs its backdrop at low resolution, icons and badges included; with the
+   blur moved to a pseudo-element, the button itself is drawn sharp. For static or relative
+   elements only, since it sets position. */
+.glass-crisp {
+  position: relative;
+  isolation: isolate;
+}
+.glass-crisp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  backdrop-filter: saturate(170%) blur(18px);
+}
 .shadow-card { box-shadow: var(--shadow); }
 section.shadow-card,
 ul.shadow-card { border: var(--card-edge); }

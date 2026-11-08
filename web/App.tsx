@@ -51,7 +51,7 @@ const segmentFromHash = (): Segment => {
 /** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */
 function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void }) {
   const net = useNet()
-  const style = 'glass flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
+  const style = 'glass-crisp flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
   if (net === 'online' && onUpdate) note = <button onClick={onUpdate} className={`${style} press`}><span className="size-2 animate-pulse rounded-full bg-sun" />New version: Reload</button>
@@ -62,11 +62,11 @@ function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: n
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
         {note}
-        <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass relative flex size-8 items-center justify-center rounded-full text-ink">
+        <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={16} />
           {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
-        <button onClick={onSearch} aria-label="Search" className="press glass flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
+        <button onClick={onSearch} aria-label="Search" className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
       </div>
     </div>
   )
