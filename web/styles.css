@@ -195,6 +195,21 @@ a {
   .drag-row:hover .drag-handle, .drag-handle:focus-visible, .dragging .drag-handle { opacity: 1; }
 }
 
+/* The day timeline: a line runs through the circles, starting at the first and ending at the last. */
+.timeline-node::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--line);
+}
+.timeline-row:first-child .timeline-node::before { top: 50%; }
+.timeline-row:last-child .timeline-node::before { bottom: 50%; }
+.timeline-row:only-child .timeline-node::before { display: none; }
+
 /* The same frosted glass, with the blur on a layer behind the content. iPhone Safari can draw a
    fixed element that blurs its backdrop at low resolution, icons and badges included; with the
    blur moved to a pseudo-element, the button itself is drawn sharp. For static or relative

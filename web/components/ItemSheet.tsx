@@ -141,7 +141,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
       ) : (
         <>
           <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
-          {item.where && <p className="mt-1 font-medium text-muted">{item.where}</p>}
+          <p className="mt-1 font-medium text-muted">{[whenLabel(item, trip.timeZone), item.where].filter(Boolean).join(' · ')}</p>
           <div className="mt-3 flex gap-2">
             <Chip label={item.status} />
             <Chip label={item.energy} />
@@ -152,7 +152,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
             </p>
           )}
           {booking?.confirmation && <p className="mt-2 text-[15px]">Confirmation: {booking.confirmation}</p>}
-          {item.notes && <p className="mt-4 text-[15px] leading-relaxed">{item.notes}</p>}
+          {item.notes && <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
             <div className="mt-4 rounded-2xl border-2 border-dashed border-line p-3">
               <p className="font-hand text-xl leading-none text-teal">Plan B</p>

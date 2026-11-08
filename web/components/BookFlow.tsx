@@ -10,6 +10,7 @@ import { DocLinks } from './Documents'
 import { FlightLinks } from './FlightLinks'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
+import { Info } from './Info'
 
 export interface BookActions {
   onClaim: (b: Booking, on: boolean) => void
@@ -49,8 +50,8 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
         <p className={`text-sm font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>{when.text}</p>
         <h3 className="mt-1 text-2xl leading-tight font-extrabold tracking-tight">{booking.what}</h3>
         <p className="mt-1 font-medium text-muted">{[booking.forWhen, booking.costTotal ? null : 'No price yet'].filter(Boolean).join(', ')}{booking.costTotal ? <>{booking.forWhen ? ', about ' : 'About '}<Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : null}</p>
-        {other && !mine && <p className="mt-2 rounded-xl bg-sun/25 px-3 py-2 text-sm font-bold">{other} is booking this now. Check with them before you book it too.</p>}
-        {mine && <p className="mt-2 rounded-xl bg-teal/15 px-3 py-2 text-sm font-bold text-teal">You're booking this. {trip.travellers.filter((n) => n !== who).join(' and ')} can see that.</p>}
+        {other && !mine && <p className="mt-2 rounded-xl bg-sun/25 px-3 py-2 text-sm font-bold">{other} is booking this now</p>}
+        {mine && <p className="mt-2 rounded-xl bg-teal/15 px-3 py-2 text-sm font-bold text-teal">You're booking this</p>}
       </div>
 
       {ctx.cautions.map((c) => <p key={c} className="rounded-card border-2 border-sun bg-card px-4 py-3 text-sm leading-snug font-semibold">{c}</p>)}
@@ -79,8 +80,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
         </div>
         {claude && (
           <div className="rounded-card bg-card p-4 text-sm leading-snug">
-            <p className="font-bold">Let Claude do the clicking</p>
-            <p className="mt-1 text-muted">In Claude with the Tandem connector, and Claude in Chrome if you have it, paste this. Claude fills in the booking, stops before paying so you can check, then records it here.</p>
+            <p className="flex items-center justify-between font-bold">Paste this into Claude<Info label="How booking with Claude works">Claude needs the Tandem connector, and Claude in Chrome to click through the site. It fills in the booking, stops before payment so you can check the total and terms, then records it here.</Info></p>
             <button onClick={() => copy(claudePrompt(trip, booking, who), 'prompt')} className={`${btn} mt-2 w-full bg-teal text-sm text-on-teal`}><Icon name="copy" size={16} />{copied === 'prompt' ? 'Copied. Paste it into Claude' : 'Copy the message for Claude'}</button>
             <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="press mt-1 flex min-h-10 items-center justify-center text-sm font-bold text-teal">Open Claude</a>
           </div>
