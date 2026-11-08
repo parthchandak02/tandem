@@ -22,16 +22,26 @@ import { Lists, SEGMENTS, type ListActions, type Segment } from './screens/Lists
 import { Money } from './screens/Money'
 import { Trip } from './screens/Trip'
 import { Wallet } from './screens/Wallet'
+import type { Booking, TripDocument } from '../shared/trip'
+import { AlertsSheet, alertCount, alertOptions } from './components/Alerts'
+import { BookFlow, type BookActions } from './components/BookFlow'
+import { AddDoc, DocViewer, type NewDoc } from './components/Documents'
+import { Intro } from './components/Intro'
+import { usePeople } from './lib/people'
+import { refreshSubscription } from './lib/push'
+import { seenIntro, setSeenIntro, setTempUnit, tempUnit } from './lib/prefs'
+import { useWeather, WeatherContext } from './lib/weather'
 
 // Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
 const TABS = ['Map', 'Plan', 'Lists', 'Money', 'Today', 'Wallet']
-const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Money'], trip: ['Map', 'Today', 'Wallet', 'Money'] }
+// On the trip, Today leads: it's what you open the app for.
+const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Money'], trip: ['Today', 'Map', 'Wallet', 'Money'] }
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'stays', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const LABELS: Record<string, string> = { Lists: 'To do' }
 const TOAST_MS = 5000
-const tabFromHash = () => {
+const tabFromHash = (fallback = 'Map') => {
   const tab = location.hash.slice(1).split('/')[0]
-  return TABS.includes(tab) ? tab : 'Map'
+  return TABS.includes(tab) ? tab : fallback
 }
 const segmentFromHash = (): Segment => {
   const part = location.hash.split('/')[1] as Segment
@@ -39,7 +49,7 @@ const segmentFromHash = (): Segment => {
 }
 
 /** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */
-function StatusBar({ queued, onUpdate, onSearch }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void }) {
+function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void }) {
   const net = useNet()
   const style = 'glass flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
@@ -52,6 +62,10 @@ function StatusBar({ queued, onUpdate, onSearch }: { queued: number; onUpdate: (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
         {note}
+        <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass relative flex size-8 items-center justify-center rounded-full text-ink">
+          <Icon name="bell" size={16} />
+          {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
+        </button>
         <button onClick={onSearch} aria-label="Search" className="press glass flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
       </div>
     </div>
@@ -114,6 +128,14 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
+  const [alertsOpen, setAlertsOpen] = useState(false)
+  const [bookFlow, setBookFlow] = useState<{ start?: string } | null>(null)
+  const [docOpen, setDocOpen] = useState<TripDocument | null>(null)
+  const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
+  const [intro, setIntro] = useState(false)
+  const [unit, setUnit] = useState(tempUnit)
+  const { weather, loading: weatherLoading } = useWeather(tripId ?? '')
+  const [people, savePerson] = usePeople()
 
   useEffect(() => {
     const onHash = () => {
@@ -132,6 +154,30 @@ export function App() {
   }, [])
 
   useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
+
+  // On the trip, opening the app lands on Today unless a link said otherwise.
+  useEffect(() => {
+    if (!trip || chosen === undefined || location.hash) return
+    if ((chosen ?? autoMode(trip, now)) === 'trip') setTab('Today')
+  }, [trip?.id, chosen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
+  useEffect(() => {
+    if (who) void refreshSubscription(who)
+  }, [who])
+
+  // Welcome, once per device, after choosing who's on this phone.
+  useEffect(() => {
+    if (who && trip?.travellers.includes(who) && !seenIntro()) setIntro(true)
+  }, [who, trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Uploaded documents are fetched once while there's signal, so they open with none.
+  useEffect(() => {
+    if (!navigator.onLine || !('caches' in window)) return
+    for (const d of trip?.documents ?? []) {
+      if (d.file) void caches.match(d.file).then((hit) => hit ?? fetch(d.file, { credentials: 'same-origin' }).catch(() => null))
+    }
+  }, [trip?.documents])
 
   useEffect(() => {
     if (!toast) return
@@ -279,7 +325,28 @@ export function App() {
       setFocus(placeId)
       location.hash = 'Map'
     },
+    onBookFlow: () => {},
+    onDoc: () => {},
+    onAddDoc: () => {},
   }
+  const book: BookActions = {
+    onClaim: (b: Booking, on: boolean) => {
+      void setCell(doc, 'Bookings', b.id, 'Started by', on ? who : '')
+      void setCell(doc, 'Bookings', b.id, 'Started at', on ? new Date(now).toISOString() : '')
+    },
+    onBooked: (b, cells) => change(`Booked ${b.what}`, Object.entries(cells).map(([column, value]) => ({ tab: 'Bookings' as const, rowId: b.id, column, value }))),
+    onDoc: setDocOpen,
+    onAddDoc: (bookingId) => setAddDoc({ linkTo: bookingId }),
+  }
+  const saveDoc = (d: NewDoc) => added('Document saved', 'Documents', { ...d })
+  actions.onBookFlow = (start) => setBookFlow({ start })
+  actions.onDoc = setDocOpen
+  lists.onBookFlow = (start) => setBookFlow({ start })
+  lists.onDoc = setDocOpen
+  lists.onAddDoc = (linkTo) => setAddDoc({ linkTo })
+  const alertOpts = alertOptions(now, weather, unit)
+  const me = people.find((p) => p.name === who)
+
   const confirm = (pass: Pass, code: string) => {
     if (pass.bookingId) {
       void setCell(doc, 'Bookings', pass.bookingId, 'Confirmation', code)
@@ -288,8 +355,14 @@ export function App() {
   }
 
   return (
+    <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
     <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
-      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} />
+      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
+      {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
+      {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
+      {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
+      {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
+      {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
@@ -311,6 +384,9 @@ export function App() {
           onClose={() => setProfile(false)}
           onTrip={(id) => { void setPref('trip', id); setTripId(id) }}
           onSwitch={() => { setProfile(false); void setPref('who', '').then(() => setWho('')) }}
+          unit={unit}
+          onUnit={(u) => { setTempUnit(u); setUnit(u) }}
+          onAlerts={() => { setProfile(false); setAlertsOpen(true) }}
         />
       )}
       {conflicts?.length ? (
@@ -326,7 +402,7 @@ export function App() {
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={addSpend} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} />}
+          {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
@@ -353,5 +429,6 @@ export function App() {
         </ul>
       </nav>
     </div>
+    </WeatherContext.Provider>
   )
 }

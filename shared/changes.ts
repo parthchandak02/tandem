@@ -76,7 +76,7 @@ export function overlay(doc: TripDoc, changes: Change[]): TripDoc {
   const touched = new Set<DataTab>()
   const editable = (tab: DataTab) => {
     if (!touched.has(tab)) {
-      tabs[tab] = tabs[tab].map((r) => ({ ...r }))
+      tabs[tab] = (tabs[tab] ?? []).map((r) => ({ ...r }))
       touched.add(tab)
     }
     return tabs[tab]

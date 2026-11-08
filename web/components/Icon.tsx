@@ -20,6 +20,12 @@ const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   layers: 'M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 17.5l9 5 9-5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16ZM10 20a2 2 0 0 0 4 0',
+  doc: 'M7 3h7l5 5v13H7V3ZM14 3v5h5M10 13h6M10 17h6',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+  copy: 'M9 9h11v11H9V9ZM5 15V4h11',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
 }
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {

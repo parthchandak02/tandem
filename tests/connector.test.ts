@@ -152,4 +152,37 @@ describe('tools', () => {
     const { access_token: t } = await signIn()
     expect((await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-9999', notes: 'x' })).result.isError).toBe(true)
   })
+  it('books one thing at a time for a named traveller', async () => {
+    const { access_token: t } = await signIn()
+    const read = (name: string, args: unknown) => call(t, name, args).then((r) => JSON.parse(r.result.content![0].text))
+    const next = await read('next_bookings', { trip_id: 'sample', limit: 2 })
+    expect(next.left).toBe(5)
+    expect(next.next[0]).toMatchObject({ id: 'bk-0001', flightSearches: { google: expect.stringContaining('google.com/travel/flights') } })
+    await read('start_booking', { trip_id: 'sample', booking_id: 'bk-0003', traveller: 'Sam' })
+    const row = () => store.getDoc('sample', 'x')!.tabs.Bookings.find((r) => r.ID === 'bk-0003')!
+    expect(row()['Started by']).toBe('Sam')
+    expect(row()['Updated by']).toBe('Claude for Sam')
+    // Alex's Claude is told Sam is on it, and changes nothing.
+    expect(await read('start_booking', { trip_id: 'sample', booking_id: 'bk-0003', traveller: 'Alex' })).toMatchObject({ beingBookedBy: 'Sam' })
+    expect(row()['Started by']).toBe('Sam')
+    await call(t, 'log_booking', { trip_id: 'sample', booking_id: 'bk-0003', traveller: 'Sam', confirmation: 'HK1', cancel_by: '2027-04-01', cost_total: 48000 })
+    expect(row()).toMatchObject({ Booked: 'TRUE', 'Booked by': 'Sam', 'Started by': '', Confirmation: 'HK1', 'Cancel by': '2027-04-01', 'Cost total': '48000' })
+  })
+  it('adds a document linked to a booking, and sets one aside', async () => {
+    const { access_token: t } = await signIn()
+    const id = (await call(t, 'add_document', { trip_id: 'sample', title: 'Tea ceremony ticket', kind: 'Ticket', link: 'https://drive.google.com/file/d/abc/view', linked_to: ['bk-0002'] })).result.content![0].text
+    const docRow = () => store.getDoc('sample', 'x')!.tabs.Documents.find((r) => r.ID === id)!
+    expect(docRow()).toMatchObject({ Title: 'Tea ceremony ticket', 'Linked to': 'bk-0002', Kind: 'Ticket' })
+    await call(t, 'update_document', { trip_id: 'sample', document_id: id, remove: true })
+    expect(docRow().Deleted).toBe('TRUE')
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    expect(trip.documents.map((d: { id: string }) => d.id)).toEqual(['dc-0001'])
+  })
+  it('lists alerts and says when no weather is saved yet', async () => {
+    const { access_token: t } = await signIn()
+    const alerts = JSON.parse((await call(t, 'get_alerts', { trip_id: 'sample' })).result.content![0].text)
+    expect(alerts).toHaveProperty('now')
+    expect(alerts).toHaveProperty('comingUp')
+    expect((await call(t, 'get_weather', { trip_id: 'sample' })).result.content![0].text).toContain('No weather saved yet')
+  })
 })

@@ -10,6 +10,7 @@ const check = (name, ok) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); i
 const browser = await chromium.launch()
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 const ctx = await browser.newContext({ ...phone, colorScheme: 'light' })
+await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -56,6 +57,7 @@ if (errors.length) console.log(errors)
 await ctx.close()
 
 const dark = await browser.newContext({ ...phone, colorScheme: 'dark' })
+await dark.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const p2 = await dark.newPage()
 await p2.goto(base + now + "#Today")
 await p2.getByRole('button', { name: 'Sam' }).click()

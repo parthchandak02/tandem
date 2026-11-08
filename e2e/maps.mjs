@@ -7,6 +7,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
 const doc = async () => (await fetch(`${base}/api/trips/sample`)).json()
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))

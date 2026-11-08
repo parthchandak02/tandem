@@ -13,6 +13,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
 const browser = await chromium.launch()
 for (const [w, h] of [[1440, 900], [820, 1100]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } })
+  await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -39,6 +40,7 @@ for (const [w, h] of [[1440, 900], [820, 1100]]) {
   await ctx.close()
 }
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const page = await ctx.newPage()
 await page.goto(`${base}/?debug&now=${tripNow}`)
 await page.getByRole('button', { name: who }).click()

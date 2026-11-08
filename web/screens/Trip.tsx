@@ -4,6 +4,7 @@ import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { ItemRow } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
+import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 
 const RANK = ['Easy', 'Moderate', 'Hard']
@@ -56,9 +57,9 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="relative px-4 pb-3">
-          <p className="text-sm font-semibold">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
             Day {day.day}, {dayLabel(day.date)}
-            {day.weather ? ` · ${day.weather}` : ''}
+            <DayWeather date={day.date} note={day.weather} />
           </p>
           <h1 className="font-hand text-[34px] leading-none">{day.title}</h1>
         </div>

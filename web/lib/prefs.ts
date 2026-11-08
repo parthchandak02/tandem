@@ -41,3 +41,11 @@ export async function loadLinzKey(): Promise<string> {
   }
   return linzKey()
 }
+
+/** Fahrenheit by default, like money shown in dollars first. */
+export const tempUnit = () => read<'F' | 'C'>('tempUnit', 'F')
+export const setTempUnit = (u: 'F' | 'C') => write('tempUnit', u)
+
+/** The welcome tour shows once per device. */
+export const seenIntro = () => read('seenIntro', false)
+export const setSeenIntro = () => write('seenIntro', true)

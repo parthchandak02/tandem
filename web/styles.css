@@ -208,6 +208,16 @@ ul.shadow-card { border: var(--card-edge); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 
+/* Weather loading: the sun peeks out while a cloud drifts across it. */
+.weather-sun { animation: weather-sun 2.4s ease-in-out infinite; }
+.weather-cloud { animation: weather-cloud 2.4s ease-in-out infinite; color: var(--muted); }
+@keyframes weather-sun { 50% { transform: rotate(45deg) scale(1.08); } }
+@keyframes weather-cloud { 0%, 100% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+
+/* A soft placeholder while something loads. */
+.shimmer { background: linear-gradient(90deg, var(--line) 25%, var(--card) 50%, var(--line) 75%) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

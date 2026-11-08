@@ -14,7 +14,7 @@ import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
 import type { TripChoice } from '../lib/sync'
-import { ToDo, type TodayActions } from './Today'
+import { ToDo, TodayCard, TomorrowCard, type TodayActions } from './Today'
 import { flightTime } from '../../shared/wallet'
 import { bookingFlights, flightSearch } from '../../shared/links'
 import { FlightLinks } from '../components/FlightLinks'
@@ -301,17 +301,6 @@ function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; on
   )
 }
 
-function TonightTomorrow({ trip, day }: { trip: Trip; day: Day }) {
-  const stay = trip.stays.find((s) => s.id === day.nightAt)
-  const tomorrow = dayItems(trip, day.day + 1).find((i) => i.start && i.kind !== 'Alternative')
-  if (!stay && !tomorrow) return null
-  return (
-    <section className="shadow-card rounded-card bg-card px-5 py-4">
-      {stay && <><h3 className="text-[13px] font-semibold text-muted">Tonight</h3><p className="text-lg leading-tight font-extrabold">{stay.place}</p></>}
-      {tomorrow && <><h3 className="mt-2 text-[13px] font-semibold text-muted">Tomorrow starts</h3><p className="leading-tight font-bold">{whenLabel(tomorrow, trip.timeZone)}, {tomorrow.plan}</p></>}
-    </section>
-  )
-}
 
 export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
@@ -556,7 +545,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
                     <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
                   </section>
                 )}
-                {todayRow && <TonightTomorrow trip={trip} day={todayRow} />}
+                {todayRow && <TodayCard trip={trip} day={todayRow} onDoc={actions.onDoc} />}
+                {todayRow && trip.days.find((d) => d.day === todayRow.day + 1) && <TomorrowCard trip={trip} day={trip.days.find((d) => d.day === todayRow.day + 1)!} onOpen={setOpen} />}
               </>
             )}
             <h3 className="font-hand -mb-3 px-1 text-[28px] leading-none text-teal">The journey</h3>

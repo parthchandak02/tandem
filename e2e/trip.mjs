@@ -15,6 +15,7 @@ const browser = await chromium.launch()
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 const open = async (name, scheme = 'light') => {
   const ctx = await browser.newContext({ ...phone, colorScheme: scheme })
+  await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
   const page = await ctx.newPage()
   page.on('pageerror', (e) => check(`page error: ${e.message}`, false))
   await page.goto(url)

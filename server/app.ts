@@ -1,4 +1,6 @@
 // The HTTP API. Password protection sits in front of this, in site-gate.
+import fs from 'node:fs'
+import path from 'node:path'
 import { Hono } from 'hono'
 import type { Change } from '../shared/changes'
 import { DATA_TABS } from '../shared/format'
@@ -6,6 +8,31 @@ import type { LineBuilder } from './lines'
 import type { Store } from './store'
 import { MAP_HOSTS, SHORT_LINK_HOSTS } from '../shared/maplink'
 import { cleanPerson } from '../shared/people'
+import type { PushService } from './push'
+import type { WeatherService } from './weather'
+
+export interface Services {
+  weather?: WeatherService
+  push?: PushService
+  vapidPublic?: string
+  /** Where uploaded documents go, like data/files. */
+  filesDir?: string
+}
+
+/** Documents people upload: PDFs and photos of them, nothing that runs. */
+const FILE_TYPES: Record<string, string> = {
+  'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heic', 'image/gif': 'gif',
+}
+export const MAX_FILE_BYTES = 20 * 1024 * 1024
+const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|web\.push\.apple\.com)\//
+const ZONE_OK = (z: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: z })
+    return true
+  } catch {
+    return false
+  }
+}
 
 const MAX_CHANGES = 500
 
@@ -18,7 +45,7 @@ function validChange(c: Change): boolean {
 /** Edits that can change which roads the trip uses. */
 const MOVES_ROUTE = new Set(['Places', 'Itinerary', 'Days', 'Stays'])
 
-export function createApi(store: Store, lines?: LineBuilder) {
+export function createApi(store: Store, lines?: LineBuilder, services: Services = {}) {
   const api = new Hono()
 
   api.get('/health', (c) => c.json({ ok: true }))
@@ -85,7 +112,57 @@ export function createApi(store: Store, lines?: LineBuilder) {
     }
     const out = store.applyChanges(id, who, changes)
     if (out && changes.some((x) => MOVES_ROUTE.has(x.tab))) lines?.schedule(id)
+    if (out) void services.push?.onChanges(id, who, changes)
     return out ? c.json(out) : c.json({ error: 'not found' }, 404)
+  })
+
+  // The day's weather, fetched once a day on the Mac mini and shared by both phones.
+  api.get('/trips/:id/weather', (c) => {
+    const w = services.weather?.read(c.req.param('id'))
+    if (!w) return c.json({ error: 'not yet' }, 404)
+    const etag = `"${w.fetchedAt}"`
+    c.header('ETag', etag)
+    if (c.req.header('If-None-Match') === etag) return c.body(null, 304)
+    return c.json(w)
+  })
+
+  api.get('/push/key', (c) => (services.vapidPublic ? c.json({ key: services.vapidPublic }) : c.json({ error: 'off' }, 404)))
+  api.post('/push/subscribe', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { who?: string; zone?: string; sub?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } } } | null
+    const sub = body?.sub
+    const who = body?.who?.trim() ?? ''
+    const zone = body?.zone ?? ''
+    if (!who || who.length > 60 || !ZONE_OK(zone) || !sub?.endpoint || !PUSH_HOSTS.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys.auth) return c.json({ error: 'bad request' }, 400)
+    store.putPushSub({ endpoint: sub.endpoint, who, zone, sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } } })
+    return c.json({ ok: true })
+  })
+  api.post('/push/unsubscribe', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { endpoint?: string } | null
+    if (body?.endpoint) store.deletePushSub(body.endpoint)
+    return c.json({ ok: true })
+  })
+  api.post('/push/test', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { endpoint?: string } | null
+    const ok = body?.endpoint ? await services.push?.test(body.endpoint) : false
+    return ok ? c.json({ ok: true }) : c.json({ error: 'not sent' }, 502)
+  })
+
+  // Uploaded documents live beside the database and sit behind the same password as the app.
+  api.post('/trips/:id/files', async (c) => {
+    const id = c.req.param('id')
+    if (!services.filesDir || store.version(id) === null || !/^[a-z0-9-]+$/.test(id)) return c.json({ error: 'not found' }, 404)
+    if (Number(c.req.header('content-length') ?? 0) > MAX_FILE_BYTES + 64 * 1024) return c.json({ error: 'That file is over 20 MB.' }, 413)
+    const form = await c.req.parseBody().catch(() => null)
+    const file = form?.file
+    if (!(file instanceof File)) return c.json({ error: 'No file.' }, 400)
+    const ext = FILE_TYPES[file.type]
+    if (!ext) return c.json({ error: 'Upload a PDF or a photo.' }, 415)
+    if (file.size > MAX_FILE_BYTES) return c.json({ error: 'That file is over 20 MB.' }, 413)
+    const dir = path.join(services.filesDir, id)
+    fs.mkdirSync(dir, { recursive: true })
+    const name = `${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}.${ext}`
+    fs.writeFileSync(path.join(dir, name), Buffer.from(await file.arrayBuffer()))
+    return c.json({ file: `/files/${id}/${name}`, fileName: file.name.slice(0, 120) })
   })
 
   return api

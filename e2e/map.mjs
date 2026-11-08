@@ -12,6 +12,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  
 
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const page = await ctx.newPage()
 const failures = []
 page.on('pageerror', (e) => failures.push(e.message))

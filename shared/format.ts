@@ -13,6 +13,7 @@ export const DATA_TABS = [
   'Checklist',
   'Wishlist',
   'Places',
+  'Documents',
 ] as const
 export type DataTab = (typeof DATA_TABS)[number]
 
@@ -26,6 +27,7 @@ export const ID_PREFIX: Record<DataTab, string> = {
   Checklist: 'ck',
   Wishlist: 'wi',
   Places: 'pl',
+  Documents: 'dc',
 }
 
 const AUDIT = ['Updated at', 'Updated by']
@@ -39,7 +41,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
-    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', ...AUDIT,
+    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', ...AUDIT,
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
@@ -56,6 +58,9 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
   Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', ...AUDIT],
+  // A Link is any web address, usually Google Drive. A File is one uploaded to the Mac mini.
+  // Linked to holds booking, item, stay or checklist IDs, so the document shows on those cards.
+  Documents: ['ID', 'Title', 'Kind', 'For', 'Link', 'File', 'File name', 'Linked to', 'Notes', 'Deleted', ...AUDIT],
 }
 
 /** Tick columns always merge: a tick from either person wins. */
@@ -96,6 +101,7 @@ export const ENUMS = {
   wishPriority: ['Must', 'Maybe', 'Added', 'Considered', 'Plan cut', 'Skip'],
   inPlan: ['In plan', 'Skip'],
   expenseCategory: ['Food', 'Fuel', 'Activity', 'Stay', 'Transport', 'Fees', 'Shopping', 'Other'],
+  documentKind: ['Confirmation', 'Ticket', 'Insurance', 'Visa', 'Itinerary', 'Receipt', 'Map', 'Other'],
 } as const
 
 /** Clock time used to order an item that has a Slot but no Start. */

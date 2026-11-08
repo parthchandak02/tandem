@@ -39,12 +39,20 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,pbf,json,pmtiles}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/, /^\/maps/, /^\/oauth/, /^\/mcp/, /^\/\.well-known/],
+        navigateFallbackDenylist: [/^\/api/, /^\/__gate/, /^\/photos/, /^\/maps/, /^\/files/, /^\/oauth/, /^\/mcp/, /^\/\.well-known/],
+        // Shows reminders sent from the Mac mini and opens the right screen when one is tapped.
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             urlPattern: /\/photos\//,
             handler: 'CacheFirst',
             options: { cacheName: 'photos', expiration: { maxEntries: 200 } },
+          },
+          {
+            // Uploaded documents never change once saved, so a copy kept here works with no signal.
+            urlPattern: /\/files\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'documents', expiration: { maxEntries: 300 } },
           },
         ],
       },
