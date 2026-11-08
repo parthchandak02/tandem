@@ -4,7 +4,7 @@
 import { ENUMS } from './format'
 import { bookingFlights, flightSearch } from './links'
 import { codesFor, type Code, type Person } from './people'
-import { daysUntil } from './time'
+import { dayLabel, daysUntil } from './time'
 import type { Booking, Item, Stay, Trip, TripDocument } from './trip'
 
 /** A claim lasts this long, so a booking someone walked away from frees itself. */
@@ -70,4 +70,23 @@ export function claudePrompt(trip: Trip, b: Booking, who: string): string {
     'Use the Tandem connector: call start_booking first, then use Claude in Chrome to open the booking link and fill it in with our dates, names and any discount code.',
     'Stop before paying and show me the total and the cancellation terms. Once I say it\'s booked, record it with log_booking and add the confirmation as a document.',
   ].join(' ')
+}
+
+export interface Tag {
+  text: string
+  tone: 'late' | 'soon' | 'later' | 'done'
+}
+
+/** A one-word deadline for a booking row: Late, Today, Tomorrow, a weekday this week, else a date. */
+export function deadlineTag(b: Booking, today: string, now: number): Tag | null {
+  if (b.booked) return { text: 'Booked', tone: 'done' }
+  const by = claimedBy(b, now)
+  if (by) return { text: `${by} booking`, tone: 'soon' }
+  if (!b.bookBy) return null
+  const n = daysUntil(b.bookBy, today)
+  if (n < 0) return { text: 'Late', tone: 'late' }
+  if (n === 0) return { text: 'Today', tone: 'late' }
+  if (n === 1) return { text: 'Tomorrow', tone: 'soon' }
+  const [weekday, day, month] = dayLabel(b.bookBy).split(' ')
+  return n <= 6 ? { text: weekday, tone: 'soon' } : { text: `${day} ${month}`, tone: 'later' }
 }

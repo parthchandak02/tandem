@@ -1,0 +1,45 @@
+# Tandem: rules for working on this project
+
+Tandem is a trip app for two people, read on a phone at a trailhead and on a laptop at home.
+Parth decides; ask in short multiple-choice questions with the detail in each option.
+
+## Design principles (follow on every change)
+
+Grounded in Don Norman's *The Design of Everyday Things*, Steve Krug's *Don't Make Me Think*
+and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2026.
+
+1. **Show it, don't write it.** Prefer an icon, colour, position or a number to a sentence.
+   A plan is a timeline stop with a kind icon, not a line of prose.
+2. **One obvious next step per screen.** The main action is the one solid button. Secondary
+   actions are outlined. Anything else is one tap away, never more than one level deep.
+3. **Short words.** Titles 2 to 5 words. Deadlines are one word (Late, Today, Wed, 12 Dec).
+   Section labels are short sentence case. Details live in notes and open on tap.
+4. **Help behind an ⓘ.** Explanations go in `<Info>`. Only what's needed to act stays on
+   screen. Safety notes (no passports or card numbers, stop before paying) always stay visible.
+5. **One meaning per signal, everywhere.** Orange ring = to book, filled = sorted, dashed =
+   optional, the same on the map, the timeline and keys. A new colour or dot needs a key.
+6. **Feedback for every action.** A toast with Undo for edits, a status line for saves, a
+   loading shimmer or the weather animation while waiting. Never a silent button.
+7. **Signifiers.** Things you can tap look tappable. 44 pt minimum targets. Don't hide the
+   only way to do something behind a gesture.
+8. **Nothing covers content.** Floating buttons step aside on scroll; nothing sits in iOS's
+   top blur band (see `--edge` in styles.css).
+9. **Honest data.** Never present a guess as fact: typical weather says Typical, estimates
+   say so, every price and pin has a source.
+10. **Type.** Inter for text and controls, Fraunces only for headings and big numbers.
+    No heavy weights on body text.
+
+## Before shipping any screen change
+
+- Run `sh scripts/e2e.sh looks` and look at the screenshots in `local/shots/` on a phone
+  and a wide screen, light and dark. Compare with the previous version.
+- Run the unit tests and the browser tests (`features`, `cards`, `trip`, `offline`).
+- Ask: what can be removed? Could a sentence be an icon? Is there exactly one main action?
+
+## Working rules
+
+- Deploy with `sh scripts/deploy.sh`; it tests, builds and restarts the system service.
+- The app database is the only source of truth. Back it up to `~/Backups/tandem` before any
+  bulk data change, and write data through `POST /api/trips/:id/changes` so phones sync.
+- Secrets live only in the git-ignored `.env`. Real trip data never goes in the repo.
+- Writing: plain words, no em or en dashes, they/them for anyone unnamed.

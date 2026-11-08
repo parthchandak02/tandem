@@ -10,7 +10,9 @@ import { Hero, Screen } from '../components/Screen'
 import { SwipeCard } from '../components/SwipeCard'
 import { Amount } from '../components/Amount'
 import { moneyLine } from '../../shared/money'
-import { bookingQueue, claimedBy } from '../../shared/booking'
+import { bookingQueue, deadlineTag } from '../../shared/booking'
+import { money } from '../../shared/money'
+import { BookingTag } from '../components/BookingTag'
 import { docsFor } from '../../shared/documents'
 import { mainReading, rough } from '../../shared/weather'
 import type { Day, TripDocument } from '../../shared/trip'
@@ -58,13 +60,6 @@ function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: s
   )
 }
 
-function deadline(iso: string, today: string): { text: string; urgent: boolean } {
-  if (!iso) return { text: 'No date', urgent: false }
-  const n = daysUntil(iso, today)
-  if (n < 0) return { text: `${-n} day${n === -1 ? '' : 's'} late`, urgent: true }
-  if (n === 0) return { text: 'Today', urgent: true }
-  return { text: `in ${n} day${n === 1 ? '' : 's'}`, urgent: n <= 7 }
-}
 
 /** What needs doing before the trip. The same lists show on the map sheet and in Today. */
 export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions: Pick<TodayActions, 'onBooked' | 'onChecklist' | 'onBookFlow'> }) {
@@ -77,22 +72,20 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
           <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-[28px] leading-none text-teal">Book next<a href="#Lists/Bookings" className="press">See all</a></h2>
           {next.length > 0 && actions.onBookFlow && (
             <button onClick={() => actions.onBookFlow!()} className="press shadow-card mb-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white">
-              <span><span className="block text-[13px] font-semibold opacity-90">{next.length === 1 ? 'One left' : `${bookingQueue(trip).length} to book`}</span>Book them one at a time</span>
+              <span>Book next, one at a time</span>
               <Icon name="arrow" size={22} />
             </button>
           )}
           {next.length === 0 && <p className="rounded-card bg-card px-4 py-4 font-semibold">Everything's booked.</p>}
           {next.length > 0 && <ul className="shadow-card rounded-card bg-card">
             {next.map((b) => {
-              const when = deadline(b.bookBy, today)
-              const by = claimedBy(b, now)
               const body = (
                 <>
-                  <span className={`block text-[13px] font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>
-                    {by ? `${by} is booking this` : when.text}
-                    {b.costTotal ? <>, <Amount trip={trip} amount={b.costTotal} currency={b.currency} /></> : ''}
-                  </span>
                   <span className="block text-base leading-snug font-semibold">{b.what}</span>
+                  <span className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-muted">
+                    <BookingTag tag={deadlineTag(b, today, now)} />
+                    {b.costTotal ? money(trip, b.costTotal, b.currency).main : null}
+                  </span>
                 </>
               )
               return (

@@ -37,3 +37,18 @@ describe('what it takes to book one', () => {
     expect(p).toContain('Stop before paying')
   })
 })
+
+describe('deadline tags', () => {
+  const now = Date.parse('2027-03-01T18:00:00Z')
+  const b = (bookBy: string, extra = {}) => ({ ...trip().bookings[0], bookBy, ...extra })
+  it('says one word: Late, Today, Tomorrow, a weekday, or a date', async () => {
+    const { deadlineTag } = await import('../shared/booking')
+    expect(deadlineTag(b('2027-02-01'), '2027-03-01', now)).toEqual({ text: 'Late', tone: 'late' })
+    expect(deadlineTag(b('2027-03-01'), '2027-03-01', now)?.text).toBe('Today')
+    expect(deadlineTag(b('2027-03-02'), '2027-03-01', now)?.text).toBe('Tomorrow')
+    expect(deadlineTag(b('2027-03-04'), '2027-03-01', now)?.text).toBe('Thu')
+    expect(deadlineTag(b('2027-03-20'), '2027-03-01', now)?.text).toBe('20 Mar')
+    expect(deadlineTag(b('2027-03-20', { booked: true }), '2027-03-01', now)?.text).toBe('Booked')
+    expect(deadlineTag(b('2027-03-20', { startedBy: 'Sam', startedAt: new Date(now - 60_000).toISOString() }), '2027-03-01', now)?.text).toBe('Sam booking')
+  })
+})
