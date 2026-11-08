@@ -36,7 +36,7 @@ import { useWeather, WeatherContext } from './lib/weather'
 const TABS = ['Map', 'Plan', 'Lists', 'Money', 'Today', 'Wallet']
 // On the trip, Today leads: it's what you open the app for.
 const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Money'], trip: ['Today', 'Map', 'Wallet', 'Money'] }
-const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'stays', Money: 'money', Today: 'today', Wallet: 'wallet' }
+const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const LABELS: Record<string, string> = { Lists: 'To do' }
 const TOAST_MS = 5000
 const tabFromHash = (fallback = 'Map') => {

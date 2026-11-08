@@ -246,7 +246,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="relative px-4 pb-2.5">
           <p className="text-sm font-semibold">Day {day.day}, {dayLabel(day.date)}{day.weather ? ` · ${day.weather}` : ''}</p>
-          <h3 className="font-hand text-[32px] leading-none">{day.title}</h3>
+          <h3 className="text-[24px] leading-tight font-semibold">{day.title}</h3>
         </div>
       </div>
       {(drive > 0 || stay) && (
@@ -271,7 +271,7 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
   const total = trip.bookings.length
   return (
     <div className="px-5">
-      <p className="text-[26px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[28px] font-bold text-teal">to go</span></> : trip.name}</p>
+      <p className="font-display text-[26px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[28px] font-bold text-teal">to go</span></> : trip.name}</p>
       <div className="mt-2 flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
         <p className="text-sm font-semibold text-muted">{booked} of {total} booked</p>

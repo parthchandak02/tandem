@@ -236,7 +236,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
           <h1 className="text-[76px] leading-[.95] font-extrabold tracking-tight">
             {days} <span className="text-[44px]">days</span>
           </h1>
-          <p className="font-hand mt-1 text-4xl leading-none">until {trip.name}</p>
+          <p className="font-display mt-1 text-[30px] leading-tight font-semibold">until {trip.name}</p>
         </Hero>
       }
     >
@@ -289,8 +289,8 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
             {dayLabel(day.date)}
             <DayWeather date={day.date} note={day.weather} />
           </p>
-          <p className="text-[84px] leading-[.95] font-extrabold tracking-tight">Day {day.day}</p>
-          <h1 className="font-hand mt-1 text-[38px] leading-none">{day.title}</h1>
+          <p className="font-display text-[84px] leading-[.95] font-extrabold tracking-tight">Day {day.day}</p>
+          <h1 className="mt-1 text-[32px] leading-tight font-semibold">{day.title}</h1>
         </Hero>
       }
     >

@@ -61,7 +61,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
             Day {day.day}, {dayLabel(day.date)}
             <DayWeather date={day.date} note={day.weather} />
           </p>
-          <h1 className="font-hand text-[34px] leading-none">{day.title}</h1>
+          <h1 className="text-[26px] leading-tight font-semibold">{day.title}</h1>
         </div>
       </div>
       {items.length > 0 ? (
