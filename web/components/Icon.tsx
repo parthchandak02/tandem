@@ -29,6 +29,14 @@ const PATHS: Record<string, string> = {
   copy: 'M9 9h11v11H9V9ZM5 15V4h11',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01',
+  // One per kind of plan, for the day timeline.
+  plane: 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z',
+  car: 'M4 16v-4l2-5h12l2 5v4H4ZM4 12h16M7 16v2.5M17 16v2.5M7.5 14h.01M16.5 14h.01',
+  meal: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3ZM21 15v7',
+  hike: 'M3 20 9 8l4 7 3-4 5 9H3Z',
+  flag: 'M5 21V4M5 4c4-2 7 2 11 0 1.5-.7 3-.5 3-.5V14s-1.5-.2-3 .5c-4 2-7-2-11 0',
+  cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8ZM6 2v2M10 2v2M14 2v2',
 }
 
 export function Icon({ name, size = 22 }: { name: string; size?: number }) {

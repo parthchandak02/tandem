@@ -9,6 +9,7 @@ import type { Trip } from '../../shared/trip'
 import { pushState, sendTest, turnOff, turnOn, type PushState } from '../lib/push'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
+import { Info } from './Info'
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -50,14 +51,13 @@ function ThisPhone({ who }: { who: string }) {
       {state === 'off' && (
         <>
           <p className="font-bold">Get reminders on this phone</p>
-          <p className="mt-0.5 text-sm text-muted">Bookings coming due, free cancellation ending, and on the trip, today and tomorrow at a glance.</p>
           <button disabled={busy} onClick={async () => { setBusy(true); setNote((await turnOn(who)) ?? ''); setState(await pushState()); setBusy(false) }} className={`${btn} mt-2 bg-hot text-white`}>Turn on notifications</button>
         </>
       )}
       {state === 'needs-home-screen' && (
         <>
           <p className="font-bold">Add Tandem to your Home Screen first</p>
-          <p className="mt-0.5 text-sm text-muted">On an iPhone, notifications only work in the Home Screen app. In Safari, tap Share, then Add to Home Screen, then open Tandem from there and come back here.</p>
+          <p className="mt-0.5 text-sm text-muted">Safari: Share, then Add to Home Screen. Open Tandem from there.</p>
         </>
       )}
       {state === 'blocked' && <p className="text-sm font-semibold">Notifications are blocked for Tandem. Allow them in this phone's Settings, under Notifications, then come back.</p>}
@@ -82,7 +82,7 @@ function Kinds({ person, onSave }: { person: Person; onSave: (p: Person) => Prom
   }
   return (
     <section aria-label="What to get">
-      <h3 className="font-hand mb-1 px-1 text-teal">What to get</h3>
+      <h3 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">What to get<Info label="When reminders come">Booking and cancellation reminders come at 9 AM your time. On the trip, Today comes at 7:30 AM and Tomorrow at 7 PM. Your choices apply on every phone you use.</Info></h3>
       <ul className="shadow-card rounded-card bg-card">
         {(Object.keys(ALERT_KINDS) as AlertKind[]).map((k) => (
           <li key={k} className="border-b-2 border-dashed border-line last:border-b-0">
@@ -94,7 +94,6 @@ function Kinds({ person, onSave }: { person: Person; onSave: (p: Person) => Prom
         ))}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}</p>}
-      <p className="mt-2 px-1 text-sm text-muted">Booking and cancellation reminders come at 9 AM your time. On the trip, Today comes at 7:30 AM and Tomorrow at 7 PM. These choices are yours, on every phone you use.</p>
     </section>
   )
 }

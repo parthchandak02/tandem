@@ -6,6 +6,7 @@ import { ENUMS } from '../../shared/format'
 import type { Trip, TripDocument } from '../../shared/trip'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
+import { Info } from './Info'
 
 const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
@@ -35,10 +36,10 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
       {preview && (
         <>
           <iframe title={doc.title} src={preview} allow="autoplay" className="h-[60dvh] w-full rounded-card border-2 border-line bg-white" />
-          <p className="mt-2 text-[13px] text-muted">From Google Drive: shows when you have signal and are signed in to an account it's shared with. To have it with no signal, upload a copy.</p>
+          <p className="mt-1 flex items-center gap-1 text-[13px] text-muted">Google Drive<Info label="About Drive files">Shows when you have signal and are signed in to an account it's shared with. For no signal, upload a copy.</Info></p>
         </>
       )}
-      {!doc.file && !preview && <p className="rounded-card bg-card p-4 leading-snug">This one opens on its own site. Tap Open.</p>}
+      {!doc.file && !preview && <p className="rounded-card bg-card p-4 leading-snug">Opens on its own site.</p>}
     </Sheet>
   )
 }
@@ -121,7 +122,7 @@ export function AddDoc({ trip, linkTo = '', onSave, onClose }: { trip: Trip; lin
           <Icon name={file ? 'check' : 'upload'} size={16} />{uploading ? 'Uploading...' : file ? file.fileName : 'Upload a PDF or photo'}
           <input type="file" accept="application/pdf,image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
         </label>
-        <p className="-mt-1 text-[13px] text-muted">Uploads work with no signal once opened, and sit behind the site password. Drive files keep Google's own sign-in.</p>
+        <p className="-mt-1 flex items-center gap-1 text-[13px] text-muted">Link or upload?<Info label="Link or upload">Uploads are kept on both phones for no signal, behind the site password. Drive links keep Google's own sign-in but need signal.</Info></p>
         <label className="text-sm text-muted">Title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Like Air New Zealand e-ticket" autoComplete="off" className={`mt-1 ${field}`} />
         </label>
@@ -159,8 +160,8 @@ export function DocList({ trip, onOpen, onAdd }: { trip: Trip; onOpen: (d: TripD
       <button onClick={onAdd} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
       {!trip.documents.length && (
         <div className="rounded-card bg-card p-5 lg:col-span-2">
-          <p className="text-lg font-extrabold">Keep confirmations, tickets and insurance here</p>
-          <p className="mt-1 leading-snug text-muted">Paste a Google Drive link or upload a PDF. Link it to a booking and it shows on that booking and in the Wallet. Claude can add them too: ask it to file your confirmation emails.</p>
+          <p className="text-lg font-extrabold">Confirmations, tickets, insurance</p>
+          <p className="mt-1 leading-snug text-muted">Linked to a booking, a document shows on it and in the Wallet.</p>
         </div>
       )}
       {kinds.map((k) => (

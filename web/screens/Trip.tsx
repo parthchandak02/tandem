@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
-import { ItemRow } from '../components/ItemRow'
+import { ItemRow, TimelineKey } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
@@ -136,11 +136,12 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
               <span className="absolute inset-0 bg-black/40" />
               <span className="relative block text-xl leading-6 font-extrabold">{d.day}</span>
               <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
-              {energy && <span className="absolute top-1 right-1 size-2 rounded-full ring-1 ring-white" style={{ background: RING[energy] }} />}
+              {energy === 'Hard' && <span className="absolute top-1 right-1 size-2 rounded-full bg-hot ring-1 ring-white" />}
             </button>
           )
         })}
       </div>
+      <div className="shrink-0 px-4 pb-2"><TimelineKey bigDay /></div>
       <div
         ref={pager}
         data-day-pager

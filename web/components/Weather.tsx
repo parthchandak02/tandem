@@ -3,6 +3,7 @@
 import { clock } from '../../shared/time'
 import { look, mainReading, temp, weatherLine, type TempUnit, type WeatherLook, type WeatherReading } from '../../shared/weather'
 import { useTripWeather } from '../lib/weather'
+import { Info } from './Info'
 
 const SUN = <g className="text-sun"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /><path d="M12 3v2M12 19v2M5.6 5.6 7 7M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4" /></g>
 const CLOUD = (y = 0) => <path transform={`translate(0 ${y})`} d="M7 18h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 11a3.5 3.5 0 0 0 0 7Z" fill="var(--card)" />
@@ -63,9 +64,9 @@ export function WeatherPanel({ readings, unit, typicalYears }: { readings: Weath
           </div>
         </div>
       ))}
-      <p className="text-[13px] font-medium text-muted">
-        {[first.sunrise && `Sunrise ${clock(first.sunrise)}`, first.sunset && `sunset ${clock(first.sunset)}`, first.uv !== null && first.uv >= 6 ? `UV ${Math.round(first.uv)}, sunscreen` : ''].filter(Boolean).join(', ')}
-        {typical ? `. Too far out for a forecast, so this is typical for the date, from ${typicalYears}. A forecast replaces it 16 days before.` : '. Forecast from Open-Meteo, checked once a day.'}
+      <p className="flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-muted">
+        {[first.sunrise && `Sunrise ${clock(first.sunrise)}`, first.sunset && `sunset ${clock(first.sunset)}`, first.uv !== null && first.uv >= 6 ? `UV ${Math.round(first.uv)}` : ''].filter(Boolean).join(' · ')}
+        <Info label="About this weather">{typical ? `Too far out for a forecast, so this is typical weather for the date, averaged over ${typicalYears}. A real forecast replaces it 16 days before.` : 'Forecast from Open-Meteo, checked once a day.'}</Info>
       </p>
     </div>
   )

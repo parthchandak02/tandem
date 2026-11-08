@@ -38,7 +38,7 @@ const LINK_RULES = 'Link straight to where this gets booked or done: the provide
 const bookingLink = z.string().url().describe(LINK_RULES)
 
 const itemFields = {
-  plan: z.string().min(1).describe('What happens, in a short sentence'),
+  plan: z.string().min(1).max(60).describe('A short title, 2 to 5 words, like "Drive to Te Anau" or "Hooker Valley Track". Put durations, distances, tips and booking details in notes, which show when the plan is tapped.'),
   kind: z.enum(ENUMS.kind).optional(),
   start: time.optional(),
   end: time.optional(),

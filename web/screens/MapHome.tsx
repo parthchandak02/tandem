@@ -8,7 +8,8 @@ import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
-import { ItemRow } from '../components/ItemRow'
+import { ItemRow, TimelineKey } from '../components/ItemRow'
+import { DayWeather } from '../components/Weather'
 import { ItemSheet } from '../components/ItemSheet'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
@@ -245,7 +246,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="relative px-4 pb-2.5">
-          <p className="text-sm font-semibold">Day {day.day}, {dayLabel(day.date)}{day.weather ? ` · ${day.weather}` : ''}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">Day {day.day}, {dayLabel(day.date)}<DayWeather date={day.date} note={day.weather} /></p>
           <h3 className="text-[24px] leading-tight font-semibold">{day.title}</h3>
         </div>
       </div>
@@ -549,7 +550,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
                 {todayRow && trip.days.find((d) => d.day === todayRow.day + 1) && <TomorrowCard trip={trip} day={trip.days.find((d) => d.day === todayRow.day + 1)!} onOpen={setOpen} />}
               </>
             )}
-            <h3 className="font-hand -mb-3 px-1 text-[28px] leading-none text-teal">The journey</h3>
+            <h3 className="font-hand -mb-2 px-1 text-[28px] leading-none text-teal">The journey</h3>
+            <TimelineKey />
             {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} />)}
             </div>
           </div>

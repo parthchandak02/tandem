@@ -1,10 +1,42 @@
+// One plan in a day, drawn as a stop on a timeline: the time on the left, an icon for what kind of
+// plan it is, and the title. The icon's ring says the status, the same way the map's pins do:
+// an orange ring is still to book, a filled circle is sorted, a dashed one is optional.
 import type { ReactNode } from 'react'
-import { whenLabel } from '../../shared/time'
+import { clock, zoneName } from '../../shared/time'
 import type { Item } from '../../shared/trip'
-import { Chip } from './Chip'
+import { Icon } from './Icon'
 
-const QUIET = new Set(['No booking', ''])
+const KIND_ICON: Record<string, string> = {
+  Flight: 'plane', Drive: 'car', Meal: 'meal', Hike: 'hike', Stay: 'stays', Activity: 'flag', 'Free time': 'cup', Alternative: 'swap',
+}
 
+export type Look = 'todo' | 'sorted' | 'optional' | 'alt'
+export const itemLook = (item: Item): Look =>
+  item.kind === 'Alternative' ? 'alt' : item.status === 'To book' || item.status === 'Verify' ? 'todo' : item.status === 'Optional' ? 'optional' : 'sorted'
+
+const STATUS_WORDS: Record<Look, string> = { todo: 'to book', sorted: 'sorted', optional: 'optional', alt: 'an alternative' }
+
+/** The circle on the line: tap it to mark the plan done. */
+export function Node({ item, onTick }: { item: Item; onTick: () => void }) {
+  const look = itemLook(item)
+  const ring = item.done
+    ? 'bg-teal text-on-teal border-teal'
+    : look === 'todo' ? 'border-hot text-hot bg-card'
+    : look === 'sorted' ? 'border-teal bg-teal text-on-teal'
+    : 'border-dashed border-muted text-muted bg-card'
+  return (
+    <button
+      onClick={onTick}
+      aria-pressed={item.done}
+      aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[look]}`}
+      className={`press relative z-[1] flex size-9 items-center justify-center rounded-full border-2 ${ring}`}
+    >
+      <Icon name={item.done ? 'check' : (KIND_ICON[item.kind] ?? 'flag')} size={17} />
+    </button>
+  )
+}
+
+/** Kept for lists that aren't timelines, like bookings and the checklist. */
 export function Tick({ done, label, onTick }: { done: boolean; label: string; onTick: () => void }) {
   return (
     <button onClick={onTick} aria-label={done ? `Mark not done: ${label}` : `Mark done: ${label}`} aria-pressed={done} className="press relative flex w-12 shrink-0 items-center justify-center">
@@ -18,23 +50,47 @@ export function Tick({ done, label, onTick }: { done: boolean; label: string; on
   )
 }
 
-export function ItemRow({ item, zone, onOpen, onTick, showStatus, handle }: { item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode }) {
-  const alternative = item.kind === 'Alternative'
+function When({ item, zone }: { item: Item; zone?: string }) {
+  if (!item.start) return <span className="text-[12px] font-semibold text-muted">{item.slot}</span>
+  const [time, half] = clock(item.start).split(' ')
+  const elsewhere = item.timeZone && zone && item.timeZone !== zone
   return (
-    <li className="drag-row flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
-      <Tick done={item.done} label={item.plan} onTick={onTick} />
-      <button onClick={onOpen} className="press min-h-16 min-w-0 flex-1 py-3 pr-3 text-left">
-        <span className="block text-[13px] font-semibold text-muted">
-          {alternative ? 'Alternative' : whenLabel(item, zone)}
-        </span>
-        <span className={`block text-base leading-snug font-semibold ${item.done || alternative ? 'text-muted' : ''}`}>{item.plan}</span>
-        {showStatus && !QUIET.has(item.status) && (
-          <span className="mt-1.5 block">
-            <Chip label={item.status} />
-          </span>
-        )}
+    <>
+      <span className="text-[15px] leading-tight font-bold tabular-nums">{time}<span className="ml-0.5 text-[11px] font-semibold text-muted">{half}</span></span>
+      {item.end && <span className="text-[12px] leading-tight font-medium text-muted tabular-nums">{clock(item.end)}</span>}
+      {elsewhere && <span className="text-[11px] leading-tight font-semibold text-muted">{zoneName(item.timeZone).replace(/ time$/, '')}</span>}
+    </>
+  )
+}
+
+export function ItemRow({ item, zone, onOpen, onTick, handle }: { item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode }) {
+  const quiet = item.done || item.kind === 'Alternative'
+  return (
+    <li className="drag-row timeline-row relative flex items-stretch">
+      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 flex-col items-end justify-center py-3 pr-1 pl-2 text-right">
+        <When item={item} zone={zone} />
+      </button>
+      <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
+        <Node item={item} onTick={onTick} />
+      </div>
+      <button onClick={onOpen} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
+        <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''} ${item.done ? 'line-through decoration-1' : ''}`}>{item.plan}</span>
+        {item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
       {handle}
     </li>
+  )
+}
+
+/** What the circles mean, once per list. */
+export function TimelineKey({ bigDay = false }: { bigDay?: boolean }) {
+  const dot = 'inline-block size-3 rounded-full border-2'
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] font-semibold text-muted">
+      <span className="flex items-center gap-1"><span className={`${dot} border-hot`} />To book</span>
+      <span className="flex items-center gap-1"><span className={`${dot} border-teal bg-teal`} />Sorted</span>
+      <span className="flex items-center gap-1"><span className={`${dot} border-dashed border-muted`} />Optional</span>
+      {bigDay && <span className="flex items-center gap-1"><span className="inline-block size-2 rounded-full bg-hot" />Big day</span>}
+    </p>
   )
 }
