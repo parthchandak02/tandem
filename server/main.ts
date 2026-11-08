@@ -7,6 +7,8 @@ import { createApi } from './app'
 import { createConnector } from './connector'
 import { LineBuilder } from './lines'
 import { Store } from './store'
+import { PushService } from './push'
+import { WeatherService } from './weather'
 
 try {
   process.loadEnvFile('.env')
@@ -21,20 +23,32 @@ fs.mkdirSync(dataDir, { recursive: true })
 const app = new Hono()
 const store = new Store(path.join(dataDir, 'tandem.sqlite'))
 const lines = new LineBuilder(store, path.join(dataDir, 'lines'))
-app.route('/api', createApi(store, lines))
+const weather = new WeatherService(store)
+const vapid = process.env.TANDEM_VAPID_PUBLIC && process.env.TANDEM_VAPID_PRIVATE
+  ? { publicKey: process.env.TANDEM_VAPID_PUBLIC, privateKey: process.env.TANDEM_VAPID_PRIVATE, subject: process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.example.com' }
+  : null
+const push = new PushService(store, weather, vapid)
+const filesDir = path.join(dataDir, 'files')
+app.route('/api', createApi(store, lines, { weather, push, vapidPublic: vapid?.publicKey, filesDir }))
 // Everything is private: the password gate sits behind Cloudflare, so anything the edge may
 // cache would be served to people without the password. The phone keeps its own offline copy.
 app.use('*', async (c, next) => {
   await next()
-  c.header('Cache-Control', c.req.path.startsWith('/photos/') ? 'private, max-age=31536000, immutable' : 'private, no-store')
+  c.header('Cache-Control', /^\/(photos|files)\//.test(c.req.path) ? 'private, max-age=31536000, immutable' : 'private, no-store')
 })
 app.use('/photos/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
 app.use('/maps/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
+app.use('/files/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
 app.use('/*', serveStatic({ root: 'dist' }))
 app.get('/*', serveStatic({ path: 'dist/index.html' }))
 
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => console.log(`tandem on 127.0.0.1:${port}`))
 for (const t of store.listTrips()) lines.schedule(t.id)
+// Background jobs stay off in tests and throwaway servers, so they never send real notifications.
+if (process.env.TANDEM_JOBS !== 'off') {
+  weather.start()
+  push.start()
+}
 
 // The Claude connector listens on its own port with its own sign-in, and the tunnel sends it only
 // these paths. The app and its data stay behind the site password.
@@ -43,6 +57,8 @@ if (passphrase) {
   const connector = createConnector({
     store,
     lines,
+    weather,
+    push,
     passphrase,
     issuer: process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.example.com',
     authFile: path.join(dataDir, 'connector.sqlite'),

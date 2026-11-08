@@ -1,6 +1,8 @@
 // Each traveller's standing details, kept across trips: who they rent cars with and the discount
 // codes and memberships to use when booking. Never passport or card numbers.
 
+import { cleanPrefs, DEFAULT_PREFS, type AlertPrefs } from './notify'
+
 export interface Code {
   id: string
   label: string
@@ -12,6 +14,8 @@ export interface Person {
   name: string
   rentalCar: string
   codes: Code[]
+  /** Which reminders they get on their phones. */
+  alerts: AlertPrefs
   updatedAt: string
 }
 
@@ -19,7 +23,7 @@ export const DEFAULT_RENTAL = 'Avis'
 const MAX_CODES = 30
 const MAX_TEXT = 200
 
-export const blankPerson = (name: string): Person => ({ name, rentalCar: DEFAULT_RENTAL, codes: [], updatedAt: '' })
+export const blankPerson = (name: string): Person => ({ name, rentalCar: DEFAULT_RENTAL, codes: [], alerts: { ...DEFAULT_PREFS }, updatedAt: '' })
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '')
 
@@ -34,6 +38,7 @@ export function cleanPerson(name: string, raw: unknown): Person {
       const o = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>
       return { id: text(o.id) || `code-${i}`, label: text(o.label), code: text(o.code), notes: text(o.notes) }
     }).filter((c) => c.code),
+    alerts: cleanPrefs(r.alerts),
     updatedAt: text(r.updatedAt),
   }
 }

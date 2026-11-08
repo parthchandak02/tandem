@@ -4,11 +4,13 @@ import fs from 'node:fs'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { Hono } from 'hono'
 import type { LineBuilder } from './lines'
+import type { PushService } from './push'
+import type { WeatherService } from './weather'
 import { OAuth } from './oauth'
 import type { Store } from './store'
 import { createTools } from './tools'
 
-export function createConnector({ store, lines, passphrase, issuer, authFile }: { store: Store; lines?: LineBuilder; passphrase: string; issuer: string; authFile: string }) {
+export function createConnector({ store, lines, weather, push, passphrase, issuer, authFile }: { store: Store; lines?: LineBuilder; weather?: WeatherService; push?: PushService; passphrase: string; issuer: string; authFile: string }) {
   const oauth = new OAuth(issuer, passphrase, authFile)
   const app = new Hono()
   app.route('/', oauth.routes)
@@ -21,7 +23,7 @@ export function createConnector({ store, lines, passphrase, issuer, authFile }: 
     }
     // A fresh server per request: no session state to lose when the Mac restarts.
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
-    await createTools(store, lines, issuer).connect(transport)
+    await createTools(store, lines, issuer, { weather, push }).connect(transport)
     return transport.handleRequest(c.req.raw)
   })
 

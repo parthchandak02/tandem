@@ -57,6 +57,10 @@ export interface Booking extends Audit {
   terms: string
   cancelBy: string
   link: string
+  bookedBy: string
+  /** Someone said they're booking this now, so the other person doesn't book it twice. */
+  startedBy: string
+  startedAt: string
 }
 export interface Stay extends Audit {
   id: string
@@ -128,8 +132,22 @@ export interface Place extends Audit {
   checked: boolean
 }
 
+export interface TripDocument extends Audit {
+  id: string
+  title: string
+  kind: string
+  /** Whose it is, or blank for both. */
+  forWho: string
+  link: string
+  /** Path of an uploaded copy on the Mac mini, like /files/nz/ab12cd.pdf. */
+  file: string
+  fileName: string
+  linkedTo: string[]
+  notes: string
+}
+
 export interface DeletedRow {
-  tab: 'Itinerary' | 'Checklist' | 'Expenses'
+  tab: 'Itinerary' | 'Checklist' | 'Expenses' | 'Documents'
   id: string
   label: string
   from: string
@@ -158,6 +176,7 @@ export interface Trip {
   checklist: ChecklistItem[]
   wishlist: Wish[]
   places: Place[]
+  documents: TripDocument[]
   /** Set aside, not gone: every screen and rule ignores these until someone restores them. */
   deleted: DeletedRow[]
   doc: TripDoc
@@ -247,6 +266,9 @@ export function parseTrip(doc: TripDoc): Trip {
       terms: r.Terms ?? '',
       cancelBy: toIsoDate(r['Cancel by']),
       link: r.Link ?? '',
+      bookedBy: r['Booked by'] ?? '',
+      startedBy: r['Started by'] ?? '',
+      startedAt: r['Started at'] ?? '',
     })),
     stays: t.Stays.map((r) => ({
       ...audit(r),
@@ -319,10 +341,23 @@ export function parseTrip(doc: TripDoc): Trip {
       if (lat === null || lng === null) return []
       return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked) }]
     }),
+    documents: (t.Documents ?? []).filter(live).map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      title: r.Title ?? '',
+      kind: r.Kind ?? '',
+      forWho: r.For ?? '',
+      link: r.Link ?? '',
+      file: r.File ?? '',
+      fileName: r['File name'] ?? '',
+      linkedTo: list(r['Linked to']),
+      notes: r.Notes ?? '',
+    })),
     deleted: [
       ...t.Itinerary.filter(gone).map((r): DeletedRow => ({ tab: 'Itinerary', id: r.ID, label: r.Plan ?? '', from: `Day ${r.Day}` })),
       ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: 'Checklist' })),
       ...t.Expenses.filter(gone).map((r): DeletedRow => ({ tab: 'Expenses', id: r.ID, label: r.Description ?? '', from: 'Spending' })),
+      ...(t.Documents ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Documents', id: r.ID, label: r.Title ?? '', from: 'Documents' })),
     ],
     doc,
   }

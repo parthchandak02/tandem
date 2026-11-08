@@ -13,8 +13,12 @@ import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
 import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
+import { bookingQueue, claimedBy } from '../../shared/booking'
+import { docsFor } from '../../shared/documents'
+import type { TripDocument } from '../../shared/trip'
+import { DocLinks, DocList } from '../components/Documents'
 
-export const SEGMENTS = ['Stays', 'Bookings', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
+export const SEGMENTS = ['Stays', 'Bookings', 'Docs', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export interface ListActions {
@@ -29,6 +33,9 @@ export interface ListActions {
   onDeleteCheck: (c: ChecklistItem) => void
   onRestore: (row: DeletedRow) => void
   onProblem: (problem: Problem) => void
+  onBookFlow: (bookingId?: string) => void
+  onDoc: (d: TripDocument) => void
+  onAddDoc: (linkTo?: string) => void
 }
 
 const card = 'shadow-card rounded-card bg-card'
@@ -86,13 +93,15 @@ function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListA
   return <div className="grid gap-7">{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}</div>
 }
 
-function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; onJustBooked: () => void; actions: ListActions }) {
+function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions }) {
   const [open, setOpen] = useState(false)
   const search = flightSearch(trip, bookingFlights(trip, booking.id))
   const [people] = usePeople()
   const codes = codesFor(people, booking.what)
   const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
-  const when = booking.booked ? (booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked') : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
+  const by = claimedBy(booking, now)
+  const docs = docsFor(trip, booking.id)
+  const when = booking.booked ? [booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked', booking.bookedBy && `by ${booking.bookedBy}`].filter(Boolean).join(' ') : by ? `${by} is booking this` : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
   const tick = () => {
     if (!booking.booked) {
       setOpen(true)
@@ -115,12 +124,15 @@ function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Tri
         <div className="grid gap-2 px-4 pb-4 pl-12">
           {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
           {booking.cancelBy && <p className="text-sm font-semibold">Free to cancel until {dayLabel(booking.cancelBy)}</p>}
+          {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={`${small} border-hot bg-hot text-white`}>Book this now</button>}
           <label className="text-sm text-muted">
             Confirmation number
             <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
           </label>
           {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" className={small}><Icon name="link" size={16} />Open booking site</a>}
           {search && <FlightLinks search={search} />}
+          <DocLinks docs={docs} onOpen={actions.onDoc} />
+          <button onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 justify-self-start text-sm font-bold text-teal">Add a document</button>
           {codes.map(({ person, code }) => (
             <p key={code.id} className="rounded-xl bg-paper px-3 py-2 text-sm"><span className="font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}: </span><span className="font-mono font-bold select-text">{code.code}</span>{code.notes ? <span className="text-muted">. {code.notes}</span> : null}</p>
           ))}
@@ -131,6 +143,7 @@ function BookingRow({ trip, booking, today, onJustBooked, actions }: { trip: Tri
 }
 
 function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: ListActions }) {
+  const left = bookingQueue(trip).length
   const today = localDate(now, trip.timeZone)
   const byDate = [...trip.bookings].sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999'))
   // A booking stays where it is until you leave this list, so its confirmation can be typed in.
@@ -140,10 +153,16 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
   const groups: [string, Booking[]][] = [['Book this week', open.filter(soon)], ['Book later', open.filter((b) => !soon(b))], ['Booked', byDate.filter((b) => b.booked && !justBooked.includes(b.id))]]
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
+      {left > 0 && (
+        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white lg:col-span-2">
+          <span><span className="block text-[13px] font-semibold opacity-90">{left} to book, most pressing first</span>Book them one at a time</span>
+          <Icon name="arrow" size={22} />
+        </button>
+      )}
       {groups.filter(([, list]) => list.length).map(([name, list]) => (
         <section key={name} aria-label={name}>
           <h2 className={heading}>{name}</h2>
-          <ul className={card}>{list.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
+          <ul className={card}>{list.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
         </section>
       ))}
     </div>
@@ -286,6 +305,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
   const counts: Record<Segment, number> = {
     Stays: stayChoices(trip).filter((c) => !c.booked).length,
     Bookings: left,
+    Docs: trip.documents.length,
     Checklist: trip.checklist.filter((c) => !c.done).length,
     Ideas: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length,
     Flights: trip.flights.length,
@@ -306,6 +326,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
         </nav>
         {segment === 'Stays' && <Stays trip={trip} who={who} actions={actions} />}
         {segment === 'Bookings' && <Bookings trip={trip} now={now} actions={actions} />}
+        {segment === 'Docs' && <DocList trip={trip} onOpen={actions.onDoc} onAdd={() => actions.onAddDoc()} />}
         {segment === 'Checklist' && <Checklist trip={trip} actions={actions} />}
         {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
         {segment === 'Flights' && <Flights trip={trip} />}

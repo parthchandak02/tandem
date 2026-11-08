@@ -1,0 +1,166 @@
+// Book next: one booking at a time, with everything needed on one card. Saying "I'm booking this"
+// shows on the other phone, so nothing gets booked twice. Claude can do the clicking.
+import { useState } from 'react'
+import { bookingContext, bookingQueue, claimedBy, claudePrompt } from '../../shared/booking'
+import { dayLabel, daysUntil, localDate } from '../../shared/time'
+import type { Booking, Trip, TripDocument } from '../../shared/trip'
+import { usePeople } from '../lib/people'
+import { Amount } from './Amount'
+import { DocLinks } from './Documents'
+import { FlightLinks } from './FlightLinks'
+import { Icon } from './Icon'
+import { Sheet } from './Sheet'
+
+export interface BookActions {
+  onClaim: (b: Booking, on: boolean) => void
+  onBooked: (b: Booking, cells: Record<string, string>) => void
+  onDoc: (d: TripDocument) => void
+  onAddDoc: (bookingId: string) => void
+}
+
+const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
+const btn = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 font-bold'
+
+function due(b: Booking, today: string) {
+  if (!b.bookBy) return { text: 'No deadline', urgent: false }
+  const n = daysUntil(b.bookBy, today)
+  if (n < 0) return { text: `Book by ${dayLabel(b.bookBy)}, ${-n} day${n === -1 ? '' : 's'} ago`, urgent: true }
+  if (n === 0) return { text: 'Book today', urgent: true }
+  return { text: `Book by ${dayLabel(b.bookBy)}, in ${n} day${n === 1 ? '' : 's'}`, urgent: n <= 7 }
+}
+
+/** The details for one booking, and the two ways to book it: yourself, or with Claude. */
+function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; booking: Booking; who: string; now: number; actions: BookActions; onDone: () => void }) {
+  const [people] = usePeople()
+  const today = localDate(now, trip.timeZone)
+  const ctx = bookingContext(trip, booking, people, today)
+  const when = due(booking, today)
+  const other = claimedBy(booking, now)
+  const mine = other === who
+  const [copied, setCopied] = useState('')
+  const [claude, setClaude] = useState(false)
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard?.writeText(text)
+    setCopied(what)
+  }
+  return (
+    <article aria-label={booking.what} className="grid gap-4">
+      <div className="ticket rounded-card bg-card px-5 py-4">
+        <p className={`text-sm font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>{when.text}</p>
+        <h3 className="mt-1 text-2xl leading-tight font-extrabold tracking-tight">{booking.what}</h3>
+        <p className="mt-1 font-medium text-muted">{[booking.forWhen, booking.costTotal ? null : 'No price yet'].filter(Boolean).join(', ')}{booking.costTotal ? <>{booking.forWhen ? ', about ' : 'About '}<Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : null}</p>
+        {other && !mine && <p className="mt-2 rounded-xl bg-sun/25 px-3 py-2 text-sm font-bold">{other} is booking this now. Check with them before you book it too.</p>}
+        {mine && <p className="mt-2 rounded-xl bg-teal/15 px-3 py-2 text-sm font-bold text-teal">You're booking this. {trip.travellers.filter((n) => n !== who).join(' and ')} can see that.</p>}
+      </div>
+
+      {ctx.cautions.map((c) => <p key={c} className="rounded-card border-2 border-sun bg-card px-4 py-3 text-sm leading-snug font-semibold">{c}</p>)}
+
+      {(booking.terms || ctx.items.length > 0 || ctx.stays.length > 0) && (
+        <div className="grid gap-1 px-1 text-[15px] leading-snug">
+          {ctx.stays.map((s) => <p key={s.id}><span className="font-bold">{s.place}</span>, {dayLabel(s.checkIn)} to {dayLabel(s.checkOut)}{s.address ? `, ${s.address}` : ''}</p>)}
+          {ctx.items.map((i) => <p key={i.id}><span className="font-bold">Day {i.day}</span>, {dayLabel(i.date)}: {i.plan}</p>)}
+          {booking.terms && <p className="text-muted">{booking.terms}</p>}
+        </div>
+      )}
+
+      {ctx.codes.map(({ person, code }) => (
+        <button key={code.id} onClick={() => copy(code.code, code.id)} className="press flex items-center gap-3 rounded-card bg-card px-4 py-3 text-left">
+          <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}</span><span className="block font-mono text-lg font-bold">{code.code}</span>{code.notes && <span className="block text-[13px] text-muted">{code.notes}</span>}</span>
+          <span className="text-sm font-bold text-teal">{copied === code.id ? 'Copied' : 'Copy'}</span>
+        </button>
+      ))}
+
+      <div className="grid gap-2">
+        {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" onClick={() => !other && actions.onClaim(booking, true)} className={`${btn} bg-hot text-white`}><Icon name="link" size={18} />Open the booking site</a>}
+        {ctx.flightSearch && <FlightLinks search={ctx.flightSearch} />}
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => actions.onClaim(booking, !mine)} className={`${btn} border-2 border-line text-sm`}>{mine ? "I've stopped" : "I'm booking this"}</button>
+          <button onClick={() => setClaude(!claude)} aria-expanded={claude} className={`${btn} border-2 border-line text-sm`}><Icon name="spark" size={16} />Book with Claude</button>
+        </div>
+        {claude && (
+          <div className="rounded-card bg-card p-4 text-sm leading-snug">
+            <p className="font-bold">Let Claude do the clicking</p>
+            <p className="mt-1 text-muted">In Claude with the Tandem connector, and Claude in Chrome if you have it, paste this. Claude fills in the booking, stops before paying so you can check, then records it here.</p>
+            <button onClick={() => copy(claudePrompt(trip, booking, who), 'prompt')} className={`${btn} mt-2 w-full bg-teal text-sm text-on-teal`}><Icon name="copy" size={16} />{copied === 'prompt' ? 'Copied. Paste it into Claude' : 'Copy the message for Claude'}</button>
+            <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="press mt-1 flex min-h-10 items-center justify-center text-sm font-bold text-teal">Open Claude</a>
+          </div>
+        )}
+      </div>
+
+      {ctx.documents.length > 0 && <DocLinks docs={ctx.documents} onOpen={actions.onDoc} />}
+
+      <form
+        aria-label="Mark booked"
+        className="grid gap-2 rounded-card bg-card p-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const d = new FormData(e.currentTarget)
+          const cells: Record<string, string> = { Booked: 'TRUE', 'Booked by': who, 'Started by': '', 'Started at': '' }
+          const code = String(d.get('confirmation')).trim()
+          const paid = String(d.get('paid')).trim()
+          const cancel = String(d.get('cancel')).trim()
+          if (code) cells.Confirmation = code
+          if (paid) {
+            cells['Cost total'] = paid
+            cells.Currency = String(d.get('currency'))
+          }
+          if (cancel) cells['Cancel by'] = cancel
+          actions.onBooked(booking, cells)
+          onDone()
+        }}
+      >
+        <p className="font-bold">Booked it? Save the details</p>
+        <input name="confirmation" aria-label="Confirmation number" placeholder="Confirmation number" defaultValue={booking.confirmation} autoComplete="off" className={`${field} font-mono`} />
+        <div className="flex gap-2">
+          <input name="paid" type="number" inputMode="decimal" step="0.01" min="0" aria-label="Total paid" placeholder="Total paid" className={`${field} min-w-0 flex-1`} />
+          <select name="currency" aria-label="Currency" defaultValue={booking.currency || trip.localCurrency} className="min-h-11 w-24 shrink-0 rounded-xl border-2 border-line bg-card px-2 text-base font-medium text-ink">{[...new Set([trip.homeCurrency, trip.localCurrency, booking.currency].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select>
+        </div>
+        <label className="text-sm text-muted">Free to cancel until
+          <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />
+        </label>
+        <button className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Mark booked</button>
+        <button type="button" onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 text-sm font-bold text-teal">Add the confirmation as a document</button>
+      </form>
+    </article>
+  )
+}
+
+/** Walks through what's left to book, most pressing first. Skipping only moves on, on this phone. */
+export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: Trip; who: string; now: number; startId?: string; actions: BookActions; onClose: () => void }) {
+  const queue = bookingQueue(trip)
+  const [skipped, setSkipped] = useState<string[]>([])
+  const [currentId, setCurrentId] = useState(startId ?? null)
+  const [stamp, setStamp] = useState('')
+  const rest = queue.filter((b) => !skipped.includes(b.id))
+  const current = queue.find((b) => b.id === currentId) ?? rest[0] ?? queue[0]
+  const booked = trip.bookings.length - queue.length
+  const next = () => {
+    if (current) setSkipped([...skipped.filter((id) => id !== current.id), current.id])
+    setCurrentId(null)
+  }
+  return (
+    <Sheet
+      title="Book next"
+      onClose={onClose}
+      footer={current && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-muted">{booked} of {trip.bookings.length} booked, {queue.length} to go</p>
+          {queue.length > 1 && <button onClick={next} className="press flex min-h-11 items-center gap-1 text-sm font-bold text-teal">Skip for now<Icon name="arrow" size={16} /></button>}
+        </div>
+      )}
+    >
+      <div className="mb-3 h-2 overflow-hidden rounded-full bg-line">
+        <div className="h-full rounded-full bg-gradient-to-r from-teal to-sun transition-[width] duration-500" style={{ width: `${trip.bookings.length ? Math.max((booked / trip.bookings.length) * 100, 2) : 0}%` }} />
+      </div>
+      {stamp && <p role="status" className="enter mb-3 rounded-card bg-teal px-4 py-3 font-bold text-on-teal">Booked {stamp}. {trip.travellers.filter((n) => n !== who).join(' and ')} will see it.</p>}
+      {current ? (
+        <Card key={current.id} trip={trip} booking={current} who={who} now={now} actions={actions} onDone={() => { setStamp(current.what); setCurrentId(null) }} />
+      ) : (
+        <div className="rounded-card bg-card p-6 text-center">
+          <p className="text-2xl font-extrabold">Everything's booked</p>
+          <p className="mt-1 text-muted">Free cancellation dates and the trip itself will show up in Alerts.</p>
+        </div>
+      )}
+    </Sheet>
+  )
+}

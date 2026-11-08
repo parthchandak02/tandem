@@ -1,0 +1,73 @@
+// Booking one thing at a time: what's next, who's on it, and everything needed to book it,
+// for the app and for Claude alike.
+
+import { ENUMS } from './format'
+import { bookingFlights, flightSearch } from './links'
+import { codesFor, type Code, type Person } from './people'
+import { daysUntil } from './time'
+import type { Booking, Item, Stay, Trip, TripDocument } from './trip'
+
+/** A claim lasts this long, so a booking someone walked away from frees itself. */
+export const CLAIM_MS = 3 * 60 * 60_000
+
+const rank = (p: string) => {
+  const i = (ENUMS.priority as readonly string[]).indexOf(p)
+  return i < 0 ? 99 : i
+}
+
+/** Still to book, most pressing first: earliest book-by date, then priority, then the biggest spend. */
+export function bookingQueue(trip: Trip): Booking[] {
+  return trip.bookings
+    .filter((b) => !b.booked)
+    .sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999') || rank(a.priority) - rank(b.priority) || (b.costTotal ?? 0) - (a.costTotal ?? 0))
+}
+
+/** Who said they're booking this, if they said so recently. */
+export function claimedBy(b: Booking, now: number): string | null {
+  if (!b.startedBy || b.booked) return null
+  const at = Date.parse(b.startedAt)
+  return Number.isFinite(at) && now - at < CLAIM_MS ? b.startedBy : null
+}
+
+export interface BookingContext {
+  booking: Booking
+  items: Item[]
+  stays: Stay[]
+  documents: TripDocument[]
+  codes: { person: string; code: Code }[]
+  flightSearch: ReturnType<typeof flightSearch>
+  /** Plain warnings worth reading before paying. */
+  cautions: string[]
+}
+
+/** Something to finish first, like visas, makes refundable rates the safe choice. */
+export function pendingFirst(trip: Trip): string[] {
+  const open = [
+    ...trip.checklist.filter((c) => !c.done).map((c) => c.task),
+    ...trip.bookings.filter((b) => !b.booked).map((b) => b.what),
+  ]
+  return open.filter((t) => /\bvisas?\b/i.test(t))
+}
+
+export function bookingContext(trip: Trip, b: Booking, people: Person[], today: string): BookingContext {
+  const items = trip.items.filter((i) => b.itemIds.includes(i.id) || i.bookingId === b.id)
+  const stays = trip.stays.filter((s) => s.bookingId === b.id)
+  const documents = trip.documents.filter((d) => d.linkedTo.includes(b.id))
+  const cautions: string[] = []
+  const first = pendingFirst(trip)
+  if (first.length && !/visa/i.test(b.what)) cautions.push(`Not done yet: ${first[0]}. Choose a refundable rate until it is.`)
+  if (b.bookBy) {
+    const n = daysUntil(b.bookBy, today)
+    if (n < 0) cautions.push(`Past its book-by date by ${-n} day${n === -1 ? '' : 's'}: check it's still available.`)
+  }
+  return { booking: b, items, stays, documents, codes: codesFor(people, b.what), flightSearch: flightSearch(trip, bookingFlights(trip, b.id)), cautions }
+}
+
+/** What to paste into Claude so it can book this with Claude in Chrome. */
+export function claudePrompt(trip: Trip, b: Booking, who: string): string {
+  return [
+    `I'm ${who}. Help me book "${b.what}" for our trip in Tandem (trip ${trip.id}, booking ${b.id}).`,
+    'Use the Tandem connector: call start_booking first, then use Claude in Chrome to open the booking link and fill it in with our dates, names and any discount code.',
+    'Stop before paying and show me the total and the cancellation terms. Once I say it\'s booked, record it with log_booking and add the confirmation as a document.',
+  ].join(' ')
+}

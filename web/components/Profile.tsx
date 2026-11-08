@@ -18,6 +18,15 @@ const section = 'border-t-2 border-dashed border-line py-4'
 const label = 'font-hand mb-2 text-teal'
 const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-paper px-3 font-semibold'
 
+function PromptButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true) }} className="press flex w-full items-start gap-2 rounded-xl bg-paper px-3 py-2 text-left text-sm leading-snug font-semibold">
+      <span className="min-w-0 flex-1">{text}</span><span className="shrink-0 text-xs font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  )
+}
+
 /** The details Claude and the booking screens use: rental company, discount codes, memberships. */
 function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
   const [error, setError] = useState('')
@@ -67,7 +76,14 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
   )
 }
 
-export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void }) {
+const PROMPTS = [
+  'What needs my attention in Tandem this week?',
+  'Book the next thing in Tandem with me, using Claude in Chrome. Stop before paying.',
+  'Find my booking confirmations in Gmail and add them to Tandem as documents.',
+  'Look at the weather for our trip in Tandem and suggest swaps for any rough days.',
+]
+
+export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, unit, onUnit, onAlerts }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void; unit: 'F' | 'C'; onUnit: (u: 'F' | 'C') => void; onAlerts: () => void }) {
   const [map, setMap] = useState<MapState | null>(null)
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
@@ -105,6 +121,11 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
 
         <TravelDetails person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
 
+        <section aria-label="Reminders" className={section}>
+          <h3 className={label}>Reminders</h3>
+          <button onClick={onAlerts} className={link}>Alerts and notifications<Icon name="bell" size={18} /></button>
+        </section>
+
         <section aria-label="Map" className={section}>
           <h3 className={label}>Map</h3>
           <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
@@ -119,6 +140,10 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
             {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={`press min-h-10 rounded-lg text-sm font-bold ${value === getTheme() ? 'bg-teal text-on-teal' : 'text-muted'}`}>{name}</button>)}
           </div>
           <p className="mt-2 text-sm text-muted">Auto follows this device.</p>
+          <p className="mt-3 text-sm text-muted">Temperature</p>
+          <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
+            {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-10 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}
+          </div>
         </section>
 
         <section aria-label="This trip" className={section}>
@@ -138,7 +163,11 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
 
         <section aria-label="Claude" className={section}>
           <h3 className={label}>Plan with Claude</h3>
-          <p className="text-sm text-muted">Add this address as a custom connector in Claude.</p>
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug text-muted">
+            <li>In Claude, open Settings, then Connectors, then Add custom connector.</li>
+            <li>Paste this address and sign in with the Tandem passphrase {trip.travellers.length > 1 ? `(${trip.travellers.filter((n) => n !== who)[0] ?? 'your partner'} has it)` : ''}.</li>
+            <li>Start a chat and say you're {who}, so Claude knows who it's helping.</li>
+          </ol>
           <button
             onClick={() => {
               void navigator.clipboard?.writeText(CONNECTOR)
@@ -148,6 +177,10 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch }:
           >
             <span className="min-w-0 truncate">{CONNECTOR}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
           </button>
+          <p className="mt-3 text-sm text-muted">Things to ask</p>
+          <ul className="mt-1 grid gap-1.5">
+            {PROMPTS.map((p) => <li key={p}><PromptButton text={p} /></li>)}
+          </ul>
         </section>
 
         <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">{agoLabel(synced, Date.now())}. Tandem, built {__BUILT__}</p>

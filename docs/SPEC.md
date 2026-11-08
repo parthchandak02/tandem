@@ -348,6 +348,11 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Decision | Why | Alternatives rejected |
 | --- | --- | --- | --- |
+| 8 Nov 2026 | Book next: one booking at a time, most pressing first, with "I'm booking this" shown on the other phone for 3 hours, and Booked by recorded. Claude gets next_bookings, start_booking, stop_booking and a richer log_booking, and books with Claude in Chrome but stops before payment | Two people booking from two phones can double-book; the deadline list alone didn't get anything booked | A shared lock that never expires, letting Claude pay |
+| 8 Nov 2026 | Reminders come from one set of rules in shared/alerts.ts: the bell lists them and the Mac mini pushes the same ones (Web Push, VAPID keys in .env). Morning reminders at 9 AM in the phone's own zone, Today at 7:30 AM, Tomorrow at 7 PM, an hour before booked plans, and a note to the other person when someone books. Each person picks the kinds in their profile | One source means the list and the notifications never disagree; the phone's zone keeps reminders sensible at home and abroad | Storing reminders as rows, email reminders, a native app for notifications |
+| 8 Nov 2026 | Documents tab: links (Google Drive shown inside the app) or uploads to data/files behind the site password, linked to bookings and shown on their cards and in the Wallet; uploads are cached on the phone for no signal | Confirmations need to be at hand at a counter with no signal; Drive keeps Google's own sign-in | Storing files in SQLite, Drive only |
+| 8 Nov 2026 | Weather from Open-Meteo, fetched once a day on the Mac mini for where you sleep plus anywhere over 40 km from it. Within 16 days it's a forecast; further out it's typical weather for that date from the last ten years, always labelled Typical | A forecast doesn't exist beyond 16 days, and showing old averages as a forecast would be making things up | Fetching from each phone, a paid weather API, no weather until the trip |
+| 8 Nov 2026 | On the trip Tandem opens on Today, first in the bar, with Today and Tomorrow cards; Fahrenheit by default with Celsius in the profile | Today is what you open the app for on the trip; dollars-first already set the default | Map first in both modes |
 | 1 Nov 2026 | The app database is the only source of truth; the Google Sheet is retired, with nightly backups to the Mac's internal disk | Parth: the sheet is irrelevant now that the app holds the real trip | Keeping Sam's sheet as master until cutover |
 | 1 Nov 2026 | Data lives in SQLite on the Mac mini; the app is the editor, no sheet backend. Replaces the Sheets source-of-truth, Cloudflare Worker, KV and Pages decisions below | Quickest to build: password gate, tunnel, launchd and deploy pattern already exist from Wedding Looks. Risk accepted: if the Mac mini goes down abroad, phones work offline but stop syncing. SQL stays plain so a later move to D1 is small | Cloudflare D1 (recommended at the time), Durable Objects, Firestore, Supabase, Turso, Sheets |
 | 1 Nov 2026 | Claude edits through MCP tools, built right after the first screens | With no sheet, Claude needs its own way in before the trip | Tools after the app; import files |
@@ -392,6 +397,16 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | Build our own app instead of adopting TREK, TripIt, Wanderlog or Tineo | None can hold our sheet's structure (Plan B, Energy, pick toggles, deadlines) | TREK self-hosted, AppSheet or Glide |
 | 1 Nov 2026 | Reusable system for future trips, not a one-off | Worth building properly once | NZ-only quick view |
 
+## Planned versus paid (designed, not built)
+
+Parth asked for this to be automated by Claude rather than typed in. The plan, for when it's built:
+
+- **Where the numbers come from:** each booking keeps its estimate in Cost total until it's booked. log_booking already takes the amount actually charged, so "paid" is a new Paid column on Bookings, set by Claude from the confirmation email (Gmail connector) or the card statement, never guessed.
+- **What Claude does:** a tool such as reconcile_payments reads the booked bookings, finds each confirmation email, and fills Paid, Paid on, Refundable amount and Currency, citing the email it used. Anything it can't find stays blank and is listed for a person to check.
+- **What the app shows:** Money gets a Planned, Booked and Paid line per category (stays, flights, car, activities, food), with the gap to the budget and what would come back if you cancelled today, from Refundable amount and Cancel by.
+- **Spending on the trip:** log_expense already exists; Claude can add a receipt photo's total, and the split between travellers stays as it is.
+- **Rule:** Paid is only ever filled from a source, and the source is kept in Notes, so nothing is made up.
+
 ## Path to more people
 
 Tandem is for two people today, with one shared password and a name picked on each phone. Opening it to others later needs these, in this order, and nothing built so far blocks them:
@@ -411,7 +426,7 @@ Tandem is for two people today, with one shared password and a name picked on ea
 - [ ] Should Sam get full edit rights in the app from day one, or start with ticks only?
 - [ ] Licence when open-sourcing: MIT (anyone can reuse freely) or AGPL (changes must stay open)?
 - [ ] Expenses: track who paid, to settle up later, or just totals?
-- [ ] Should the app send reminders (booking deadlines, check-in times)? iPhone web push works only for installed web apps.
+- [x] Should the app send reminders? Decided 8 Nov 2026: yes, see the decision log.
 - [ ] Is the Flights tab worth keeping in the sheet, or should flights live only in Itinerary rows with Kind = Flight?
 
 ## Changelog

@@ -12,8 +12,8 @@ for p in $PORT $CONNECTOR_PORT; do
 done
 DATA=$(mktemp -d)
 TANDEM_DATA_DIR=$DATA npx tsx scripts/seed.ts >/dev/null
-TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT TANDEM_CONNECTOR_PASSPHRASE= npx tsx server/main.ts >"$DATA/server.log" 2>&1 &
+TANDEM_JOBS=off TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT TANDEM_CONNECTOR_PASSPHRASE= npx tsx server/main.ts >"$DATA/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$DATA"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf 127.0.0.1:$PORT/api/health >/dev/null && break; sleep 1; done
-PORT=$PORT node "e2e/$1.mjs"
+TANDEM_DATA_DIR=$DATA PORT=$PORT node "e2e/$1.mjs"
