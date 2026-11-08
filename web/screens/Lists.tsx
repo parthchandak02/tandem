@@ -13,7 +13,10 @@ import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
 import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
-import { bookingQueue, claimedBy } from '../../shared/booking'
+import { bookingQueue, deadlineTag } from '../../shared/booking'
+import { money } from '../../shared/money'
+import { BookingTag } from '../components/BookingTag'
+import { Progress } from '../components/Progress'
 import { docsFor } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
@@ -90,7 +93,14 @@ function Stop({ trip, choice, who, actions }: { trip: Trip; choice: StayChoice; 
 }
 
 function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
-  return <div className="grid gap-7">{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}</div>
+  const stops = stayChoices(trip)
+  const booked = stops.filter((c) => c.booked).length
+  return (
+    <div className="grid gap-7">
+      <Progress done={booked} total={stops.length} label={`${booked} of ${stops.length} stays booked`} />
+      {stops.map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}
+    </div>
+  )
 }
 
 function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions }) {
@@ -98,10 +108,8 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
   const search = flightSearch(trip, bookingFlights(trip, booking.id))
   const [people] = usePeople()
   const codes = codesFor(people, booking.what)
-  const left = booking.bookBy ? daysUntil(booking.bookBy, today) : null
-  const by = claimedBy(booking, now)
   const docs = docsFor(trip, booking.id)
-  const when = booking.booked ? [booking.confirmation ? `Confirmation ${booking.confirmation}` : 'Booked', booking.bookedBy && `by ${booking.bookedBy}`].filter(Boolean).join(' ') : by ? `${by} is booking this` : left === null ? 'No date' : left < 0 ? `${-left} day${left === -1 ? '' : 's'} late` : left === 0 ? 'Today' : `in ${left} day${left === 1 ? '' : 's'}`
+  const tag = deadlineTag(booking, today, now)
   const tick = () => {
     if (!booking.booked) {
       setOpen(true)
@@ -114,10 +122,13 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
       <div className="flex items-stretch">
         <Tick done={booking.booked} label={booking.what} onTick={tick} />
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
-          <span className={`block text-[13px] font-bold ${!booking.booked && left !== null && left <= 7 ? 'text-hot' : 'text-muted'}`}>
-            {when}{booking.costTotal ? <>, <Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : ''}
-          </span>
           <span className="block text-base leading-snug font-semibold">{booking.what}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-muted">
+            <BookingTag tag={tag} />
+            {booking.booked && booking.confirmation && <span className="font-mono text-ink">{booking.confirmation}</span>}
+            {booking.booked && booking.bookedBy && <span>by {booking.bookedBy}</span>}
+            {booking.costTotal ? <span>{money(trip, booking.costTotal, booking.currency).main}</span> : null}
+          </span>
         </button>
       </div>
       {open && (
@@ -153,9 +164,10 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
   const groups: [string, Booking[]][] = [['Book this week', open.filter(soon)], ['Book later', open.filter((b) => !soon(b))], ['Booked', byDate.filter((b) => b.booked && !justBooked.includes(b.id))]]
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="lg:col-span-2"><Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} /></div>
       {left > 0 && (
         <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white lg:col-span-2">
-          <span><span className="block text-[13px] font-semibold opacity-90">{left} to book, most pressing first</span>Book them one at a time</span>
+          <span>Book next, one at a time</span>
           <Icon name="arrow" size={22} />
         </button>
       )}
@@ -188,7 +200,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
         <select name="category" aria-label="Category" className="min-h-12 rounded-2xl border-2 border-line bg-card px-2 font-medium text-ink">{categories.map((c) => <option key={c}>{c}</option>)}</select>
         <button aria-label="Add to the list" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
       </form>
-      <p className="-mb-2 px-1 text-sm font-semibold text-muted lg:col-span-2">{left ? `${left} of ${trip.checklist.length} left` : 'All done'}</p>
+      <div className="lg:col-span-2"><Progress done={trip.checklist.length - left} total={trip.checklist.length} label={left ? `${trip.checklist.length - left} of ${trip.checklist.length} done` : 'All done'} /></div>
       {categories.map((category) => (
         <section key={category} aria-label={category}>
           <h2 className={heading}>{category}</h2>

@@ -12,6 +12,7 @@ const shots = [
   ['phone-map-dark', { width: 390, height: 844 }, 'dark', '2027-03-01T18:00:00Z', '#Map'],
   ['phone-today-light', { width: 390, height: 844 }, 'light', '2027-04-12T00:00:00Z', '#Today'],
   ['phone-money-light', { width: 390, height: 844 }, 'light', '2027-03-01T18:00:00Z', '#Money'],
+  ['phone-checklist-light', { width: 390, height: 844 }, 'light', '2027-03-01T18:00:00Z', '#Lists/Checklist'],
 ]
 for (const [name, viewport, scheme, now, hash] of shots) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: scheme, timezoneId: 'America/Los_Angeles' })
@@ -21,6 +22,11 @@ for (const [name, viewport, scheme, now, hash] of shots) {
   await page.getByRole('button', { name: 'Alex' }).click()
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${out}/${name}.png` })
+  if (name === 'phone-todo-light') {
+    await page.getByRole('button', { name: /Book next, one at a time/ }).click()
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: `${out}/phone-book-next-light.png` })
+  }
   await ctx.close()
 }
 await browser.close()

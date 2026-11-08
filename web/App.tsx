@@ -134,6 +134,7 @@ export function App() {
   const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
   const [intro, setIntro] = useState(false)
   const [unit, setUnit] = useState(tempUnit)
+  const [fabAway, setFabAway] = useState(false)
   const { weather, loading: weatherLoading } = useWeather(tripId ?? '')
   const [people, savePerson] = usePeople()
 
@@ -160,6 +161,24 @@ export function App() {
     if (!trip || chosen === undefined || location.hash) return
     if ((chosen ?? autoMode(trip, now)) === 'trip') setTab('Today')
   }, [trip?.id, chosen]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The add button hides while you scroll down any list and returns when you scroll back up, so it
+  // never sits on top of what you're reading. Scroll events don't bubble, so this listens early.
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>()
+    const onScroll = (e: Event) => {
+      const el = e.target as HTMLElement
+      if (!el || typeof el.scrollTop !== 'number') return
+      const prev = last.get(el) ?? 0
+      const top = el.scrollTop
+      if (Math.abs(top - prev) < 8) return
+      last.set(el, top)
+      setFabAway(top > prev && top > 40)
+    }
+    document.addEventListener('scroll', onScroll, true)
+    return () => document.removeEventListener('scroll', onScroll, true)
+  }, [])
+  useEffect(() => setFabAway(false), [tab])
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
@@ -367,7 +386,7 @@ export function App() {
       {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
-        <button onClick={() => setAdding(true)} aria-label="Add something" className="press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6"><Icon name="plus" size={26} /></button>
+        <button onClick={() => setAdding(true)} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
