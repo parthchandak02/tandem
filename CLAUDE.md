@@ -28,6 +28,12 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
    say so, every price and pin has a source.
 10. **Type.** Inter for text and controls, Fraunces only for headings and big numbers.
     No heavy weights on body text.
+11. **Tandem's own controls, never the browser's.** No `<select>`: use `<Choice>` (side-by-side
+    buttons for 2 to 4 options, chips for short lists, a panel for long ones). Focus, selection
+    and caret use the app's colours. One form per job: reuse the shared Add sheet rather than
+    copying a form onto a screen.
+12. **Show sections only when they have something to say.** Even up appears once there is
+    spending; empty states say what to do in a few words.
 
 ## Before shipping any screen change
 

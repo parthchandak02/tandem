@@ -9,6 +9,7 @@ import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/m
 import type { Item, Trip } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Chip } from './Chip'
+import { Choice, dayOptions } from './Choice'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
@@ -93,9 +94,7 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
     <div className="mt-4 space-y-3">
       <Field label="Plan"><Text value={item.plan} onSave={(v) => onEdit(item, 'Plan', v)} /></Field>
       <Field label="Day">
-        <select value={item.day} onChange={(e) => moveTo(e.target.value)} className={field}>
-          {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
-        </select>
+        <Choice label="Day" hideLabel value={String(item.day)} onChange={moveTo} options={dayOptions(trip.days, dayLabel)} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Start"><Text type="time" value={item.start} onSave={(v) => onEdit(item, 'Start', v)} /></Field>
@@ -103,9 +102,7 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Status">
-          <select value={item.status} onChange={(e) => onEdit(item, 'Status', e.target.value)} className={field}>
-            {ENUMS.status.map((s) => <option key={s}>{s}</option>)}
-          </select>
+          <Choice label="Status" hideLabel variant="list" value={item.status} onChange={(v) => onEdit(item, 'Status', v)} options={ENUMS.status.map((s) => ({ value: s, label: s }))} />
         </Field>
         <Field label="Cost for both">
           <Text type="number" value={item.costTotal === null ? '' : String(item.costTotal)} onSave={(v) => onEdit(item, 'Cost total', v)} />

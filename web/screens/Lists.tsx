@@ -17,6 +17,7 @@ import { bookingQueue, deadlineTag } from '../../shared/booking'
 import { money } from '../../shared/money'
 import { BookingTag } from '../components/BookingTag'
 import { Progress } from '../components/Progress'
+import { Choice, dayOptions } from '../components/Choice'
 import { docsFor } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
@@ -197,7 +198,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
         }}
       >
         <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-line bg-card px-3 font-medium text-ink" />
-        <select name="category" aria-label="Category" className="min-h-12 rounded-2xl border-2 border-line bg-card px-2 font-medium text-ink">{categories.map((c) => <option key={c}>{c}</option>)}</select>
+        <div className="w-36 shrink-0"><Choice label="Category" hideLabel name="category" variant="list" defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} /></div>
         <button aria-label="Add to the list" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
       </form>
       <div className="lg:col-span-2"><Progress done={trip.checklist.length - left} total={trip.checklist.length} label={left ? `${trip.checklist.length - left} of ${trip.checklist.length} done` : 'All done'} /></div>
@@ -236,15 +237,7 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
               <li key={w.id} className={`px-4 py-3 ${row}`}>
                 <p className="text-base leading-snug font-semibold">{w.wish}</p>
                 {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
-                <select
-                  aria-label={`Add ${w.wish} to a day`}
-                  value=""
-                  onChange={(e) => e.target.value && actions.onIdeaToDay(w, Number(e.target.value))}
-                  className="mt-2 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-2 text-sm font-bold text-ink"
-                >
-                  <option value="">Add to a day</option>
-                  {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
-                </select>
+                <div className="mt-2"><Choice label={`Add ${w.wish} to a day`} hideLabel value="" placeholder="Add to a day" onChange={(v) => actions.onIdeaToDay(w, Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
               </li>
             ))}
           </ul>
