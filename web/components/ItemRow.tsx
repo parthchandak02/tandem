@@ -42,7 +42,7 @@ export function Node({ item, onTick }: { item: Item; onTick: () => void }) {
 export function Tick({ done, label, onTick }: { done: boolean; label: string; onTick: () => void }) {
   return (
     <button onClick={onTick} aria-label={done ? `Mark not done: ${label}` : `Mark done: ${label}`} aria-pressed={done} className="press relative flex w-12 shrink-0 items-center justify-center">
-      <span className="block size-[26px] rounded-full border-[2.5px] border-teal" />
+      <span className="flex size-[26px] items-center justify-center rounded-full border-[2.5px] border-teal text-teal">{!done && <span className="opacity-30"><Icon name="check" size={14} /></span>}</span>
       {done && (
         <span className="stamp absolute top-1/2 left-0.5 -mt-2.5 rounded-md border-[2.5px] border-hot bg-card px-1 text-[11px] leading-4 font-extrabold text-hot">
           DONE
