@@ -40,6 +40,10 @@
   --on-teal: #fbf5e6;
   --hot: #b5451b;
   --sun: #d99a2b;
+  /* Money: booked, still to book, and day-to-day spending. Booked and to book match the rings. */
+  --c-booked: #2f5d3a;
+  --c-todo: #c4622f;
+  --c-daily: #b9a77f;
   --photo-a: #2f5d3a;
   --photo-b: #23301f;
   --glass: rgb(251 245 230 / 0.88);
@@ -64,6 +68,9 @@
   --on-teal: #241a0e;
   --hot: #c25a2a;
   --sun: #e6b566;
+  --c-booked: #e6b566;
+  --c-todo: #d0663a;
+  --c-daily: #7f9e8a;
   --photo-a: #4d3e2a;
   --photo-b: #2c2317;
   --glass: rgb(44 35 23 / 0.88);
