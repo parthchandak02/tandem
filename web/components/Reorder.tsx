@@ -3,15 +3,17 @@
 import { useRef, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
-export function Reorder<T extends { id: string }>({ items, label, onOrder, render }: {
+export function Reorder<T extends { id: string }>({ items, label, onOrder, render, footer }: {
   items: T[]
   label: (item: T) => string
   onOrder: (next: T[]) => void
   render: (item: T, handle: ReactNode) => ReactNode
+  /** A last row that stays put, like where you sleep that night. */
+  footer?: ReactNode
 }) {
   const list = useRef<HTMLUListElement>(null)
   const drag = useRef<{ from: number; to: number; y: number; tops: number[]; heights: number[] } | null>(null)
-  const rows = () => [...(list.current?.children ?? [])] as HTMLElement[]
+  const rows = () => ([...(list.current?.children ?? [])] as HTMLElement[]).filter((el) => !el.dataset.fixed)
 
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= items.length) return
@@ -70,5 +72,5 @@ export function Reorder<T extends { id: string }>({ items, label, onOrder, rende
     </button>
   )
 
-  return <ul ref={list} className="shadow-card rounded-card bg-card">{items.map((item, i) => render(item, handle(item, i)))}</ul>
+  return <ul ref={list} className="shadow-card rounded-card bg-card">{items.map((item, i) => render(item, handle(item, i)))}{footer}</ul>
 }
