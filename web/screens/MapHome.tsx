@@ -8,7 +8,7 @@ import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
-import { ItemRow, TimelineKey } from '../components/ItemRow'
+import { ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
@@ -247,15 +247,14 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
           <h3 className="text-[24px] leading-tight font-semibold">{day.title}</h3>
         </div>
       </div>
-      {(drive > 0 || stay) && (
+      {drive > 0 && (
         <p className="px-4 pt-2.5 text-[13px] font-semibold text-muted">
           {drive > 0 ? `${countdown(drive * 60_000).replace('in ', '')} on the road` : ''}
-          {drive > 0 && stay ? ', ' : ''}
-          {stay ? `night at ${stay.place}` : ''}
+
         </p>
       )}
       {items.length > 0 ? (
-        <ul>{items.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}</ul>
+        <ul>{items.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>
       ) : (
         <p className="px-4 py-3 font-medium text-muted">Nothing planned yet.</p>
       )}

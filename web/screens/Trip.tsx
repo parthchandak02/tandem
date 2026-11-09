@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
-import { ItemRow, TimelineKey } from '../components/ItemRow'
+import { ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
@@ -65,12 +65,14 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
         </div>
       </div>
       {items.length > 0 ? (
-        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} />
+        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (
-        <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
+        <>
+          <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
+          {(stay || day.nightAt === 'Transit') && <ul className="shadow-card mt-2 rounded-card bg-card"><NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>}
+        </>
       )}
       <AddItem day={day} onAdd={onAdd} />
-      {stay && <p className="mt-4 px-1 text-sm font-semibold text-muted">Night at {stay.place}</p>}
     </section>
   )
 }

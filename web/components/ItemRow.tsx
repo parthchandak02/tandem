@@ -3,7 +3,9 @@
 // an orange ring is still to book, a filled circle is sorted, a dashed one is optional.
 import type { ReactNode } from 'react'
 import { clock, zoneName } from '../../shared/time'
-import type { Item } from '../../shared/trip'
+import type { Day, Item, Trip } from '../../shared/trip'
+import { nights } from '../../shared/budget'
+import { daysUntil } from '../../shared/time'
 import { Icon } from './Icon'
 
 const KIND_ICON: Record<string, string> = {
@@ -92,5 +94,39 @@ export function TimelineKey({ bigDay = false }: { bigDay?: boolean }) {
       <span className="flex items-center gap-1"><span className={`${dot} border-dashed border-muted`} />Optional</span>
       {bigDay && <span className="flex items-center gap-1"><span className="inline-block size-2 rounded-full bg-hot" />Big day</span>}
     </p>
+  )
+}
+
+/** Where you sleep, as the last stop of the day. Its ring shows whether the stay is booked. */
+export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: () => void }) {
+  if (day.nightAt === 'Transit') {
+    return (
+      <li data-fixed="true" className="timeline-row relative flex items-stretch">
+        <span className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</span>
+        <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
+          <span className="relative z-[1] flex size-9 items-center justify-center rounded-full border-2 border-dashed border-muted bg-card text-muted"><Icon name="plane" size={17} /></span>
+        </div>
+        <p className="flex min-h-[60px] flex-1 items-center py-3 pr-2 text-[16px] font-semibold">On the plane</p>
+      </li>
+    )
+  }
+  const stay = trip.stays.find((s) => s.id === day.nightAt)
+  if (!stay) return null
+  const booking = trip.bookings.find((b) => b.id === stay.bookingId)
+  const booked = !!booking?.booked
+  const total = nights(stay)
+  const nth = stay.checkIn ? daysUntil(day.date, stay.checkIn) + 1 : 0
+  const sub = stay.checkIn === day.date ? `Check in${total > 1 ? `, ${total} nights` : ''}` : nth > 0 && total > 1 ? `Night ${nth} of ${total}` : stay.base
+  return (
+    <li data-fixed="true" className="timeline-row relative flex items-stretch">
+      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</button>
+      <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
+        <span className={`relative z-[1] flex size-9 items-center justify-center rounded-full border-2 ${booked ? 'border-teal bg-teal text-on-teal' : 'border-hot bg-card text-hot'}`}><Icon name="moon" size={17} /></span>
+      </div>
+      <button onClick={onOpen} aria-label={`Night at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
+        <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>
+        <span className="block truncate text-[13px] font-medium text-muted">{sub}</span>
+      </button>
+    </li>
   )
 }
