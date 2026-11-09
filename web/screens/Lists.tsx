@@ -13,7 +13,7 @@ import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
 import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
-import { bookingQueue, deadlineTag } from '../../shared/booking'
+import { bookingQueue, deadlineTag, groupedBookings } from '../../shared/booking'
 import { money } from '../../shared/money'
 import { BookingTag } from '../components/BookingTag'
 import { Progress } from '../components/Progress'
@@ -157,12 +157,10 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
 function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: ListActions }) {
   const left = bookingQueue(trip).length
   const today = localDate(now, trip.timeZone)
-  const byDate = [...trip.bookings].sort((a, b) => (a.bookBy || '9999').localeCompare(b.bookBy || '9999'))
   // A booking stays where it is until you leave this list, so its confirmation can be typed in.
   const [justBooked, setJustBooked] = useState<string[]>([])
-  const open = byDate.filter((b) => !b.booked || justBooked.includes(b.id))
-  const soon = (b: Booking) => !!b.bookBy && daysUntil(b.bookBy, today) <= 7
-  const groups: [string, Booking[]][] = [['Book this week', open.filter(soon)], ['Book later', open.filter((b) => !soon(b))], ['Booked', byDate.filter((b) => b.booked && !justBooked.includes(b.id))]]
+  const settled = (b: Booking) => b.booked && !justBooked.includes(b.id)
+  const groups = groupedBookings(trip).map((g) => ({ ...g, bookings: [...g.bookings].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')) }))
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
       <div className="lg:col-span-2"><Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} /></div>
@@ -172,10 +170,10 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
           <Icon name="arrow" size={22} />
         </button>
       )}
-      {groups.filter(([, list]) => list.length).map(([name, list]) => (
-        <section key={name} aria-label={name}>
-          <h2 className={heading}>{name}</h2>
-          <ul className={card}>{list.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
+      {groups.map(({ group, bookings, booked }) => (
+        <section key={group} aria-label={group}>
+          <h2 className={`${heading} flex items-baseline justify-between`}>{group}<span className="text-[13px] font-semibold text-muted">{booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}</span></h2>
+          <ul className={card}>{bookings.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
         </section>
       ))}
     </div>

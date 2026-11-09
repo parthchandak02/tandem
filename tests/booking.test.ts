@@ -52,3 +52,16 @@ describe('deadline tags', () => {
     expect(deadlineTag(b('2027-03-20', { startedBy: 'Sam', startedAt: new Date(now - 60_000).toISOString() }), '2027-03-01', now)?.text).toBe('Sam booking')
   })
 })
+
+describe('booking groups', () => {
+  it('sorts bookings by what they are, from their links first', async () => {
+    const { bookingGroup, groupedBookings } = await import('../shared/booking')
+    const t = trip((raw) => addRow(raw, 'Bookings', { ID: 'bk-0009', What: 'Travel insurance for both', Booked: 'FALSE' }))
+    const group = (id: string) => bookingGroup(t, t.bookings.find((b) => b.id === id)!)
+    expect(group('bk-0001')).toBe('Flights') // linked to flights
+    expect(group('bk-0003')).toBe('Stays') // linked to a stay
+    expect(group('bk-0002')).toBe('Activities')
+    expect(group('bk-0009')).toBe('Visas and insurance')
+    expect(groupedBookings(t).map((g) => g.group)).toEqual(['Visas and insurance', 'Flights', 'Stays', 'Activities'])
+  })
+})

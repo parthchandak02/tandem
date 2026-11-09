@@ -26,6 +26,11 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
    top blur band (see `--edge` in styles.css).
 9. **Honest data.** Never present a guess as fact: typical weather says Typical, estimates
    say so, every price and pin has a source.
+   Photos show the day's actual place or main activity (look at each one before using it),
+   with the photographer and licence credited. A new photo gets a new file name, because
+   phones keep old photos cached.
+13. **Group by what things are.** Long lists are grouped the way people think of them
+   (bookings by Flights, Stays, Car, Activities, Dining), each group with its own count.
 10. **Type.** Inter for text and controls, Fraunces only for headings and big numbers.
     No heavy weights on body text.
 11. **Tandem's own controls, never the browser's.** No `<select>`: use `<Choice>` (side-by-side

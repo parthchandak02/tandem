@@ -90,3 +90,27 @@ export function deadlineTag(b: Booking, today: string, now: number): Tag | null 
   const [weekday, day, month] = dayLabel(b.bookBy).split(' ')
   return n <= 6 ? { text: weekday, tone: 'soon' } : { text: `${day} ${month}`, tone: 'later' }
 }
+
+export const BOOKING_GROUPS = ['Visas and insurance', 'Flights', 'Stays', 'Car', 'Activities', 'Dining'] as const
+export type BookingGroup = (typeof BOOKING_GROUPS)[number]
+
+/** What kind of booking this is, from what it's linked to first, then from its name. */
+export function bookingGroup(trip: Trip, b: Booking): BookingGroup {
+  const text = `${b.what} ${b.forWhen}`
+  if (/\b(visas?|insurance|declaration|nzeta|esta|passport)\b/i.test(text)) return 'Visas and insurance'
+  if (bookingFlights(trip, b.id).length || /\bfl(y|ight)/i.test(b.what)) return 'Flights'
+  if (trip.stays.some((s) => s.bookingId === b.id) || /^stay\b|\b(lodge|hotel|motel|hostel|villa|airbnb)\b/i.test(b.what)) return 'Stays'
+  if (/\b(rental car|car rental|car hire|campervan|rental)\b/i.test(b.what)) return 'Car'
+  const items = trip.items.filter((i) => b.itemIds.includes(i.id) || i.bookingId === b.id)
+  if (items.some((i) => i.kind === 'Meal') || /\b(dinner|lunch|breakfast|restaurant|tasting menu)\b/i.test(b.what)) return 'Dining'
+  return 'Activities'
+}
+
+/** Bookings by group, each still to book first by deadline, then the booked ones. Empty groups are left out. */
+export function groupedBookings(trip: Trip): { group: BookingGroup; bookings: Booking[]; booked: number }[] {
+  const by = (a: Booking, b: Booking) => Number(a.booked) - Number(b.booked) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')
+  return BOOKING_GROUPS.map((group) => {
+    const bookings = trip.bookings.filter((b) => bookingGroup(trip, b) === group).sort(by)
+    return { group, bookings, booked: bookings.filter((b) => b.booked).length }
+  }).filter((g) => g.bookings.length)
+}
