@@ -86,12 +86,38 @@ describe('sign-in', () => {
     expect((await exchange(id, code, 'wrong')).status).toBe(400)
     expect((await exchange(id, code)).status).toBe(400)
   })
-  it('rotates refresh tokens and rejects the old one with invalid_grant', async () => {
+  const renew = (client: string, refresh_token: string) => app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: client, refresh_token }))
+  type Pair = { access_token: string; refresh_token: string }
+  const mcpStatus = async (accessToken: string) => (await app.request('/mcp', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  })).status
+  it('rotates refresh tokens and rejects the old one once the new pair is used', async () => {
     const { client, refresh_token } = await signIn()
-    const first = await app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: client, refresh_token }))
+    const first = await renew(client, refresh_token)
     expect(first.status).toBe(200)
-    const again = await app.request('/oauth/token', form({ grant_type: 'refresh_token', client_id: client, refresh_token }))
+    const pair = (await first.json()) as Pair
+    expect(await mcpStatus(pair.access_token)).toBe(200)
+    const again = await renew(client, refresh_token)
     expect(((await again.json()) as { error: string }).error).toBe('invalid_grant')
+  })
+  it('lets Claude retry a renewal whose reply was lost, and the lost pair stops working', async () => {
+    const { client, refresh_token } = await signIn()
+    const lost = (await (await renew(client, refresh_token)).json()) as Pair
+    const retry = await renew(client, refresh_token)
+    expect(retry.status).toBe(200)
+    const pair = (await retry.json()) as Pair
+    expect(await mcpStatus(pair.access_token)).toBe(200)
+    expect(await mcpStatus(lost.access_token)).toBe(401)
+    expect((await renew(client, lost.refresh_token)).status).toBe(400)
+    expect((await renew(client, pair.refresh_token)).status).toBe(200)
+  })
+  it('refuses the old token once the renewed refresh token has itself been renewed', async () => {
+    const { client, refresh_token } = await signIn()
+    const pair = (await (await renew(client, refresh_token)).json()) as Pair
+    expect((await renew(client, pair.refresh_token)).status).toBe(200)
+    expect((await renew(client, refresh_token)).status).toBe(400)
   })
 })
 

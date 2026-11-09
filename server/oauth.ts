@@ -1,6 +1,9 @@
 // OAuth 2.1 sign-in for the Claude connector, with one passphrase instead of user accounts.
 // Follows Claude's connector rules: discovery metadata, dynamic client registration, S256 PKCE,
 // refresh token rotation. Only hashes of codes and tokens are stored.
+// A rotated refresh token may be sent again while nothing issued from it has been used: that means
+// Claude never got the reply (a timeout or an outage), so it gets a fresh pair instead of having to
+// sign in again. Once the new tokens are used, the old one is refused.
 import crypto from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { Hono, type Context } from 'hono'
@@ -8,6 +11,7 @@ import { Hono, type Context } from 'hono'
 const ACCESS_SECONDS = 3600
 const REFRESH_SECONDS = 60 * 86_400
 const CODE_SECONDS = 300
+const RETRY_SECONDS = 7 * 86_400
 const MAX_GUESSES = 10
 const GUESS_WINDOW_MS = 10 * 60_000
 const HOSTED_CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
@@ -51,6 +55,8 @@ CREATE TABLE IF NOT EXISTS clients (id TEXT PRIMARY KEY, name TEXT NOT NULL, red
 CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY, client TEXT NOT NULL, redirect TEXT NOT NULL, challenge TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, client TEXT NOT NULL, expires INTEGER NOT NULL);
 `
+/** Added later: which refresh token a pair came from, whether an access token was used, when a refresh token was rotated. */
+const TOKEN_COLUMNS = { parent: 'TEXT', used: 'INTEGER NOT NULL DEFAULT 0', rotated: 'INTEGER' }
 
 export class OAuth {
   private db: DatabaseSync
@@ -62,6 +68,8 @@ export class OAuth {
   constructor(private issuer: string, private passphrase: string, file: string) {
     this.db = new DatabaseSync(file)
     this.db.exec(SCHEMA)
+    const have = new Set((this.db.prepare('PRAGMA table_info(tokens)').all() as { name: string }[]).map((c) => c.name))
+    for (const [name, type] of Object.entries(TOKEN_COLUMNS)) if (!have.has(name)) this.db.exec(`ALTER TABLE tokens ADD COLUMN ${name} ${type}`)
     this.resource = `${issuer}/mcp`
     this.metadataUrl = `${issuer}/.well-known/oauth-protected-resource`
     this.mount()
@@ -71,16 +79,19 @@ export class OAuth {
   check(header: string | undefined): boolean {
     const m = header?.match(/^Bearer\s+(\S+)$/i)
     if (!m) return false
-    const row = this.db.prepare("SELECT expires FROM tokens WHERE hash = ? AND kind = 'access'").get(hash(m[1])) as { expires: number } | undefined
-    return !!row && row.expires > seconds()
+    const key = hash(m[1])
+    const row = this.db.prepare("SELECT expires, used FROM tokens WHERE hash = ? AND kind = 'access'").get(key) as { expires: number; used: number } | undefined
+    if (!row || row.expires <= seconds()) return false
+    if (!row.used) this.db.prepare('UPDATE tokens SET used = 1 WHERE hash = ?').run(key)
+    return true
   }
 
-  private issue(client: string) {
+  private issue(client: string, parent: string | null = null) {
     const access = token()
     const refresh = token()
-    const put = this.db.prepare('INSERT INTO tokens (hash, kind, client, expires) VALUES (?, ?, ?, ?)')
-    put.run(hash(access), 'access', client, seconds() + ACCESS_SECONDS)
-    put.run(hash(refresh), 'refresh', client, seconds() + REFRESH_SECONDS)
+    const put = this.db.prepare('INSERT INTO tokens (hash, kind, client, expires, parent) VALUES (?, ?, ?, ?, ?)')
+    put.run(hash(access), 'access', client, seconds() + ACCESS_SECONDS, parent)
+    put.run(hash(refresh), 'refresh', client, seconds() + REFRESH_SECONDS, parent)
     this.db.prepare('DELETE FROM tokens WHERE expires < ?').run(seconds())
     return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_SECONDS, refresh_token: refresh, scope: SCOPE }
   }
@@ -188,10 +199,21 @@ export class OAuth {
       }
       if (form.grant_type === 'refresh_token') {
         const key = hash(form.refresh_token ?? '')
-        const row = this.db.prepare("SELECT client, expires FROM tokens WHERE hash = ? AND kind = 'refresh'").get(key) as { client: string; expires: number } | undefined
-        this.db.prepare('DELETE FROM tokens WHERE hash = ?').run(key) // Rotated: the old one dies here.
-        if (!row || row.expires < seconds() || row.client !== form.client_id) return denied()
-        return c.json(this.issue(row.client))
+        const row = this.db.prepare("SELECT client, expires, rotated FROM tokens WHERE hash = ? AND kind = 'refresh'").get(key) as { client: string; expires: number; rotated: number | null } | undefined
+        const now = seconds()
+        if (!row || row.expires < now || row.client !== form.client_id) return denied()
+        if (row.rotated !== null) {
+          // Sent again: allowed only if Claude never used what the first try handed out.
+          const usedChild = this.db.prepare('SELECT 1 FROM tokens WHERE parent = ? AND (used = 1 OR rotated IS NOT NULL)').get(key)
+          if (usedChild) {
+            this.db.prepare('DELETE FROM tokens WHERE hash = ?').run(key)
+            return denied()
+          }
+          this.db.prepare('DELETE FROM tokens WHERE parent = ?').run(key)
+        } else {
+          this.db.prepare('UPDATE tokens SET rotated = ?, expires = MIN(expires, ?) WHERE hash = ?').run(now, now + RETRY_SECONDS, key)
+        }
+        return c.json(this.issue(row.client, key))
       }
       return c.json({ error: 'unsupported_grant_type' }, 400)
     })
