@@ -133,6 +133,17 @@ check('the upload is saved and linked to its booking', !!tea && /^\/files\/sampl
 check('the uploaded file is served', (await fetch(`${base}${tea.File}`)).ok)
 await page.screenshot({ path: `${out}/docs.png` })
 
+// Money lists every cost, and each one opens what it pays for.
+await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Money`)
+await page.waitForTimeout(800)
+const teaCost = page.getByRole('button', { name: /^Tea ceremony in Gion, \$84/ })
+check('Money shows each cost without a tap', await teaCost.isVisible())
+await teaCost.click()
+check('a cost opens the plan it pays for', await page.getByRole('dialog', { name: 'Activity details' }).isVisible())
+await page.keyboard.press('Escape')
+await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Money`)
+await page.waitForTimeout(600)
+
 // Plan days show the weather, typical marked as typical.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
 await page.waitForTimeout(800)

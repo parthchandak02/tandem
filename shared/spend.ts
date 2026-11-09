@@ -22,12 +22,17 @@ export interface CostLine {
   state: LineState
   /** For booked lines: the last day to cancel for free, if known. */
   cancelBy: string
+  /** What this money pays for, so the line can open it. */
+  ref: { type: 'item' | 'stay' | 'booking' | 'extra'; id: string }
+  /** Where it gets booked or paid, when known. */
+  link: string
 }
 
 export interface Unpriced {
   id: string
   label: string
   group: SpendGroup
+  ref: CostLine['ref']
 }
 
 const ITEM_GROUP: Record<string, BookingGroup> = { Flight: 'Flights', Drive: 'Car', Meal: 'Dining', Stay: 'Stays' }
@@ -56,9 +61,9 @@ export function costLines(trip: Trip): { lines: CostLine[]; unpriced: Unpriced[]
     }
     if (cost > 0) {
       if (b) carried.add(b.id)
-      lines.push({ id: i.id, label: i.plan, group, day: i.day, ...money(cost, i.currency), state: b?.booked || i.status === 'Booked' ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '' })
+      lines.push({ id: i.id, label: i.plan, group, day: i.day, ...money(cost, i.currency), state: b?.booked || i.status === 'Booked' ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '', ref: { type: 'item', id: i.id }, link: i.link || b?.link || '' })
     } else if (b && b.costTotal === null && (i.status === 'To book' || i.status === 'Verify')) {
-      unpriced.push({ id: i.id, label: i.plan, group })
+      unpriced.push({ id: i.id, label: i.plan, group, ref: { type: 'item', id: i.id } })
     }
   }
 
@@ -68,13 +73,13 @@ export function costLines(trip: Trip): { lines: CostLine[]; unpriced: Unpriced[]
     if (b) carried.add(b.id)
     const total = stayCost(s)
     if (!total) {
-      unpriced.push({ id: s.id, label: s.place, group: 'Stays' })
+      unpriced.push({ id: s.id, label: s.place, group: 'Stays', ref: { type: 'stay', id: s.id } })
       continue
     }
     const n = Math.max(nights(s), 1)
     const first = trip.days.find((d) => d.date === s.checkIn)?.day ?? null
     for (let k = 0; k < n; k++) {
-      lines.push({ id: `${s.id}:${k}`, label: n > 1 ? `${s.place}, night ${k + 1}` : s.place, group: 'Stays', day: first === null ? null : first + k, ...money(total / n, s.currency), state: b?.booked ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '' })
+      lines.push({ id: `${s.id}:${k}`, label: n > 1 ? `${s.place}, night ${k + 1}` : s.place, group: 'Stays', day: first === null ? null : first + k, ...money(total / n, s.currency), state: b?.booked ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '', ref: { type: 'stay', id: s.id }, link: s.link || b?.link || '' })
     }
   }
 
@@ -83,18 +88,18 @@ export function costLines(trip: Trip): { lines: CostLine[]; unpriced: Unpriced[]
     if (carried.has(b.id)) continue
     const linked = trip.items.some((i) => i.bookingId === b.id || b.itemIds.includes(i.id))
     if (b.costTotal === null) {
-      if (!linked && !/\bfree\b/i.test(b.what)) unpriced.push({ id: b.id, label: b.what, group: bookingGroup(trip, b) })
+      if (!linked && !/\bfree\b/i.test(b.what)) unpriced.push({ id: b.id, label: b.what, group: bookingGroup(trip, b), ref: { type: 'booking', id: b.id } })
       continue
     }
     const item = trip.items.find((i) => b.itemIds.includes(i.id) || i.bookingId === b.id)
-    lines.push({ id: b.id, label: b.what, group: bookingGroup(trip, b), day: item?.day ?? null, ...money(b.costTotal, b.currency), state: b.booked ? 'booked' : 'todo', cancelBy: b.cancelBy })
+    lines.push({ id: b.id, label: b.what, group: bookingGroup(trip, b), day: item?.day ?? null, ...money(b.costTotal, b.currency), state: b.booked ? 'booked' : 'todo', cancelBy: b.cancelBy, ref: item ? { type: 'item', id: item.id } : { type: 'booking', id: b.id }, link: b.link })
   }
 
   // Food, fuel and other planned day-to-day money, spread evenly over the trip's days.
   const days = trip.days.filter((d) => d.date)
   for (const x of trip.plannedExtras) {
     const each = money(x.amount / Math.max(days.length, 1), trip.localCurrency)
-    for (const d of days) lines.push({ id: `extra:${x.label}:${d.day}`, label: x.label, group: 'Food and fuel', day: d.day, ...each, state: 'daily', cancelBy: '' })
+    for (const d of days) lines.push({ id: `extra:${x.label}:${d.day}`, label: x.label, group: 'Food and fuel', day: d.day, ...each, state: 'daily', cancelBy: '', ref: { type: 'extra', id: x.label }, link: '' })
   }
   return { lines, unpriced, optional: Math.round(optional) }
 }

@@ -363,6 +363,18 @@ export function App() {
   lists.onBookFlow = (start) => setBookFlow({ start })
   lists.onDoc = setDocOpen
   lists.onAddDoc = (linkTo) => setAddDoc({ linkTo })
+  /** Opens whatever a cost pays for: the plan's details, the stays list, or the booking. */
+  const openRef = (ref: { type: string; id: string }) => {
+    if (ref.type === 'item') {
+      const item = trip.items.find((i) => i.id === ref.id)
+      if (item) setOpenItem(item)
+    } else if (ref.type === 'stay') location.hash = 'Lists/Stays'
+    else if (ref.type === 'booking') {
+      const b = trip.bookings.find((x) => x.id === ref.id)
+      if (b && !b.booked) setBookFlow({ start: b.id })
+      else location.hash = 'Lists/Bookings'
+    }
+  }
   const alertOpts = alertOptions(now, weather, unit)
   const me = people.find((p) => p.name === who)
 
@@ -420,7 +432,7 @@ export function App() {
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
-          {t === 'Money' && <Money trip={trip} now={now} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
+          {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}
