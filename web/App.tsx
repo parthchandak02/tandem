@@ -11,7 +11,7 @@ import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
-import { AddSheet } from './components/AddSheet'
+import { AddSheet, type Kind as AddKind } from './components/AddSheet'
 import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
 import { Search } from './components/Search'
@@ -121,7 +121,7 @@ export function App() {
   const [segment, setSegment] = useState(segmentFromHash)
   const [profile, setProfile] = useState(false)
   const [searching, setSearching] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<false | AddKind>(false)
   const [openItem, setOpenItem] = useState<Item | null>(null)
   const [dropFor, setDropFor] = useState<Item | null>(null)
   const [spot, setSpot] = useState<Spot | null>(null)
@@ -383,10 +383,10 @@ export function App() {
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
       {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
-      {adding && <AddSheet trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
+      {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
-        <button onClick={() => setAdding(true)} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
+        <button onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
@@ -420,7 +420,7 @@ export function App() {
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
-          {t === 'Money' && <Money trip={trip} who={who} now={now} onAdd={addSpend} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
+          {t === 'Money' && <Money trip={trip} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}

@@ -22,6 +22,15 @@ for (const [name, viewport, scheme, now, hash] of shots) {
   await page.getByRole('button', { name: 'Alex' }).click()
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${out}/${name}.png` })
+  if (name === 'phone-money-light') {
+    await page.getByRole('button', { name: 'Log spending' }).click()
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: `${out}/phone-log-spending-light.png` })
+    await page.getByRole('button', { name: 'Activity' }).click()
+    await page.getByRole('button', { name: /^Day:/ }).click()
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: `${out}/phone-day-list-light.png` })
+  }
   if (name === 'phone-todo-light') {
     await page.getByRole('button', { name: /Book next, one at a time/ }).click()
     await page.waitForTimeout(600)

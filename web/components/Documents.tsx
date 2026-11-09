@@ -7,6 +7,7 @@ import type { Trip, TripDocument } from '../../shared/trip'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 import { Info } from './Info'
+import { Choice } from './Choice'
 
 const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
@@ -126,20 +127,9 @@ export function AddDoc({ trip, linkTo = '', onSave, onClose }: { trip: Trip; lin
         <label className="text-sm text-muted">Title
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Like Air New Zealand e-ticket" autoComplete="off" className={`mt-1 ${field}`} />
         </label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-sm text-muted">Kind
-            <select name="kind" defaultValue="Confirmation" className={`mt-1 ${field}`}>{ENUMS.documentKind.map((k) => <option key={k}>{k}</option>)}</select>
-          </label>
-          <label className="text-sm text-muted">Whose
-            <select name="for" defaultValue="" className={`mt-1 ${field}`}><option value="">Both</option>{trip.travellers.map((n) => <option key={n}>{n}</option>)}</select>
-          </label>
-        </div>
-        <label className="text-sm text-muted">Belongs to
-          <select name="owner" defaultValue={linkTo} className={`mt-1 ${field}`}>
-            <option value="">Nothing in particular</option>
-            {['Bookings', 'Checklist'].map((g) => <optgroup key={g} label={g}>{owners.filter((o) => o.group === g).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>)}
-          </select>
-        </label>
+        <Choice label="Kind" name="kind" defaultValue="Confirmation" options={ENUMS.documentKind.map((k) => ({ value: k, label: k }))} />
+        <Choice label="Whose" name="for" defaultValue="" options={[{ value: '', label: 'Both' }, ...trip.travellers.map((n) => ({ value: n, label: n }))]} />
+        <Choice label="Belongs to" name="owner" variant="list" defaultValue={linkTo} options={[{ value: '', label: 'Nothing in particular' }, ...owners.map((o) => ({ value: o.id, label: o.label, hint: o.group === 'Bookings' ? 'Booking' : 'Checklist' }))]} />
         <label className="text-sm text-muted">Notes
           <input name="notes" autoComplete="off" className={`mt-1 ${field}`} />
         </label>

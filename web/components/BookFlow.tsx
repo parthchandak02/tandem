@@ -11,6 +11,7 @@ import { FlightLinks } from './FlightLinks'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 import { Info } from './Info'
+import { Choice } from './Choice'
 
 export interface BookActions {
   onClaim: (b: Booking, on: boolean) => void
@@ -123,7 +124,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
           <input name="confirmation" aria-label="Confirmation number" placeholder="Confirmation number" defaultValue={booking.confirmation} autoComplete="off" autoFocus className={`${field} font-mono`} />
           <div className="flex gap-2">
             <input name="paid" type="number" inputMode="decimal" step="0.01" min="0" aria-label="Total paid" placeholder="Total paid" className={`${field} min-w-0 flex-1`} />
-            <select name="currency" aria-label="Currency" defaultValue={booking.currency || trip.localCurrency} className="min-h-11 w-24 shrink-0 rounded-xl border-2 border-line bg-card px-2 text-base font-medium text-ink">{[...new Set([trip.homeCurrency, trip.localCurrency, booking.currency].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select>
+            <div className="w-40 shrink-0"><Choice label="Currency" hideLabel name="currency" defaultValue={booking.currency || trip.localCurrency} options={[...new Set([trip.homeCurrency, trip.localCurrency, booking.currency].filter(Boolean))].map((c) => ({ value: c, label: c }))} /></div>
           </div>
           <label className="text-sm text-muted">Free to cancel until
             <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />

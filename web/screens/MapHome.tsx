@@ -10,6 +10,7 @@ import type { Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
+import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
@@ -159,11 +160,7 @@ function SpotCard({ trip, spot, onAdd, onClose }: { trip: Trip; spot: Spot; onAd
         <p className="text-sm font-semibold text-muted">New place</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{spot.name}</h2>
         {spot.detail && <p className="mt-1 font-medium text-muted">{spot.detail}</p>}
-        <label className="mt-4 block text-sm text-muted">Add to
-          <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 font-medium text-ink">
-            {trip.days.map((d) => <option key={d.id} value={d.day}>Day {d.day}, {d.title}</option>)}
-          </select>
-        </label>
+        <div className="mt-4"><Choice label="Add to" value={String(day)} onChange={(v) => setDay(Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button onClick={onClose} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Not now</button>
           <button onClick={() => onAdd(day)} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Add to the plan</button>
@@ -487,9 +484,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
           <ModeSwitch mode={mode} onMode={onMode} />
           <BasemapMenu value={style} hasKey={!!linz} onPick={(b) => { setBasemap(b); setStyle(b) }} />
           {trips.length > 1 && (
-            <select aria-label="Trip" value={trip.id} onChange={(e) => onTrip(e.target.value)} className="glass shadow-card min-h-9 max-w-48 rounded-full border-0 px-3 text-[13px] font-bold text-ink">
-              {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <div className="glass shadow-card w-56 rounded-2xl"><Choice label="Trip" hideLabel variant="list" value={trip.id} onChange={onTrip} options={trips.map((t) => ({ value: t.id, label: t.name }))} /></div>
           )}
           {/* Once the map is saved there is nothing to say here; its status lives in the profile. */}
           {(!offline?.saved || share !== null || panel) && (
