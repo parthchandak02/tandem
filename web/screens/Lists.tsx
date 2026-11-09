@@ -47,11 +47,17 @@ const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-x
 const heading = 'font-hand mb-1 px-1 text-teal'
 const row = 'border-b-2 border-dashed border-line last:border-b-0'
 
-function Option({ trip, stay, who, canChoose, actions }: { trip: Trip; stay: Stay; who: string; canChoose: boolean; actions: ListActions }) {
+function Option({ trip, stay, who, canChoose, actions, isPlan = false }: { trip: Trip; stay: Stay; who: string; canChoose: boolean; actions: ListActions; isPlan?: boolean }) {
   const total = stayCost(stay)
   const liked = stay.votes.includes(who)
+  const booking = trip.bookings.find((b) => b.id === stay.bookingId)
   return (
     <article aria-label={stay.place} className={`${card} flex flex-col p-4`}>
+      {isPlan && (booking?.booked ? (
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] text-on-teal"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
+      ) : (
+        <p className="mb-2"><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span></p>
+      ))}
       <h3 className="text-lg leading-snug font-extrabold">{stay.place}</h3>
       <p className="mt-0.5 text-sm font-semibold text-muted">{[stay.type, stay.rating].filter(Boolean).join(', ')}</p>
       <p className="mt-2 text-[15px] font-bold">
@@ -61,6 +67,7 @@ function Option({ trip, stay, who, canChoose, actions }: { trip: Trip; stay: Sta
       {stay.tip && <p className="mt-1 text-sm leading-snug text-muted">{stay.tip}</p>}
       {stay.votes.length > 0 && <p className="mt-2 text-sm font-semibold text-teal">Liked by {stay.votes.join(' and ')}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
+        {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 w-full rounded-xl bg-hot px-4 text-sm font-bold text-white">Book this stay</button>}
         {canChoose && <button onClick={() => actions.onChoose(stay)} className="press min-h-11 rounded-xl bg-hot px-4 text-sm font-bold text-white">Use this stay</button>}
         <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-teal bg-teal text-on-teal' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
         {stay.placeId && <button onClick={() => actions.onShow(stay.placeId)} aria-label={`Show ${stay.place} on the map`} className={`${small} w-11 px-0`}><Icon name="pin" size={18} /></button>}
@@ -81,7 +88,7 @@ function Stop({ trip, choice, who, actions }: { trip: Trip; choice: StayChoice; 
         <p className="text-sm font-semibold text-muted">{dayLabel(choice.checkIn)}, {choice.nights} night{choice.nights === 1 ? '' : 's'}{choice.booked ? ', booked' : ''}</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {choice.plan && <Option trip={trip} stay={choice.plan} who={who} canChoose={false} actions={actions} />}
+        {choice.plan && <Option trip={trip} stay={choice.plan} who={who} canChoose={false} actions={actions} isPlan />}
         {open && others.map((s) => <Option key={s.id} trip={trip} stay={s} who={who} canChoose={!choice.booked} actions={actions} />)}
       </div>
       {others.length > 0 && !choice.booked && (
@@ -122,7 +129,7 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
     <li className={row}>
       <div className="flex items-stretch">
         <Tick done={booking.booked} label={booking.what} onTick={tick} />
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
+        <button onClick={() => (booking.booked ? setOpen(!open) : actions.onBookFlow(booking.id))} aria-expanded={booking.booked ? open : undefined} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
           <span className="block text-base leading-snug font-semibold">{booking.what}</span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-muted">
             <BookingTag tag={tag} />

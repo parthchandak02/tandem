@@ -103,6 +103,18 @@ check('it moves on to the next one', (await flow.locator('article h3').textConte
 check('and says it was booked', await flow.getByText(/Booked Return flights/).isVisible())
 await flow.getByRole('button', { name: 'Close' }).click()
 
+// Stays say whether they're booked, and book from right there.
+await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Stays`)
+await page.waitForTimeout(600)
+const kyoto = page.getByRole('article', { name: 'Hotel Kyoto Sample' })
+check('a stay says it is not booked yet', await kyoto.getByText('Not booked yet').isVisible())
+await kyoto.getByRole('button', { name: 'Book this stay' }).click()
+const stayFlow = page.getByRole('dialog', { name: 'Book next' })
+check('Book this stay opens Book next on that stay', (await stayFlow.locator('article h3').textContent()) === 'Hotel Kyoto Sample')
+await page.screenshot({ path: `${out}/stay-book.png` })
+await stayFlow.getByRole('button', { name: 'Close' }).click()
+await page.screenshot({ path: `${out}/stays.png` })
+
 // Documents
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Docs`)
 check('the sample document is listed', await page.getByRole('button', { name: /Hotel Kyoto confirmation/ }).isVisible())

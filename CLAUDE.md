@@ -22,6 +22,8 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
    loading shimmer or the weather animation while waiting. Never a silent button.
 7. **Signifiers.** Things you can tap look tappable. 44 pt minimum targets. Don't hide the
    only way to do something behind a gesture.
+   Anything that gets booked shows its state (Booked or Not booked yet) and a Book action
+   wherever it appears, not only on the Bookings tab. Checkboxes show a faint tick.
 8. **Nothing covers content.** Floating buttons step aside on scroll; nothing sits in iOS's
    top blur band (see `--edge` in styles.css).
 9. **Honest data.** Never present a guess as fact: typical weather says Typical, estimates
