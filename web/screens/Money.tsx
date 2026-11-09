@@ -37,30 +37,48 @@ function Key({ parts, usd }: { parts: Record<Part, number>; usd: (n: number) => 
   )
 }
 
-function Line({ line, showDay, usd }: { line: CostLine; showDay: boolean; usd: (n: number) => string }) {
-  return (
-    <li className="flex items-center gap-3 py-2">
+export type OpenRef = (ref: CostLine['ref']) => void
+
+/** One cost: what it's for, its price, and a tap to open the plan, stay or booking it pays for. */
+function Line({ line, sub, usd, onOpen }: { line: CostLine; sub: string; usd: (n: number) => string; onOpen: OpenRef }) {
+  const opens = line.ref.type !== 'extra'
+  const body = (
+    <>
       <span className={`size-3 shrink-0 rounded-full border-2 ${line.state === 'todo' ? 'bg-card' : ''}`} style={{ borderColor: COLOURS[line.state], background: line.state === 'todo' ? undefined : COLOURS[line.state] }} />
-      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{line.label}</span>{showDay && line.day !== null && <span className="block text-[12px] font-medium text-muted">Day {line.day}</span>}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{line.label}</span>{sub && <span className="block truncate text-[12px] font-medium text-muted">{sub}</span>}</span>
       <span className="shrink-0 font-semibold tabular-nums">{usd(Math.round(line.home))}</span>
+    </>
+  )
+  return (
+    <li className="flex items-center border-b border-line/60 last:border-b-0">
+      {opens ? (
+        <button onClick={() => onOpen(line.ref)} aria-label={`${line.label}, ${usd(Math.round(line.home))}, ${WORDS[line.state].toLowerCase()}. Open`} className="press flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-1 text-left">{body}</button>
+      ) : (
+        <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-1">{body}</div>
+      )}
+      {line.link ? (
+        <a href={line.link} target="_blank" rel="noreferrer" aria-label={`Open the booking site for ${line.label}`} className="press -mr-1 flex size-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={17} /></a>
+      ) : <span className="w-2 shrink-0" />}
     </li>
   )
 }
 
-function Row({ bucket, people, usd, showDay }: { bucket: Bucket; people: number; usd: (n: number) => string; showDay: boolean }) {
-  const [open, setOpen] = useState(false)
+function Row({ bucket, people, usd, view, onOpen }: { bucket: Bucket; people: number; usd: (n: number) => string; view: string; onOpen: OpenRef }) {
+  // Items show from the start: the point of this page is seeing what each dollar is for.
+  const [open, setOpen] = useState(true)
+  const sub = (l: CostLine) => view === 'group' ? (l.day === null ? 'Before the trip' : `Day ${l.day}`) : l.group
   return (
     <li className="border-b-2 border-dashed border-line last:border-b-0">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="press grid w-full grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3 text-left">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${bucket.label}, ${usd(bucket.total)}. ${open ? 'Hide' : 'Show'} items`} className="press grid w-full grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3 text-left">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0"><span className="block font-semibold">{bucket.label}</span>{bucket.hint && <span className="block truncate text-[13px] font-medium text-muted">{bucket.hint}</span>}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><span className={`shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`}><Icon name="chevron" size={18} /></span><span className="min-w-0"><span className="block font-semibold">{bucket.label}</span>{bucket.hint && <span className="block truncate text-[13px] font-medium text-muted">{bucket.hint}</span>}</span></span>
           <span className="shrink-0 text-right"><span className="block font-bold tabular-nums">{usd(bucket.total)}</span>{people > 1 && <span className="block text-[12px] font-medium text-muted tabular-nums">{usd(Math.round(bucket.total / people))} each</span>}</span>
         </span>
         <Split parts={bucket} total={bucket.total} height="h-2" />
       </button>
       {open && (
-        <ul className="enter mx-4 mb-3 rounded-xl bg-paper px-3">
-          {[...bucket.lines].sort((a, b) => b.home - a.home).map((l) => <Line key={l.id} line={l} showDay={showDay} usd={usd} />)}
+        <ul className="mx-4 mb-3 rounded-xl bg-paper px-3">
+          {[...bucket.lines].sort((a, b) => (a.day ?? -1) - (b.day ?? -1) || b.home - a.home).map((l) => <Line key={l.id} line={l} sub={sub(l)} usd={usd} onOpen={onOpen} />)}
         </ul>
       )}
     </li>
@@ -69,7 +87,7 @@ function Row({ bucket, people, usd, showDay }: { bucket: Bucket; people: number;
 
 const VIEW_KEY = 'moneyView'
 
-export function Money({ trip, now, onLog, onDelete }: { trip: Trip; now: number; onLog: () => void; onDelete: (e: Expense) => void }) {
+export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now: number; onLog: () => void; onDelete: (e: Expense) => void; onOpen: OpenRef }) {
   const usd = (n: number) => fmt(n, trip.homeCurrency)
   const { lines, unpriced, optional } = costLines(trip)
   const total = summarise(trip, lines, localDate(now, trip.timeZone))
@@ -82,7 +100,7 @@ export function Money({ trip, now, onLog, onDelete }: { trip: Trip; now: number;
   const buckets = view === 'day' ? byDay(trip, lines) : byGroup(lines)
   return (
     <main className="pt-safe scroller h-full">
-      <div className="mx-auto grid max-w-5xl gap-5 px-4 pb-28 md:px-6 md:pb-8">
+      <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-5 px-4 pb-28 md:px-6 md:pb-8">
         <header className="pt-4">
           <h1 className="text-[44px] leading-none font-extrabold tracking-tight">Money</h1>
         </header>
@@ -99,7 +117,7 @@ export function Money({ trip, now, onLog, onDelete }: { trip: Trip; now: number;
               {unpriced.length > 0 && (
                 <>
                   <button onClick={() => setShowUnpriced(!showUnpriced)} aria-expanded={showUnpriced} className="press flex items-center gap-2 text-left text-hot"><Icon name="info" size={16} />{unpriced.length === 1 ? '1 thing has no price yet' : `${unpriced.length} things have no price yet`}, so the plan costs more than this</button>
-                  {showUnpriced && <ul className="enter ml-6 list-disc pl-4 font-medium text-muted">{unpriced.map((u) => <li key={u.id}>{u.label}</li>)}</ul>}
+                  {showUnpriced && <ul className="enter ml-6 grid gap-0.5">{unpriced.map((u) => <li key={u.id}><button onClick={() => onOpen(u.ref)} className="press flex min-h-9 items-center gap-1.5 text-left font-semibold text-teal">{u.label}<Icon name="arrow" size={14} /></button></li>)}</ul>}
                 </>
               )}
               {optional > 0 && <p className="text-muted">+{usd(optional)} if you add the optional plans</p>}
@@ -116,7 +134,7 @@ export function Money({ trip, now, onLog, onDelete }: { trip: Trip; now: number;
           <div className="w-56"><Choice label="Show by" hideLabel value={view} onChange={(v) => { setView(v); localStorage.setItem(VIEW_KEY, v) }} options={[{ value: 'group', label: 'By group' }, { value: 'day', label: 'By day' }]} /></div>
         </div>
         <ul aria-label="Where it goes" className="shadow-card -mt-3 rounded-card bg-card">
-          {buckets.map((b) => <Row key={b.key} bucket={b} people={people} usd={usd} showDay={view === 'group'} />)}
+          {buckets.map((b) => <Row key={`${view}-${b.key}`} bucket={b} people={people} usd={usd} view={view} onOpen={onOpen} />)}
         </ul>
 
         <button onClick={onLog} className="press min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Log spending</button>

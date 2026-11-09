@@ -24,9 +24,7 @@ for (const [name, viewport, scheme, now, hash] of shots) {
   await page.waitForTimeout(2500)
   await page.screenshot({ path: `${out}/${name}.png` })
   if (name === 'phone-money-dark') {
-    await page.getByRole('button', { name: /^Stays/ }).click()
-    await page.waitForTimeout(400)
-    await page.screenshot({ path: `${out}/phone-money-dark-open.png` })
+    await page.screenshot({ path: `${out}/phone-money-dark-open.png`, fullPage: true })
     await page.getByRole('radio', { name: 'By day' }).click()
     await page.waitForTimeout(400)
     await page.screenshot({ path: `${out}/phone-money-dark-days.png`, fullPage: true })
