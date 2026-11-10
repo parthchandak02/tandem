@@ -11,3 +11,14 @@ local/*
 !local/.gitkeep
 
 data/
+
+# Databases, uploads, logs and session files stay local
+*.sqlite
+*.sqlite-*
+*.db
+uploads/
+logs/
+*.pem
+*.key
+token*.json
+session*.json
