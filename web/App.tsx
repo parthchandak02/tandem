@@ -285,7 +285,10 @@ export function App() {
     onTick: tick,
     onEdit: edit,
     onSwap: swap,
-    onBooked: (b) => void setCell(doc, 'Bookings', b.id, 'Booked', b.booked ? 'FALSE' : 'TRUE'),
+    onBooked: (b) => change(b.booked ? `${b.what}: not booked` : `Booked ${b.what}`, [
+      { tab: 'Bookings', rowId: b.id, column: 'Booked', value: b.booked ? 'FALSE' : 'TRUE' },
+      { tab: 'Bookings', rowId: b.id, column: 'Booked by', value: b.booked ? '' : who },
+    ]),
     onChecklist: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
     places,
     onNewPin: (item, lat, lng) => newPlace(item, lat, lng, item.plan, 'You'),
@@ -353,6 +356,7 @@ export function App() {
       void setCell(doc, 'Bookings', b.id, 'Started by', on ? who : '')
       void setCell(doc, 'Bookings', b.id, 'Started at', on ? new Date(now).toISOString() : '')
     },
+    onUnbook: (b) => actions.onBooked(b),
     onBooked: (b, cells) => change(`Booked ${b.what}`, Object.entries(cells).map(([column, value]) => ({ tab: 'Bookings' as const, rowId: b.id, column, value }))),
     onDoc: setDocOpen,
     onAddDoc: (bookingId) => setAddDoc({ linkTo: bookingId }),
@@ -433,7 +437,7 @@ export function App() {
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
+          {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}

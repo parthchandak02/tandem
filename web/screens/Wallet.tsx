@@ -1,6 +1,6 @@
 // Everything to show at a counter, kept on the phone so it works with no signal.
 import { useState } from 'react'
-import type { Trip, TripDocument } from '../../shared/trip'
+import type { Booking, Trip, TripDocument } from '../../shared/trip'
 import { docsFor } from '../../shared/documents'
 import { DocLinks } from '../components/Documents'
 import { passes, type Pass } from '../../shared/wallet'
@@ -24,7 +24,7 @@ function Code({ value }: { value: string }) {
   )
 }
 
-function Ticket({ pass, docs, onConfirm, onDoc }: { pass: Pass; docs: TripDocument[]; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void }) {
+function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pass; docs: TripDocument[]; booking?: Booking; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onBooked: (b: Booking) => void }) {
   return (
     <article aria-label={pass.title} className={`ticket rounded-card bg-card px-5 py-4 ${pass.booked ? '' : 'opacity-75'}`}>
       <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{pass.kind}</span><span>{pass.booked ? 'Booked' : 'Not booked yet'}</span></p>
@@ -41,11 +41,12 @@ function Ticket({ pass, docs, onConfirm, onDoc }: { pass: Pass; docs: TripDocume
       )}
       {docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={onDoc} /></div>}
       {pass.link && <a href={pass.link} target="_blank" rel="noreferrer" className="press mt-2 flex min-h-9 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="link" size={18} />Open booking</a>}
+      {booking?.booked && <button onClick={() => onBooked(booking)} className="press mt-1 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="undo" size={18} />Undo booking</button>}
     </article>
   )
 }
 
-export function Wallet({ trip, onConfirm, onDoc, onAddDoc }: { trip: Trip; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onAddDoc: () => void }) {
+export function Wallet({ trip, onConfirm, onDoc, onAddDoc, onBooked }: { trip: Trip; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onAddDoc: () => void; onBooked: (b: Booking) => void }) {
   const all = passes(trip)
   const onPass = (p: Pass) => docsFor(trip, ...[p.bookingId, p.id].filter(Boolean))
   const shown = new Set(all.flatMap((p) => onPass(p).map((d) => d.id)))
@@ -59,7 +60,7 @@ export function Wallet({ trip, onConfirm, onDoc, onAddDoc }: { trip: Trip; onCon
           <p className="font-hand mt-2 text-teal">{booked} of {all.length} booked, all saved for no signal</p>
         </header>
         <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} onConfirm={onConfirm} onDoc={onDoc} />)}
+          {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} booking={trip.bookings.find((b) => b.id === p.bookingId)} onConfirm={onConfirm} onDoc={onDoc} onBooked={onBooked} />)}
         </div>
         <section aria-label="Documents" className="mt-6">
           <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button onClick={onAddDoc} className="press min-h-10 font-bold">Add</button></h2>

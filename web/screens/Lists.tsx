@@ -68,6 +68,7 @@ function Option({ trip, stay, who, canChoose, actions, isPlan = false }: { trip:
       {stay.votes.length > 0 && <p className="mt-2 text-sm font-semibold text-teal">Liked by {stay.votes.join(' and ')}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
         {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 w-full rounded-xl bg-hot px-4 text-sm font-bold text-white">Book this stay</button>}
+        {isPlan && booking?.booked && <button onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
         {canChoose && <button onClick={() => actions.onChoose(stay)} className="press min-h-11 rounded-xl bg-hot px-4 text-sm font-bold text-white">Use this stay</button>}
         <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-teal bg-teal text-on-teal' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
         {stay.placeId && <button onClick={() => actions.onShow(stay.placeId)} aria-label={`Show ${stay.place} on the map`} className={`${small} w-11 px-0`}><Icon name="pin" size={18} /></button>}
@@ -144,6 +145,7 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
           {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
           {booking.cancelBy && <p className="text-sm font-semibold">Free to cancel until {dayLabel(booking.cancelBy)}</p>}
           {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={`${small} border-hot bg-hot text-white`}>Book this now</button>}
+          {booking.booked && <button onClick={() => actions.onBooked(booking)} className={`${small} justify-self-start`}><Icon name="undo" size={16} />Undo booking</button>}
           <label className="text-sm text-muted">
             Confirmation number
             <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
