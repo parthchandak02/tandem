@@ -29,6 +29,7 @@ const PATHS: Record<string, string> = {
   copy: 'M9 9h11v11H9V9ZM5 15V4h11',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   chevron: 'm6 9 6 6 6-6',
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01',
   // One per kind of plan, for the day timeline.

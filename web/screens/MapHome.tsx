@@ -6,7 +6,7 @@ import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLab
 import { dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
 import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
-import type { Day, Item, Place, Trip } from '../../shared/trip'
+import type { Booking, Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
 import { ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
@@ -99,7 +99,7 @@ function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: 
 
 
 /** What a tapped road or flight is: where it goes, how long, and what to do about it. */
-function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Lines; leg: LegTap; onClose: () => void; onDay: (day: number) => void }) {
+function LegCard({ trip, lines, leg, onClose, onDay, onBooked }: { trip: Trip; lines: Lines; leg: LegTap; onClose: () => void; onDay: (day: number) => void; onBooked: (b: Booking) => void }) {
   const button = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold'
   let body: React.ReactNode = null
   if (leg.kind === 'drive') {
@@ -135,6 +135,7 @@ function LegCard({ trip, lines, leg, onClose, onDay }: { trip: Trip; lines: Line
           const search = booking ? flightSearch(trip, bookingFlights(trip, booking.id)) : flightSearch(trip, [f])
           return search && !booking?.booked ? <div className="mt-3"><FlightLinks search={search} /></div> : null
         })()}
+        {booking?.booked && <button onClick={() => onBooked(booking)} className={`${button} mt-3 w-full`}><Icon name="undo" size={18} />Undo booking</button>}
         <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
           <a href="#Lists/Bookings" onClick={onClose} className={button}>Booking</a>
           <a href="#Lists/Flights" onClick={onClose} className={button}>All flights</a>
@@ -553,7 +554,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       )}
 
       {spot && spotOpen && <SpotCard trip={trip} spot={spot} onClose={() => { setSpotOpen(false); onSpotDone() }} onAdd={(day) => { setSpotOpen(false); actions.onAddSpot(spot, day); onSpotDone() }} />}
-      {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }} />}
+      {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }} onBooked={actions.onBooked} />}
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
       {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={mode === 'trip'} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />}
     </div>

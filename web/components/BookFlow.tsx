@@ -16,6 +16,8 @@ import { Choice } from './Choice'
 export interface BookActions {
   onClaim: (b: Booking, on: boolean) => void
   onBooked: (b: Booking, cells: Record<string, string>) => void
+  /** Puts a booked row back to not booked, for a slip of the finger or a cancelled booking. */
+  onUnbook: (b: Booking) => void
   onDoc: (d: TripDocument) => void
   onAddDoc: (bookingId: string) => void
 }
@@ -98,7 +100,12 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
 
       {ctx.documents.length > 0 && <DocLinks docs={ctx.documents} onOpen={actions.onDoc} />}
 
-      {!booking.booked && !saving ? (
+      {booking.booked && !saving ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => setSaving(true)} className={`${btn} border-2 border-line text-sm`}>Edit details</button>
+          <button onClick={() => actions.onUnbook(booking)} className={`${btn} border-2 border-line text-sm`}><Icon name="undo" size={16} />Undo booking</button>
+        </div>
+      ) : !saving ? (
         <button onClick={() => setSaving(true)} className={`${btn} border-2 border-teal text-teal`}><Icon name="check" size={18} />I booked it</button>
       ) : (
         <form

@@ -69,6 +69,24 @@ for (let i = 0; i < 20 && !saved; i++) {
 }
 check('ticking a booking asks for its confirmation', saved, JSON.stringify((await doc()).tabs.Bookings.map((r) => [r.Booked, r.Confirmation])))
 
+// A slip of the finger, or a cancelled booking: it can always go back to not booked, long after the toast.
+await page.waitForTimeout(5500)
+await page.getByRole('button', { name: 'Undo booking' }).first().click()
+let unbooked = false
+for (let i = 0; i < 20 && !unbooked; i++) {
+  await page.waitForTimeout(250)
+  const r = (await doc()).tabs.Bookings.find((x) => x.Confirmation === 'TAN123')
+  unbooked = r?.Booked === 'FALSE' && !r['Booked by']
+}
+check('a booking can be undone after the toast has gone', unbooked)
+await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+let rebooked = false
+for (let i = 0; i < 20 && !rebooked; i++) {
+  await page.waitForTimeout(250)
+  rebooked = (await doc()).tabs.Bookings.some((r) => r.Confirmation === 'TAN123' && r.Booked === 'TRUE')
+}
+check('and that undo can itself be undone', rebooked)
+
 await page.getByRole('link', { name: /^Checklist/ }).click()
 const before = (await doc()).tabs.Checklist.length
 await page.getByLabel('New checklist item').fill('Pack hiking boots')

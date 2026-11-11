@@ -4,9 +4,16 @@
 set -e
 cd "$(dirname "$0")/.."
 # The server runs as a system service since 8 Nov 2026; before that it was a login agent.
-PLIST=/Library/LaunchDaemons/com.parth.tandem-server.plist
-[ -f "$PLIST" ] || PLIST="$HOME/Library/LaunchAgents/com.parth.tandem-server.plist"
-NODE_BIN=$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$PLIST")
+# On the VPS (since 9 Nov 2026) systemd runs /usr/local/bin/node; on the Mac it was launchd.
+if [ -x /usr/libexec/PlistBuddy ]; then
+  PLIST=/Library/LaunchDaemons/com.parth.tandem-server.plist
+  [ -f "$PLIST" ] || PLIST="$HOME/Library/LaunchAgents/com.parth.tandem-server.plist"
+  NODE_BIN=$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$PLIST")
+else
+  NODE_BIN=$(systemctl show -p ExecStart --value tandem-server | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
+  [ -n "$NODE_BIN" ] || NODE_BIN=/usr/local/bin/node
+  NODE_BIN=$(readlink -f "$NODE_BIN") # /usr/local/bin/node is a link; npm lives beside the real one
+fi
 export PATH="$(dirname "$NODE_BIN"):$PATH"
 PORT=${E2E_PORT:-8896}
 CONNECTOR_PORT=${E2E_CONNECTOR_PORT:-8898}
@@ -15,7 +22,7 @@ for p in $PORT $CONNECTOR_PORT; do
 done
 DATA=$(mktemp -d)
 TANDEM_DATA_DIR=$DATA npx tsx scripts/seed.ts >/dev/null
-TANDEM_JOBS=off TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT TANDEM_CONNECTOR_PASSPHRASE= npx tsx server/main.ts >"$DATA/server.log" 2>&1 &
+TANDEM_JOBS=off TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT TANDEM_CONNECTOR_PASSPHRASE= node --import tsx server/main.ts >"$DATA/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$DATA"' EXIT
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf 127.0.0.1:$PORT/api/health >/dev/null && break; sleep 1; done
