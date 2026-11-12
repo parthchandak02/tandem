@@ -63,7 +63,7 @@ function useSpots(trip: Trip, query: string): Hit[] {
 
 function Row({ hit, query, active, onPick }: { hit: Hit; query: string; active: boolean; onPick: () => void }) {
   return (
-    <button data-hit={hit.key} onClick={onPick} aria-current={active ? 'true' : undefined} className={`press flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left ${active ? 'bg-paper' : ''}`}>
+    <button data-hit={hit.key} onClick={onPick} aria-current={active ? 'true' : undefined} className={`press flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left ${active ? 'bg-paper' : ''}`}>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-line text-teal"><Icon name={iconFor(hit)} size={18} /></span>
       <span className="min-w-0 flex-1">
         <span className="block leading-snug font-semibold"><Marked text={hit.title} query={query} /></span>
@@ -129,7 +129,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
   return (
     <div role="dialog" aria-modal="true" aria-label="Search" className={`enter ${frame}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className={panel} onKeyDown={onKey}>
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 p-3">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-(--gutter) py-3">
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border-2 border-line bg-card px-3 focus-within:border-teal">
             <span className="text-muted"><Icon name="search" size={18} /></span>
             <input
@@ -143,7 +143,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
           <button onClick={onClose} aria-label="Close" className="press flex size-12 shrink-0 items-center justify-center"><Icon name="close" size={22} /></button>
         </div>
         {groups.length > 1 && (
-          <div role="radiogroup" aria-label="Show" className="pager mx-auto flex w-full max-w-2xl shrink-0 gap-2 overflow-x-auto px-3 pb-2">
+          <div role="radiogroup" aria-label="Show" className="pager mx-auto flex w-full max-w-2xl shrink-0 gap-2 overflow-x-auto px-(--gutter) pb-2">
             {[null, ...groups].map((g) => (
               <button key={g ?? 'all'} role="radio" aria-checked={only === g} onClick={() => setOnly(g)} className={`press flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-bold ${only === g ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
                 {g && <Icon name={GROUP_ICON[g] ?? 'flag'} size={14} />}{g ?? 'All'}
@@ -152,7 +152,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
             ))}
           </div>
         )}
-        <div ref={list} id="search-results" className="scroller pb-safe mx-auto min-h-0 w-full max-w-2xl flex-1 px-3 pb-6">
+        <div ref={list} id="search-results" className="scroller pb-safe mx-auto min-h-0 w-full max-w-2xl flex-1 px-(--gutter) pb-6">
           {query.trim() && !all.length && <p className="px-2 pt-6 text-center font-medium text-muted">Nothing found for "{query.trim()}"</p>}
           {!query.trim() && (recent.length ? (
             <section aria-label="Recent" className="pt-2">
