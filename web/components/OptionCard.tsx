@@ -105,7 +105,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
   const site = siteOf(link)
   const [logo, setLogo] = useState(true)
   return (
-    <article aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] ${pick ? 'ring-2 ring-sun' : ''}`}>
+    <article data-row={rowId} aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] ${pick ? 'ring-2 ring-sun' : ''}`}>
       <div className="relative">
         <Gallery tripId={tripId} rowId={rowId} kind={kind} research={research} name={name} />
         <span className="absolute top-2 left-2 inline-flex h-7 items-center gap-1 rounded-full bg-card/90 px-2.5 text-[12px] font-bold text-ink backdrop-blur">

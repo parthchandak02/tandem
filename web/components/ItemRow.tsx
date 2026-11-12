@@ -10,7 +10,7 @@ import { daysUntil } from '../../shared/time'
 import { planState, type PlanState } from '../../shared/status'
 import { Icon } from './Icon'
 
-const KIND_ICON: Record<string, string> = {
+export const PLAN_ICON: Record<string, string> = {
   Flight: 'plane', Drive: 'car', Meal: 'meal', Hike: 'hike', Stay: 'stays', Activity: 'flag', 'Free time': 'cup', Alternative: 'swap',
 }
 
@@ -44,7 +44,7 @@ export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: (
   const state = planState(trip, item)
   return (
     <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] -m-1 rounded-full p-1">
-      <StateCircle state={state} icon={KIND_ICON[item.kind] ?? 'flag'} />
+      <StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} />
     </button>
   )
 }

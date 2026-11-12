@@ -80,7 +80,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places, visible }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places, visible, jump = null, onJumped }: {
   onOrder: (items: Item[]) => void
   places: PlaceActions
   trip: TripData
@@ -90,6 +90,9 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
   onAdd: (day: Day, plan: string) => void
   onSwap: (item: Item) => void
   visible: boolean
+  /** A day to turn to, from search. */
+  jump?: number | null
+  onJumped?: () => void
 }) {
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
@@ -121,6 +124,20 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
     const el = pager.current
     if (el) el.scrollTo({ left: pageWidth(el) * i, behavior: 'smooth' })
   }
+
+  // Search turns straight to a day. It waits a frame so it lands after the tab's own placement.
+  useEffect(() => {
+    if (jump === null || !visible) return
+    const i = trip.days.findIndex((d) => d.day === jump)
+    if (i < 0) return onJumped?.()
+    setIndex(i)
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = pager.current
+      if (el) el.scrollLeft = pageWidth(el) * i
+      onJumped?.()
+    }))
+    return () => cancelAnimationFrame(frame)
+  }, [jump, visible]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main className="pt-safe @container flex h-full flex-col">
