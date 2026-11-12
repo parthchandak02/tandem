@@ -62,6 +62,19 @@ export interface Booking extends Audit {
   /** Someone said they're booking this now, so the other person doesn't book it twice. */
   startedBy: string
   startedAt: string
+  kind: string
+  why: string
+  rating: string
+  research: Research
+}
+/** What helps choose between options. Pros and cons are short phrases; reviews is one sentence. */
+export interface Research {
+  photos: string[]
+  photoCredit: string
+  pros: string[]
+  cons: string[]
+  reviewCount: number | null
+  reviews: string
 }
 export interface Stay extends Audit {
   id: string
@@ -82,6 +95,12 @@ export interface Stay extends Audit {
   bookingId: string
   placeId: string
   votes: string[]
+  kind: string
+  amenities: string[]
+  cancelBy: string
+  /** True or false when known; null when nobody has checked. */
+  refundable: boolean | null
+  research: Research
 }
 export interface Flight extends Audit {
   id: string
@@ -185,6 +204,15 @@ export interface Trip {
 
 const gone = (r: Row) => toBool(r.Deleted)
 const live = (r: Row) => !gone(r)
+const phrases = (s: string | undefined) => (s ?? '').split('|').map((x) => x.trim()).filter(Boolean)
+const research = (r: Row): Research => ({
+  photos: (r.Photos ?? '').split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+  photoCredit: r['Photo credit'] ?? '',
+  pros: phrases(r.Pros),
+  cons: phrases(r.Cons),
+  reviewCount: toNumber(r['Review count']),
+  reviews: r.Reviews ?? '',
+})
 const audit = (r: Row): Audit => ({ updatedAt: r['Updated at'] ?? '', updatedBy: r['Updated by'] ?? '' })
 const list = (s: string | undefined) => (s ?? '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean)
 const dayNum = (s: string | undefined) => {
@@ -271,6 +299,10 @@ export function parseTrip(doc: TripDoc): Trip {
       bookedBy: r['Booked by'] ?? '',
       startedBy: r['Started by'] ?? '',
       startedAt: r['Started at'] ?? '',
+      kind: r.Kind ?? '',
+      why: r.Why ?? '',
+      rating: r.Rating ?? '',
+      research: research(r),
     })),
     stays: t.Stays.filter(live).map((r) => ({
       ...audit(r),
@@ -292,6 +324,11 @@ export function parseTrip(doc: TripDoc): Trip {
       bookingId: r['Booking ID'] ?? '',
       placeId: r['Place ID'] ?? '',
       votes: parseList(r.Votes ?? ''),
+      kind: r.Kind ?? '',
+      amenities: (r.Amenities ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+      cancelBy: toIsoDate(r['Cancel by']),
+      refundable: (r.Refundable ?? '').trim() === '' ? null : toBool(r.Refundable),
+      research: research(r),
     })),
     flights: t.Flights.filter(live).map((r) => ({
       ...audit(r),

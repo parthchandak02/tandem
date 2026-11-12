@@ -3,7 +3,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { tripLegs, type Leg, type Lines } from '../shared/map'
+import { optionLegs, tripLegs, type Leg, type Lines } from '../shared/map'
 import { parseTrip, type Place } from '../shared/trip'
 import type { Store } from './store'
 
@@ -76,7 +76,8 @@ export class LineBuilder {
     try {
       const before = JSON.parse(this.read(tripId)?.body ?? '{}') as Saved
       const next: Saved = {}
-      for (const { key, from, to } of tripLegs(parseTrip(doc))) {
+      const trip = parseTrip(doc)
+      for (const { key, from, to } of [...tripLegs(trip), ...optionLegs(trip)]) {
         if (next[key]) continue
         const old = before[key]
         if (old && old.from === spot(from) && old.to === spot(to)) {

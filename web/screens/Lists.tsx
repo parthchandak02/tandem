@@ -13,7 +13,11 @@ import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
 import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
-import { bookingQueue, deadlineTag, groupedBookings } from '../../shared/booking'
+import { bookingGroup, bookingQueue, deadlineTag, groupedBookings } from '../../shared/booking'
+import { driveTime, optionLegs, type Lines } from '../../shared/map'
+import { Chip, OptionCard, OptionRow } from '../components/OptionCard'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../lib/db'
 import { money } from '../../shared/money'
 import { BookingTag } from '../components/BookingTag'
 import { Progress } from '../components/Progress'
@@ -47,79 +51,91 @@ const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-x
 const heading = 'font-hand mb-1 px-1 text-teal'
 const row = 'border-b-2 border-dashed border-line last:border-b-0'
 
-function Option({ trip, stay, who, canChoose, actions, isPlan = false }: { trip: Trip; stay: Stay; who: string; canChoose: boolean; actions: ListActions; isPlan?: boolean }) {
+const daysWord = (n: number) => `${n} night${n === 1 ? '' : 's'}`
+
+function StayStatus({ trip, stay }: { trip: Trip; stay: Stay }) {
+  const booking = trip.bookings.find((b) => b.id === stay.bookingId)
+  if (booking?.booked) return <p className="flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
+  return <p><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span></p>
+}
+
+function cancelChip(cancelBy: string, refundable: boolean | null) {
+  if (cancelBy) return <Chip icon="calendar" tone="good">Free cancel to {dayLabel(cancelBy)}</Chip>
+  if (refundable === true) return <Chip icon="undo" tone="good">Free cancel</Chip>
+  if (refundable === false) return <Chip icon="undo" tone="warn">Non-refundable</Chip>
+  return null
+}
+
+function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }: { trip: Trip; stay: Stay; who: string; lines: Lines; canChoose: boolean; actions: ListActions; isPlan?: boolean }) {
   const total = stayCost(stay)
   const liked = stay.votes.includes(who)
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
+  const leg = optionLegs(trip).find((l) => l.stayId === stay.id)
+  const drive = leg && lines[leg.key]
   return (
-    <article aria-label={stay.place} className={`${card} flex flex-col p-4`}>
-      {isPlan && (booking?.booked ? (
-        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] text-on-teal"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
-      ) : (
-        <p className="mb-2"><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span></p>
-      ))}
-      <h3 className="text-lg leading-snug font-extrabold">{stay.place}</h3>
-      <p className="mt-0.5 text-sm font-semibold text-muted">{[stay.type, stay.rating].filter(Boolean).join(', ')}</p>
-      <p className="mt-2 text-[15px] font-bold">
-        <Amount trip={trip} amount={total} currency={stay.currency} /> <span className="font-medium text-muted">total</span>
-      </p>
-      {stay.why && <p className="mt-2 text-[15px] leading-snug">{stay.why}</p>}
-      {stay.tip && <p className="mt-1 text-sm leading-snug text-muted">{stay.tip}</p>}
-      {stay.votes.length > 0 && <p className="mt-2 text-sm font-semibold text-teal">Liked by {stay.votes.join(' and ')}</p>}
-      <div className="mt-auto flex flex-wrap gap-2 pt-3">
+    <OptionCard
+      tripId={trip.id} rowId={stay.id} name={stay.place} kind={stay.kind} link={stay.link} research={stay.research} rating={stay.rating}
+      why={stay.why} amenities={stay.amenities} tip={stay.tip} pick={isPlan}
+      status={isPlan ? <StayStatus trip={trip} stay={stay} /> : undefined}
+      chips={<>
+        {total ? <Chip label="Total price"><Amount trip={trip} amount={total} currency={stay.currency} /></Chip> : <Chip>Price by quote</Chip>}
+        {cancelChip(stay.cancelBy, stay.refundable)}
+        {drive && leg && <Chip icon="car" label={`${driveTime(drive.minutes)} drive to ${leg.to.name}`}>{driveTime(drive.minutes)} to {leg.to.name}</Chip>}
+        {stay.votes.length > 0 && <Chip icon="check" tone="good">{stay.votes.join(' and ')}</Chip>}
+      </>}
+      actions={<>
         {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 w-full rounded-xl bg-hot px-4 text-sm font-bold text-white">Book this stay</button>}
         {isPlan && booking?.booked && <button onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
         {canChoose && <button onClick={() => actions.onChoose(stay)} className="press min-h-11 rounded-xl bg-hot px-4 text-sm font-bold text-white">Use this stay</button>}
-        <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-teal bg-teal text-on-teal' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
+        <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-ok bg-ok text-on-ok' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
         {stay.placeId && <button onClick={() => actions.onShow(stay.placeId)} aria-label={`Show ${stay.place} on the map`} className={`${small} w-11 px-0`}><Icon name="pin" size={18} /></button>}
-        {stay.link && <a href={stay.link} target="_blank" rel="noreferrer" aria-label={`Open ${stay.place}`} className={`${small} w-11 px-0`}><Icon name="link" size={18} /></a>}
-      </div>
-    </article>
+      </>}
+    />
   )
 }
 
-function Stop({ trip, choice, who, actions }: { trip: Trip; choice: StayChoice; who: string; actions: ListActions }) {
-  const [open, setOpen] = useState(false)
-  const others = choice.options.filter((s) => s.id !== choice.plan?.id)
-  const liked = others.find((s) => s.votes.length > 0)
+function Stop({ trip, choice, who, lines, actions }: { trip: Trip; choice: StayChoice; who: string; lines: Lines; actions: ListActions }) {
+  // The pick first, then what someone liked, then the rest.
+  const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length)
   return (
-    <section aria-label={choice.base}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-        <h2 className="text-2xl font-extrabold tracking-tight">{choice.base}</h2>
-        <p className="text-sm font-semibold text-muted">{dayLabel(choice.checkIn)}, {choice.nights} night{choice.nights === 1 ? '' : 's'}{choice.booked ? ', booked' : ''}</p>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {choice.plan && <Option trip={trip} stay={choice.plan} who={who} canChoose={false} actions={actions} isPlan />}
-        {open && others.map((s) => <Option key={s.id} trip={trip} stay={s} who={who} canChoose={!choice.booked} actions={actions} />)}
-      </div>
-      {others.length > 0 && !choice.booked && (
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="press mt-1 min-h-11 px-1 text-sm font-bold text-teal">
-          {open ? 'Hide other options' : `${others.length} other option${others.length === 1 ? '' : 's'}${liked ? `, ${liked.votes.join(' and ')} liked one` : ''}`}
-        </button>
-      )}
-    </section>
+    <OptionRow label={choice.base} title={choice.base} note={`${dayLabel(choice.checkIn)}, ${daysWord(choice.nights)}${choice.booked ? ', booked' : others.length ? `, ${others.length + (choice.plan ? 1 : 0)} options` : ''}`}>
+      {choice.plan && <StayCard trip={trip} stay={choice.plan} who={who} lines={lines} canChoose={false} actions={actions} isPlan />}
+      {others.map((s) => <StayCard key={s.id} trip={trip} stay={s} who={who} lines={lines} canChoose={!choice.booked} actions={actions} />)}
+    </OptionRow>
   )
 }
 
 function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
   const stops = stayChoices(trip)
   const booked = stops.filter((c) => c.booked).length
+  const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
+  const lines = stored?.lines ?? {}
   return (
-    <div className="grid gap-7">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
       <Progress done={booked} total={stops.length} label={`${booked} of ${stops.length} stays booked`} />
-      {stops.map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} actions={actions} />)}
+      {stops.map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} />)}
     </div>
   )
 }
 
-function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions }) {
+/** A booking for a stay borrows that stay's photos and research. */
+function bookingView(trip: Trip, b: Booking) {
+  const stay = trip.stays.find((s) => s.bookingId === b.id)
+  const research = b.research.photos.length || !stay ? b.research : { ...stay.research, ...(b.research.pros.length ? { pros: b.research.pros, cons: b.research.cons } : {}) }
+  const kind = b.kind || (stay ? stay.kind || 'Stay' : bookingGroup(trip, b) === 'Flights' ? 'Flight' : bookingGroup(trip, b) === 'Car' ? 'Car' : bookingGroup(trip, b) === 'Dining' ? 'Dining' : '')
+  return { research, kind, why: b.why || stay?.why || '', rating: b.rating || stay?.rating || '' }
+}
+
+function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions }) {
   const [open, setOpen] = useState(false)
   const search = flightSearch(trip, bookingFlights(trip, booking.id))
   const [people] = usePeople()
   const codes = codesFor(people, booking.what)
   const docs = docsFor(trip, booking.id)
   const tag = deadlineTag(booking, today, now)
-  const tick = () => {
+  const view = bookingView(trip, booking)
+  // Marking it booked opens the details, so the confirmation number can go straight in.
+  const mark = () => {
     if (!booking.booked) {
       setOpen(true)
       onJustBooked()
@@ -127,30 +143,29 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
     actions.onBooked(booking)
   }
   return (
-    <li className={row}>
-      <div className="flex items-stretch">
-        <Tick done={booking.booked} label={booking.what} onTick={tick} />
-        <button onClick={() => (booking.booked ? setOpen(!open) : actions.onBookFlow(booking.id))} aria-expanded={booking.booked ? open : undefined} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">
-          <span className="block text-base leading-snug font-semibold">{booking.what}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-muted">
-            <BookingTag tag={tag} />
-            {booking.booked && booking.confirmation && <span className="font-mono text-ink">{booking.confirmation}</span>}
-            {booking.booked && booking.bookedBy && <span>by {booking.bookedBy}</span>}
-            {booking.costTotal ? <span>{money(trip, booking.costTotal, booking.currency).main}</span> : null}
-          </span>
-        </button>
-      </div>
+    <OptionCard
+      tripId={trip.id} rowId={booking.id} name={booking.what} kind={view.kind} link={booking.link} research={view.research} rating={view.rating} why={view.why}
+      status={booking.booked
+        ? <p className="flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
+        : <p className="flex flex-wrap items-center gap-2"><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span><BookingTag tag={tag} /></p>}
+      chips={<>
+        {booking.costTotal ? <Chip label="Cost"><Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></Chip> : null}
+        {booking.cancelBy && <Chip icon="calendar" tone="good">Free cancel to {dayLabel(booking.cancelBy)}</Chip>}
+        {booking.forWhen && <Chip icon="calendar">{booking.forWhen}</Chip>}
+      </>}
+      actions={<>
+        {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 flex-1 rounded-xl bg-hot px-4 text-sm font-bold text-white">Book</button>}
+        <button onClick={mark} aria-pressed={booking.booked} aria-label={booking.booked ? undefined : `Mark booked: ${booking.what}`} className={`${small} ${booking.booked ? '' : 'border-ok text-ok'}`}><Icon name={booking.booked ? 'undo' : 'check'} size={16} />{booking.booked ? 'Undo booking' : 'Mark booked'}</button>
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className={`${small} w-11 px-0`} aria-label={open ? 'Hide details' : 'Details'}><span className={open ? 'rotate-180' : ''}><Icon name="chevron" size={18} /></span></button>
+      </>}
+    >
       {open && (
-        <div className="grid gap-2 px-4 pb-4 pl-12">
+        <div className="grid gap-2 border-t-2 border-dashed border-line pt-3">
           {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
-          {booking.cancelBy && <p className="text-sm font-semibold">Free to cancel until {dayLabel(booking.cancelBy)}</p>}
-          {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={`${small} border-hot bg-hot text-white`}>Book this now</button>}
-          {booking.booked && <button onClick={() => actions.onBooked(booking)} className={`${small} justify-self-start`}><Icon name="undo" size={16} />Undo booking</button>}
           <label className="text-sm text-muted">
             Confirmation number
             <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
           </label>
-          {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" className={small}><Icon name="link" size={16} />Open booking site</a>}
           {search && <FlightLinks search={search} />}
           <DocLinks docs={docs} onOpen={actions.onDoc} />
           <button onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 justify-self-start text-sm font-bold text-teal">Add a document</button>
@@ -159,7 +174,7 @@ function BookingRow({ trip, booking, today, now, onJustBooked, actions }: { trip
           ))}
         </div>
       )}
-    </li>
+    </OptionCard>
   )
 }
 
@@ -171,19 +186,18 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
   const settled = (b: Booking) => b.booked && !justBooked.includes(b.id)
   const groups = groupedBookings(trip).map((g) => ({ ...g, bookings: [...g.bookings].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')) }))
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <div className="lg:col-span-2"><Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} /></div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+      <Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} />
       {left > 0 && (
-        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white lg:col-span-2">
+        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white">
           <span>Book next, one at a time</span>
           <Icon name="arrow" size={22} />
         </button>
       )}
       {groups.map(({ group, bookings, booked }) => (
-        <section key={group} aria-label={group}>
-          <h2 className={`${heading} flex items-baseline justify-between`}>{group}<span className="text-[13px] font-semibold text-muted">{booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}</span></h2>
-          <ul className={card}>{bookings.map((b) => <BookingRow key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}</ul>
-        </section>
+        <OptionRow key={group} label={group} title={group} note={booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}>
+          {bookings.map((b) => <BookingCard key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}
+        </OptionRow>
       ))}
     </div>
   )

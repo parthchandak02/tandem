@@ -10,7 +10,7 @@ import { OAuth } from './oauth'
 import type { Store } from './store'
 import { createTools } from './tools'
 
-export function createConnector({ store, lines, weather, push, passphrase, issuer, authFile }: { store: Store; lines?: LineBuilder; weather?: WeatherService; push?: PushService; passphrase: string; issuer: string; authFile: string }) {
+export function createConnector({ store, lines, weather, push, dataDir, passphrase, issuer, authFile }: { store: Store; lines?: LineBuilder; weather?: WeatherService; push?: PushService; dataDir?: string; passphrase: string; issuer: string; authFile: string }) {
   const oauth = new OAuth(issuer, passphrase, authFile)
   const app = new Hono()
   app.route('/', oauth.routes)
@@ -23,7 +23,7 @@ export function createConnector({ store, lines, weather, push, passphrase, issue
     }
     // A fresh server per request: no session state to lose when the Mac restarts.
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
-    await createTools(store, lines, issuer, { weather, push }).connect(transport)
+    await createTools(store, lines, issuer, { weather, push, dataDir }).connect(transport)
     return transport.handleRequest(c.req.raw)
   })
 

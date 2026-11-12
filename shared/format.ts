@@ -32,6 +32,9 @@ export const ID_PREFIX: Record<DataTab, string> = {
 
 const AUDIT = ['Updated at', 'Updated by']
 
+/** What helps choose between options: photos, short pros and cons, and what reviewers say. */
+const OPTION = ['Photos', 'Photo credit', 'Pros', 'Cons', 'Review count', 'Reviews']
+
 export const COLUMNS: Record<DataTab, string[]> = {
   Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Deleted', ...AUDIT],
   Itinerary: [
@@ -41,11 +44,11 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
-    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', 'Deleted', ...AUDIT,
+    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', 'Kind', 'Why', 'Rating', ...OPTION, 'Deleted', ...AUDIT,
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
-    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', 'Votes', 'Deleted', ...AUDIT,
+    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', 'Votes', 'Kind', 'Amenities', 'Cancel by', 'Refundable', ...OPTION, 'Deleted', ...AUDIT,
   ],
   Flights: [
     'ID', 'Flight number', 'Airline', 'From', 'To', 'Depart', 'Arrive', 'Seat', 'Confirmation',
@@ -84,10 +87,12 @@ export const COLUMN_TYPES: Record<string, 'date' | 'time' | 'number' | 'bool' | 
   Total: 'number',
   Amount: 'number',
   Lat: 'number',
+  'Review count': 'number',
   Lng: 'number',
   Checked: 'bool',
   Done: 'bool',
   Booked: 'bool',
+  Refundable: 'bool',
 }
 
 export const ENUMS = {
@@ -101,6 +106,9 @@ export const ENUMS = {
   wishPriority: ['Must', 'Maybe', 'Added', 'Considered', 'Plan cut', 'Skip'],
   inPlan: ['In plan', 'Skip'],
   expenseCategory: ['Food', 'Fuel', 'Activity', 'Stay', 'Transport', 'Fees', 'Shopping', 'Other'],
+  stayKind: ['Hotel', 'Motel', 'Lodge', 'B&B', 'Apartment', 'Holiday home', 'Resort', 'Cruise', 'Glamping', 'Campervan', 'Hut', 'Hostel'],
+  bookingKind: ['Flight', 'Stay', 'Car', 'Boat', 'Cruise', 'Adventure', 'Tour', 'Hot pools', 'Dining', 'Ticket', 'Bike', 'Visa', 'Insurance', 'Other'],
+  amenity: ['Breakfast', 'Kitchen', 'Parking', 'Hot tub', 'Spa', 'View', 'Laundry', 'Wifi', 'Pool', 'Restaurant', 'Fireplace', 'EV charging'],
   documentKind: ['Confirmation', 'Ticket', 'Insurance', 'Visa', 'Itinerary', 'Receipt', 'Map', 'Other'],
 } as const
 

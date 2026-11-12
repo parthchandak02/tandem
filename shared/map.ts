@@ -51,6 +51,19 @@ export function tripLegs(trip: Trip): TripLeg[] {
   })
 }
 
+/** From each stay option to the next morning's first plan, so options can be compared by drive. */
+export interface OptionLeg extends TripLeg { stayId: string }
+export function optionLegs(trip: Trip): OptionLeg[] {
+  const places = new Map(trip.places.map((p) => [p.id, p]))
+  return trip.stays.flatMap((s) => {
+    const from = places.get(s.placeId)
+    const morning = trip.days.find((d) => s.checkIn && d.date > s.checkIn)
+    if (!from || !morning || (s.checkOut && morning.date > s.checkOut)) return []
+    const first = dayItems(trip, morning.day).map((i) => places.get(i.placeId)).find((p) => p && p.id !== from.id)
+    return first ? [{ key: legKey(from, first), day: morning.day, from, to: first, stayId: s.id }] : []
+  })
+}
+
 export type PinState = 'booked' | 'todo' | 'free' | 'optional'
 
 export interface Pin {

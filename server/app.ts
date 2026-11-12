@@ -10,6 +10,8 @@ import { MAP_HOSTS, SHORT_LINK_HOSTS } from '../shared/maplink'
 import { cleanPerson } from '../shared/people'
 import type { PushService } from './push'
 import type { WeatherService } from './weather'
+import { parseTrip } from '../shared/trip'
+import { publicUrl, type GooglePhotos } from './photos'
 
 export interface Services {
   weather?: WeatherService
@@ -17,6 +19,9 @@ export interface Services {
   vapidPublic?: string
   /** Where uploaded documents go, like data/files. */
   filesDir?: string
+  google?: GooglePhotos
+  /** Where site logos are kept once fetched, like data/photos/logos. */
+  logosDir?: string
 }
 
 /** Documents people upload: PDFs and photos of them, nothing that runs. */
@@ -117,6 +122,46 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
   })
 
   // The day's weather, fetched once a day on the Mac mini and shared by both phones.
+  // Live Google photos for an option with none saved. The phone gets addresses on this server only.
+  api.get('/trips/:id/google-photos/:rowId', async (c) => {
+    const google = services.google
+    if (!google?.enabled) return c.json({ photos: [] })
+    const doc = store.getDoc(c.req.param('id'), new Date().toISOString())
+    if (!doc) return c.json({ error: 'not found' }, 404)
+    const trip = parseTrip(doc)
+    const rowId = c.req.param('rowId')
+    const stay = trip.stays.find((s) => s.id === rowId)
+    const booking = trip.bookings.find((b) => b.id === rowId)
+    const placeId = stay?.placeId || trip.items.find((i) => booking?.itemIds.includes(i.id) && i.placeId)?.placeId
+    const place = trip.places.find((p) => p.id === placeId)
+    const name = stay ? `${stay.place} ${stay.base}` : booking ? booking.what.replace(/,.*$/, '') : ''
+    if (!name) return c.json({ photos: [] })
+    try {
+      const found = await google.find(name, place)
+      return c.json({ photos: found.map((p) => ({ src: `/api/google-photo?name=${encodeURIComponent(p.name)}`, credit: `${p.credit} via Google` })) })
+    } catch {
+      return c.json({ photos: [] })
+    }
+  })
+  api.get('/google-photo', async (c) => {
+    const res = await services.google?.media(c.req.query('name') ?? '').catch(() => null)
+    if (!res) return c.json({ error: 'not found' }, 404)
+    return new Response(res.body, { headers: { 'Content-Type': res.headers.get('content-type') ?? 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } })
+  })
+  // The small logo of the site something gets booked on, fetched once and kept.
+  api.get('/logo/:host', async (c) => {
+    const host = c.req.param('host').toLowerCase()
+    if (!/^[a-z0-9.-]{3,100}$/.test(host) || !services.logosDir) return c.json({ error: 'bad host' }, 400)
+    const file = path.join(services.logosDir, `${host}.png`)
+    const send = () => c.body(fs.readFileSync(file), 200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=2592000' })
+    if (fs.existsSync(file)) return send()
+    const url = await publicUrl(`https://www.google.com/s2/favicons?domain=${host}&sz=64`)
+    const res = url ? await fetch(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null) : null
+    if (!res?.ok || !(res.headers.get('content-type') ?? '').startsWith('image/')) return c.json({ error: 'no logo' }, 404)
+    fs.mkdirSync(services.logosDir, { recursive: true })
+    fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()))
+    return send()
+  })
   api.get('/trips/:id/weather', (c) => {
     const w = services.weather?.read(c.req.param('id'))
     if (!w) return c.json({ error: 'not yet' }, 404)
