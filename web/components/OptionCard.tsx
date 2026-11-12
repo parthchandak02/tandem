@@ -154,11 +154,11 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
 export function OptionRow({ title, note, children, label }: { title: ReactNode; note?: ReactNode; children: ReactNode; label: string }) {
   return (
     <section aria-label={label}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
-        <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+        <h2 className="text-xl font-extrabold tracking-tight">{title}</h2>
         {note && <p className="text-sm font-semibold text-muted">{note}</p>}
       </div>
-      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 items-stretch gap-3 overflow-x-auto px-4 pt-1 pb-3 md:-mx-6 md:scroll-px-6 md:px-6">{children}</div>
+      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 items-stretch gap-3 overflow-x-auto px-4 pt-0.5 pb-2 md:-mx-6 md:scroll-px-6 md:px-6">{children}</div>
     </section>
   )
 }
