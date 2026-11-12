@@ -122,7 +122,7 @@ function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListA
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? {}
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Progress done={booked} total={stops.length} label={`${booked} of ${stops.length} stays booked`} />
       {stops.map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} />)}
     </div>
@@ -197,7 +197,7 @@ function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: Li
   const settled = (b: Booking) => b.booked && !justBooked.includes(b.id)
   const groups = groupedBookings(trip).map((g) => ({ ...g, bookings: [...g.bookings].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')) }))
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} />
       {left > 0 && (
         <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white">
