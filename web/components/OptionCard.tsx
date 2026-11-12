@@ -51,13 +51,13 @@ function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowI
     el?.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
   }
   return (
-    <div ref={box} className="relative aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b">
+    <div ref={box} className={`relative w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b ${photos.length || google === null && !saved.length ? 'aspect-[16/9]' : 'h-14'}`}>
       {photos.length > 0 ? (
         <div data-strip onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex size-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" aria-label={`Photos of ${name}`}>
           {photos.map((p, i) => <img key={p.src} src={p.src} alt={i === 0 ? name : ''} loading="lazy" decoding="async" className="size-full shrink-0 snap-center object-cover" />)}
         </div>
       ) : (
-        <div className="flex size-full items-center justify-center text-white/70"><Icon name={KIND_ICON[kind] ?? 'flag'} size={44} /></div>
+        <div className="flex size-full items-center justify-end pr-4 text-white/70"><Icon name={KIND_ICON[kind] ?? 'flag'} size={photos.length || google === null ? 44 : 26} /></div>
       )}
       {photos.length > 1 && (
         <>
