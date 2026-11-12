@@ -195,6 +195,19 @@ export function App() {
     return () => document.removeEventListener('scroll', onScroll, true)
   }, [])
   useEffect(() => setFabAway(false), [tab])
+  // It also steps aside while someone types, so it never sits on a form's own buttons.
+  useEffect(() => {
+    const typing = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) setFabAway(e.type === 'focusin')
+    }
+    document.addEventListener('focusin', typing)
+    document.addEventListener('focusout', typing)
+    return () => {
+      document.removeEventListener('focusin', typing)
+      document.removeEventListener('focusout', typing)
+    }
+  }, [])
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
