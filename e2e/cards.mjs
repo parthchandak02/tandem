@@ -112,6 +112,18 @@ check('search opens the result', true)
 await page.keyboard.press('Escape')
 await page.waitForTimeout(350)
 
+// A stay found by a typo lands on its own card, which flashes; a day opens on that day.
+await page.keyboard.press('/')
+await page.getByLabel('Search this trip').fill('backp inn')
+await page.getByRole('button', { name: /Backup Inn/ }).first().click()
+await page.locator('[data-row="st-0002"].found').waitFor({ timeout: 3000 })
+check('a stay result scrolls to its card', await page.locator('[data-row="st-0002"]').isVisible())
+await page.keyboard.press('Control+k')
+await page.getByLabel('Search this trip').fill('temples tofu')
+await page.keyboard.press('Enter')
+await page.waitForTimeout(800)
+check('a day result opens that day', page.url().endsWith('#Plan') && await page.getByRole('button', { name: /^Day 2,/ }).getAttribute('aria-current') === 'true')
+
 await page.getByRole('button', { name: 'Add something' }).click()
 await page.getByLabel('What', { exact: true }).fill('Sunset walk')
 await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Add', exact: true }).last().click()
