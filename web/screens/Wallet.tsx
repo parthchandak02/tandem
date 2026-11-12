@@ -16,9 +16,9 @@ function Code({ value }: { value: string }) {
         setTimeout(() => setCopied(false), 1500)
       }}
       aria-label={`Copy confirmation ${value}`}
-      className="press mt-2 flex min-h-11 items-center gap-2"
+      className="press mt-1 flex min-h-11 items-center gap-2"
     >
-      <span className="font-mono text-2xl font-medium select-text">{value}</span>
+      <span className="font-mono text-xl font-medium select-text">{value}</span>
       <span className="text-sm font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   )
@@ -26,9 +26,9 @@ function Code({ value }: { value: string }) {
 
 function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pass; docs: TripDocument[]; booking?: Booking; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onBooked: (b: Booking) => void }) {
   return (
-    <article aria-label={pass.title} className={`ticket rounded-card bg-card px-5 py-4 ${pass.booked ? '' : 'opacity-75'}`}>
+    <article aria-label={pass.title} className={`ticket rounded-card bg-card px-4 py-3 ${pass.booked ? '' : 'opacity-75'}`}>
       <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{pass.kind}</span><span>{pass.booked ? 'Booked' : 'Not booked yet'}</span></p>
-      <h2 className="mt-1 text-xl leading-tight font-extrabold tracking-tight">{pass.title}</h2>
+      <h2 className="mt-0.5 text-lg leading-tight font-extrabold tracking-tight">{pass.title}</h2>
       <p className="mt-0.5 text-[15px] font-medium text-muted">{[pass.whenLabel, pass.detail].filter(Boolean).join(', ')}</p>
       {pass.confirmation ? <Code value={pass.confirmation} /> : (
         <input
@@ -54,18 +54,18 @@ export function Wallet({ trip, onConfirm, onDoc, onAddDoc, onBooked }: { trip: T
   const booked = all.filter((p) => p.booked).length
   return (
     <main className="pt-safe scroller h-full">
-      <div className="mx-auto max-w-5xl px-4 pb-28 md:px-6 md:pb-8">
-        <header className="pt-4 pb-5">
-          <h1 className="text-[44px] leading-none font-extrabold tracking-tight">Wallet</h1>
-          <p className="font-hand mt-2 text-teal">{booked} of {all.length} booked, all saved for no signal</p>
+      <div className="px-(--gutter) pb-28 md:pb-6">
+        <header className="pt-3 pb-3">
+          <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Wallet</h1>
+          <p className="font-hand mt-0.5 text-teal">{booked} of {all.length} booked, all saved for no signal</p>
         </header>
-        <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} booking={trip.bookings.find((b) => b.id === p.bookingId)} onConfirm={onConfirm} onDoc={onDoc} onBooked={onBooked} />)}
         </div>
-        <section aria-label="Documents" className="mt-6">
-          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button onClick={onAddDoc} className="press min-h-10 font-bold">Add</button></h2>
-          {others.length ? <div className="shadow-card rounded-card bg-card p-4"><DocLinks docs={others} onOpen={onDoc} /></div> : (
-            <p className="rounded-card bg-card px-4 py-4 text-sm leading-snug text-muted">{trip.documents.length ? 'Every document is on its ticket above.' : 'Insurance, visas and anything else worth having at a counter. Add a Google Drive link or upload a PDF.'}</p>
+        <section aria-label="Documents" className="mt-5 max-w-3xl">
+          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button onClick={onAddDoc} className="press min-h-11 px-1 font-bold">Add</button></h2>
+          {others.length ? <div className="shadow-card rounded-card bg-card p-3"><DocLinks docs={others} onOpen={onDoc} /></div> : (
+            <p className="rounded-card bg-card px-4 py-3 text-sm leading-snug text-muted">{trip.documents.length ? 'Every document is on its ticket above.' : 'Insurance, visas and anything else worth having at a counter. Add a Google Drive link or upload a PDF.'}</p>
           )}
         </section>
       </div>

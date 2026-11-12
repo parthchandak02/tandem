@@ -59,7 +59,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
             <ul className="shadow-card rounded-card bg-card">
               {hits.filter((h) => h.group === group).map((h) => (
                 <li key={h.key} className="border-b-2 border-dashed border-line last:border-b-0">
-                  <button onClick={() => onPick(h)} className="press min-h-14 w-full px-4 py-2.5 text-left">
+                  <button onClick={() => onPick(h)} className="press min-h-12 w-full px-3.5 py-2 text-left">
                     <span className="block leading-snug font-semibold">{h.title}</span>
                     <span className="block text-[13px] font-semibold text-muted">{h.note}</span>
                   </button>

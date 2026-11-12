@@ -218,7 +218,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
   const categories = [...new Set(trip.checklist.map((c) => c.category))]
   const left = trip.checklist.filter((c) => !c.done).length
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
       <form
         className="flex gap-2 lg:col-span-2"
         onSubmit={(e) => {
@@ -229,9 +229,9 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
           form.reset()
         }}
       >
-        <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-line bg-card px-3 font-medium text-ink" />
-        <div className="w-36 shrink-0"><Choice label="Category" hideLabel name="category" variant="list" defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} /></div>
-        <button aria-label="Add to the list" className="press flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hot text-2xl font-bold text-white">+</button>
+        <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-line bg-card px-3 font-medium text-ink" />
+        <div className="w-36 shrink-0 sm:w-44"><Choice label="Category" hideLabel name="category" variant="list" defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} /></div>
+        <button aria-label="Add to the list" className="press flex size-11 shrink-0 items-center justify-center rounded-xl bg-hot text-white"><Icon name="plus" size={20} /></button>
       </form>
       <div className="lg:col-span-2"><Progress done={trip.checklist.length - left} total={trip.checklist.length} label={left ? `${trip.checklist.length - left} of ${trip.checklist.length} done` : 'All done'} /></div>
       {categories.map((category) => (
@@ -241,8 +241,8 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
             {trip.checklist.filter((c) => c.category === category).map((c) => (
               <li key={c.id} className={`flex items-stretch ${row}`}>
                 <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
-                <div className="min-h-14 min-w-0 flex-1 py-3 pr-4">
-                  <p className={`text-base leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
+                <div className="min-h-12 min-w-0 flex-1 py-2.5 pr-2">
+                  <p className={`text-[15px] leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
                   {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
                 </div>
                 {c.link && <a href={c.link} target="_blank" rel="noreferrer" aria-label={`Open the link for ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={18} /></a>}
@@ -260,14 +260,14 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
   const skipped = trip.wishlist.filter((w) => w.inPlan !== 'In plan')
   const planned = trip.wishlist.filter((w) => w.inPlan === 'In plan')
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
       {skipped.length > 0 && (
         <section aria-label="Not in the plan">
           <h2 className={heading}>Not in the plan</h2>
           <ul className={card}>
             {skipped.map((w) => (
-              <li key={w.id} className={`px-4 py-3 ${row}`}>
-                <p className="text-base leading-snug font-semibold">{w.wish}</p>
+              <li key={w.id} className={`px-3.5 py-2.5 ${row}`}>
+                <p className="text-[15px] leading-snug font-semibold">{w.wish}</p>
                 {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
                 <div className="mt-2"><Choice label={`Add ${w.wish} to a day`} hideLabel value="" placeholder="Add to a day" onChange={(v) => actions.onIdeaToDay(w, Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
               </li>
@@ -279,8 +279,8 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
         <h2 className={heading}>In the plan</h2>
         <ul className={card}>
           {planned.map((w) => (
-            <li key={w.id} className={`px-4 py-3 ${row}`}>
-              <p className="text-base leading-snug font-semibold">{w.wish}</p>
+            <li key={w.id} className={`px-3.5 py-2.5 ${row}`}>
+              <p className="text-[15px] leading-snug font-semibold">{w.wish}</p>
               {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
             </li>
           ))}
@@ -296,7 +296,7 @@ function Checks({ problems, actions }: { problems: Problem[]; actions: ListActio
     <ul className={`${card} max-w-3xl`}>
       {problems.map((p, n) => (
         <li key={`${p.rule}-${n}`} className={row}>
-          <button onClick={() => actions.onProblem(p)} className="press flex min-h-14 w-full items-start gap-3 px-4 py-3 text-left">
+          <button onClick={() => actions.onProblem(p)} className="press flex min-h-12 w-full items-start gap-3 px-3.5 py-2.5 text-left">
             <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${p.level === 'error' ? 'bg-hot' : 'bg-sun'}`} />
             <span className="min-w-0"><span className="block leading-snug font-semibold">{p.message}</span><span className="block text-[13px] font-semibold text-muted">{p.level === 'error' ? 'Needs fixing' : 'Worth a look'}</span></span>
           </button>
@@ -311,7 +311,7 @@ function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
   return (
     <ul className={`${card} max-w-2xl`}>
       {trip.deleted.map((d) => (
-        <li key={d.id} className={`flex items-center justify-between gap-3 px-4 py-3 ${row}`}>
+        <li key={d.id} className={`flex items-center justify-between gap-3 px-3.5 py-2 ${row}`}>
           <div className="min-w-0"><p className="leading-snug font-semibold">{d.label}</p><p className="text-[13px] font-semibold text-muted">{d.from}</p></div>
           <button onClick={() => actions.onRestore(d)} className={small}>Restore</button>
         </li>
@@ -322,14 +322,14 @@ function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
 
 function Flights({ trip }: { trip: Trip }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {trip.flights.map((f) => (
-        <article key={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-5 py-4">
+        <article key={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-4 py-3">
           <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{f.flightNumber}, {f.airline}</span><span>{f.seat ? `Seat ${f.seat}` : ''}</span></p>
-          <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
-          <p className="mt-1 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart, f.from)}</p>
+          <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
+          <p className="mt-0.5 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart, f.from)}</p>
           <p className="text-[15px] font-medium text-muted">Lands {flightTime(f.arrive, f.to)}</p>
-          {flightSearch(trip, [f]) && <div className="mt-3"><FlightLinks search={flightSearch(trip, [f])!} /></div>}
+          {flightSearch(trip, [f]) && <div className="mt-2"><FlightLinks search={flightSearch(trip, [f])!} /></div>}
         </article>
       ))}
     </div>
@@ -352,11 +352,11 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
   const shown = SEGMENTS.filter((s) => s !== 'Deleted' || trip.deleted.length > 0 || segment === 'Deleted')
   return (
     <main className="pt-safe scroller h-full">
-      <div className="mx-auto max-w-7xl px-4 pb-28 md:px-6 md:pb-8">
-        <h1 className="pt-4 text-[44px] leading-none font-extrabold tracking-tight">To do</h1>
-        <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-4 flex gap-1.5 overflow-x-auto bg-paper px-4 py-3 md:mx-0 md:px-0">
+      <div className="px-(--gutter) pb-28 md:pb-6">
+        <h1 className="pt-3 text-[30px] leading-tight font-extrabold tracking-tight">To do</h1>
+        <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-(--gutter) mb-1 flex gap-1.5 overflow-x-auto bg-paper px-(--gutter) py-1.5">
           {shown.map((s) => (
-            <a key={s} href={`#Lists/${s}`} aria-current={s === segment ? 'page' : undefined} className={`press flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${s === segment ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
+            <a key={s} href={`#Lists/${s}`} aria-current={s === segment ? 'page' : undefined} className={`press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${s === segment ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
               {s}<span className="opacity-70">{counts[s]}</span>
             </a>
           ))}

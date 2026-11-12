@@ -37,10 +37,10 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
           if (kind === 'Checklist') actions.onChecklist(data.Task.trim(), data.Category)
           onClose()
         }}
-        className="sheet pb-safe mx-auto grid w-full max-w-xl gap-3 rounded-t-sheet bg-card px-5 pt-4 pb-5 md:rounded-sheet"
+        className="sheet pb-safe mx-auto grid w-full max-w-xl gap-2.5 rounded-t-sheet bg-card px-4 pt-2.5 pb-4 md:rounded-sheet md:px-5"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-extrabold tracking-tight">Add</h2>
+          <h2 className="text-xl font-extrabold tracking-tight">Add</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
