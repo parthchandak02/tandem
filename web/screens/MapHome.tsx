@@ -30,7 +30,7 @@ export interface MapActions extends TodayActions {
 const NO_LINES: Lines = {}
 const NAV = 54
 const NEW_PIN = 'new'
-const SIDE = 424 // Room the docked panel takes on a wide screen.
+const SIDE = 404 // Room the docked panel takes on a wide screen.
 
 function useWide() {
   const [wide, setWide] = useState(() => matchMedia('(min-width: 768px)').matches)
@@ -74,7 +74,7 @@ const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 
 function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: MapState; basic: boolean; share: number | null; error: string; onSave: () => void; onClose: () => void }) {
   return (
-    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+var(--edge)+56px)] right-3 left-3 z-20 rounded-card p-4 md:right-auto md:left-[424px] md:w-96">
+    <div role="dialog" aria-label="Offline map" className="enter glass shadow-card absolute top-[calc(env(safe-area-inset-top)+var(--edge)+56px)] right-3 left-3 z-20 rounded-card p-4 md:right-auto md:left-[404px] md:w-96">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-extrabold">Offline map</h2>
         <button onClick={onClose} aria-label="Close" className="press -mt-2 -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
@@ -240,16 +240,16 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
   const drive = useMemo(() => tripLegs(trip).filter((l) => l.day === day.day).reduce((sum, l) => sum + (lines[l.key]?.minutes ?? 0), 0), [trip, lines, day.day])
   return (
     <section data-day={day.day} aria-label={`Day ${day.day}`} className="shadow-card overflow-hidden rounded-card bg-card">
-      <div className="relative flex h-32 flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b text-white">
+      <div className="relative flex h-24 flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b text-white">
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
-        <div className="relative px-4 pb-2.5">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">Day {day.day}, {dayLabel(day.date)}<DayWeather date={day.date} note={day.weather} /></p>
-          <h3 className="text-[24px] leading-tight font-semibold">{day.title}</h3>
+        <div className="relative px-3.5 pb-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] font-semibold">Day {day.day}, {dayLabel(day.date)}<DayWeather date={day.date} note={day.weather} /></p>
+          <h3 className="text-[20px] leading-tight font-semibold">{day.title}</h3>
         </div>
       </div>
       {drive > 0 && (
-        <p className="px-4 pt-2.5 text-[13px] font-semibold text-muted">
+        <p className="px-3.5 pt-2 text-[13px] font-semibold text-muted">
           {drive > 0 ? `${countdown(drive * 60_000).replace('in ', '')} on the road` : ''}
 
         </p>
@@ -257,7 +257,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
       {items.length > 0 ? (
         <ul><DoneFold trip={trip} items={items.filter((i) => i.done)} zone={trip.timeZone} onOpen={onOpen} onTick={onTick} />{items.filter((i) => !i.done).map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>
       ) : (
-        <p className="px-4 py-3 font-medium text-muted">Nothing planned yet.</p>
+        <p className="px-3.5 py-2.5 font-medium text-muted">Nothing planned yet.</p>
       )}
     </section>
   )
@@ -268,8 +268,8 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
   const booked = trip.bookings.filter((b) => b.booked).length
   const total = trip.bookings.length
   return (
-    <div className="px-5">
-      <p className="font-display text-[26px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[28px] font-bold text-teal">to go</span></> : trip.name}</p>
+    <div className="px-4">
+      <p className="font-display text-[24px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[24px] font-bold text-teal">to go</span></> : trip.name}</p>
       <div className="mt-2 flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
         <p className="text-sm font-semibold text-muted">{booked} of {total} booked</p>
@@ -281,11 +281,11 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
 function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; onOpen: (i: Item) => void; onTick: (i: Item) => void }) {
   const view = todayView(trip, now)
   const item = view.now ?? view.next
-  if (view.phase === 'before') return <div className="px-5"><p className="text-[22px] leading-tight font-extrabold">Trip starts {dayLabel(trip.startDate)}</p></div>
-  if (!item) return <div className="px-5"><p className="text-[22px] leading-tight font-extrabold">{view.phase === 'after' ? 'Trip finished' : 'Nothing else today'}</p></div>
+  if (view.phase === 'before') return <div className="px-4"><p className="text-[22px] leading-tight font-extrabold">Trip starts {dayLabel(trip.startDate)}</p></div>
+  if (!item) return <div className="px-4"><p className="text-[22px] leading-tight font-extrabold">{view.phase === 'after' ? 'Trip finished' : 'Nothing else today'}</p></div>
   const label = view.now ? 'Now' : `Next, ${view.nextAt ? countdown(view.nextAt - now) : ''}`
   return (
-    <div className="px-5">
+    <div className="px-4">
       <button onClick={() => onOpen(item)} className="press block w-full text-left">
         <span className="block text-sm font-bold text-hot">{label}</span>
         <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{item.plan}</span>
@@ -479,7 +479,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
     <div ref={root} className="relative h-full overflow-hidden">
       <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 56, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} onLeg={setLeg} basemap={style} linzKey={linz} />
 
-      <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[412px]">
+      <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[392px]">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
           <ModeSwitch mode={mode} onMode={onMode} />
           <BasemapMenu value={style} hasKey={!!linz} onPick={(b) => { setBasemap(b); setStyle(b) }} />
@@ -514,13 +514,13 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       ) : (
         <div
           ref={sheet}
-          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] md:top-3 md:right-auto md:bottom-3 md:left-3 md:mx-0 md:w-[400px] md:max-w-none md:rounded-sheet"
+          className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] md:top-3 md:right-auto md:bottom-3 md:left-3 md:mx-0 md:w-[380px] md:max-w-none md:rounded-sheet"
           style={wide ? undefined : { height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
         >
-          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2 md:pt-4">
-            <div className="flex justify-center pt-2.5 pb-2 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
+          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2 md:pt-3">
+            <div className="flex justify-center pt-2 pb-1.5 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
             {mode === 'plan' ? <PlanHeader trip={trip} now={now} /> : <TripHeader trip={trip} now={now} onOpen={setOpen} onTick={actions.onTick} />}
-            <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2.5 flex touch-pan-x gap-1.5 overflow-x-auto px-5">
+            <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4">
               <button onClick={() => showDay(null)} aria-pressed={activeDay === null && !world} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null && !world ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
               {arcs.length > 0 && <button onClick={() => showDay(null, true)} aria-pressed={world && activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${world && activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>Flights</button>}
               {trip.days.map((d) => (
@@ -528,16 +528,16 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
               ))}
             </div>
           </div>
-          <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-4 pt-2" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
+          <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-3 pt-1" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
             {/* An inner grid, because a height-limited grid would squash the cards instead of scrolling. */}
-            <div className="grid gap-4">
+            <div className="grid gap-3">
             {mode === 'plan' ? (
               <ToDo trip={trip} now={now} actions={actions} />
             ) : (
               <>
                 {view.rest.length > 0 && (
                   <section>
-                    <h3 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h3>
+                    <h3 className="font-hand mb-1 px-1 text-[24px] leading-none text-teal">Later today</h3>
                     <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
                   </section>
                 )}
@@ -545,7 +545,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
                 {todayRow && trip.days.find((d) => d.day === todayRow.day + 1) && <TomorrowCard trip={trip} day={trip.days.find((d) => d.day === todayRow.day + 1)!} onOpen={setOpen} />}
               </>
             )}
-            <h3 className="font-hand -mb-2 px-1 text-[28px] leading-none text-teal">The journey</h3>
+            <h3 className="font-hand -mb-1.5 px-1 text-[24px] leading-none text-teal">The journey</h3>
             <TimelineKey />
             {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} />)}
             </div>

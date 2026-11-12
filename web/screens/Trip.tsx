@@ -24,21 +24,22 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => 
         if (text.trim()) onAdd(day, text.trim())
         setText('')
       }}
-      className="mt-3 flex gap-2"
+      className="mt-2 flex gap-2"
     >
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Add something to this day"
         aria-label={`Add something to Day ${day.day}`}
-        className="min-h-12 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-line bg-transparent px-4 font-medium text-ink placeholder:text-muted"
+        className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-line bg-transparent px-3.5 font-medium text-ink placeholder:text-muted"
       />
-      {text.trim() && <button className="press min-h-12 rounded-2xl bg-hot px-5 font-bold text-white">Add</button>}
+      {text.trim() && <button className="press min-h-11 rounded-2xl bg-hot px-4 font-bold text-white">Add</button>}
     </form>
   )
 }
 
-/** One day fills a phone; a wide screen shows days side by side as columns. */
+/** One day fills a phone; wider panes show days side by side as columns (two from 600 px, three
+ * from 960, four from 1380), sized from the pane itself so they always fit with no part column. */
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
 function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
@@ -54,16 +55,16 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
   const left = items.filter((i) => !i.done)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   return (
-    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28 md:w-[400px] md:snap-start md:pb-6" aria-label={`Day ${day.day}`}>
-      <div className="relative mb-3 flex h-40 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
+    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
+      <div className="relative mb-2 flex h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
         {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
-        <div className="relative px-4 pb-3">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+        <div className="relative px-3.5 pb-2.5">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold">
             Day {day.day}, {dayLabel(day.date)}
             <DayWeather date={day.date} note={day.weather} />
           </p>
-          <h1 className="text-[26px] leading-tight font-semibold">{day.title}</h1>
+          <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
         </div>
       </div>
       {items.length > 0 ? (
@@ -122,9 +123,9 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
   }
 
   return (
-    <main className="pt-safe flex h-full flex-col">
-      <p className="h-11 shrink-0 truncate pr-52 pl-5 text-[15px] leading-[44px] font-bold">{trip.name}</p>
-      <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-4 pt-1 pb-3">
+    <main className="pt-safe @container flex h-full flex-col">
+      <p className="h-11 shrink-0 truncate pr-52 pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
+      <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
         {trip.days.map((d, i) => {
           const energy = dayEnergy(trip, d.day)
           return (
@@ -133,19 +134,19 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
               onClick={() => go(i)}
               aria-current={i === index ? 'true' : undefined}
               aria-label={`Day ${d.day}, ${dayLabel(d.date)}${energy ? `, ${energy}` : ''}`}
-              className="press relative size-[60px] shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
+              className="press relative size-[52px] shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
               style={{ outline: i === index ? `3px solid ${RING[energy] ?? 'var(--sun)'}` : 'none', outlineOffset: 2 }}
             >
               {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
               <span className="absolute inset-0 bg-black/40" />
-              <span className="relative block text-xl leading-6 font-extrabold">{d.day}</span>
+              <span className="relative block text-lg leading-5 font-extrabold">{d.day}</span>
               <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
               {energy === 'Hard' && <span className="absolute top-1 right-1 size-2 rounded-full bg-hot ring-1 ring-white" />}
             </button>
           )
         })}
       </div>
-      <div className="shrink-0 px-4 pb-2"><TimelineKey bigDay /></div>
+      <div className="shrink-0 px-3 pb-2 @min-[600px]:px-5"><TimelineKey bigDay /></div>
       <div
         ref={pager}
         data-day-pager
@@ -153,7 +154,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
           const el = e.currentTarget
           if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / pageWidth(el)))
         }}
-        className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
+        className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d) => (
           <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} />
