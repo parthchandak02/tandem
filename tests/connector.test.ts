@@ -133,7 +133,7 @@ describe('tools', () => {
     const place = (await call(t, 'add_place', { trip_id: 'japan', name: 'Gion', lat: 35.0037, lng: 135.7788, kind: 'Town' })).result.content![0].text
     const stay = (await call(t, 'add_stay', { trip_id: 'japan', base: 'Kyoto', place: 'Hotel Gion', check_in: '2028-03-01', check_out: '2028-03-03', pick: 'Pick', place_id: place })).result.content![0].text
     await call(t, 'update_day', { trip_id: 'japan', day: 1, title: 'Temples', night_at: stay })
-    await call(t, 'add_item', { trip_id: 'japan', day: 1, plan: 'Walk Gion', start: '10:00', place_id: place })
+    await call(t, 'add_item', { trip_id: 'japan', day: 1, optional: false, plan: 'Walk Gion', start: '10:00', place_id: place })
     const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'japan' })).result.content![0].text)
     expect(trip.days).toHaveLength(3)
     expect(trip.days[1].title).toBe('Temples')
@@ -141,6 +141,24 @@ describe('tools', () => {
     expect(trip.items[0].date).toBe('2028-03-02')
     expect(trip.items[0].updatedAt).toBeUndefined()
     expect(store.getDoc('japan', 'x')!.tabs.Itinerary[0]['Updated by']).toBe('Claude')
+  })
+  it('adds optional plans only when told, and moves them on and off the timeline', async () => {
+    const { access_token: t } = await signIn()
+    const rows = () => store.getDoc('sample', 'x')!.tabs.Itinerary
+    // Claude has to say which; leaving optional out is refused.
+    expect((await call(t, 'add_item', { trip_id: 'sample', day: 2, plan: 'Bamboo grove' })).result.isError).toBe(true)
+    await call(t, 'add_item', { trip_id: 'sample', day: 2, optional: true, plan: 'Bamboo grove', slot: 'Morning' })
+    const id = rows().find((r) => r.Plan === 'Bamboo grove')!.ID
+    expect(rows().find((r) => r.ID === id)!.Status).toBe('Optional')
+    expect((await call(t, 'add_item', { trip_id: 'sample', day: 2, optional: false, plan: 'X', status: 'Optional' })).result.isError).toBe(true)
+    await call(t, 'update_item', { trip_id: 'sample', item_id: id, optional: false })
+    expect(rows().find((r) => r.ID === id)!.Status).toBe('No booking')
+    await call(t, 'update_item', { trip_id: 'sample', item_id: id, optional: true })
+    expect(rows().find((r) => r.ID === id)!.Status).toBe('Optional')
+    // An optional plan tied to a booking goes onto the timeline as To book.
+    await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-0005', optional: true })
+    await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-0005', optional: false })
+    expect(rows().find((r) => r.ID === 'it-0005')!.Status).toBe('To book')
   })
   it('refuses to replace an existing trip', async () => {
     const { access_token: t } = await signIn()

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
-import { dayItems } from '../shared/time'
+import { plannedStatus, sheetItems } from '../shared/time'
 import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
@@ -265,8 +265,10 @@ export function App() {
       remove('Itinerary', item.id, item.plan)
     } else void setCell(doc, 'Itinerary', item.id, column, value)
   }
-  const add = (day: Day, plan: string) =>
-    added(`Added to Day ${day.day}`, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: 'No booking', Done: 'FALSE' })
+  const add = (day: Day, plan: string, optional = false) =>
+    added(optional ? `Optional on Day ${day.day}` : `Added to Day ${day.day}`, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: optional ? 'Optional' : 'No booking', Done: 'FALSE' })
+  /** Moves an optional plan onto its day's timeline, with an Undo. */
+  const planIn = (item: Item) => change(`${item.plan} added to Day ${item.day}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Status', value: plannedStatus(trip, item) }])
   const addCheck = (task: string, category: string) => added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
   const addSpend = (e: Record<string, string>) => added('Spending logged', 'Expenses', e)
   const newPlace = (item: Item, lat: number, lng: number, name: string, source: string) => {
@@ -299,6 +301,7 @@ export function App() {
   }
   const actions: MapActions = {
     onTick: tick,
+    onPlanIn: planIn,
     onEdit: edit,
     onSwap: swap,
     onBooked: (b) => change(b.booked ? `${b.what}: not booked` : `Booked ${b.what}`, [
@@ -422,8 +425,8 @@ export function App() {
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
       {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
-      {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
-      {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
+      {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
+      {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
         <button onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
@@ -457,7 +460,7 @@ export function App() {
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
-          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}

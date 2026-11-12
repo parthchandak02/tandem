@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { computeBudget } from '../../shared/budget'
 import { directionsUrl } from '../../shared/map'
-import { clock, countdown, dayItems, dayLabel, daysUntil, itemEnd, localDate, todayView, whenLabel } from '../../shared/time'
+import { clock, countdown, dayItems, dayLabel, daysUntil, itemEnd, localDate, todayView, whenLabel, optionalItems, sheetItems } from '../../shared/time'
 import type { Booking, ChecklistItem, Item, Trip } from '../../shared/trip'
+import { OptionalList } from '../components/OptionalList'
 import { Icon } from '../components/Icon'
 import { ItemRow, Tick } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
@@ -22,6 +23,8 @@ import { DayWeather, WeatherChip, WeatherLoading, WeatherPanel } from '../compon
 
 export interface TodayActions {
   onTick: (item: Item) => void
+  /** Moves an optional plan onto its day's timeline. */
+  onPlanIn: (item: Item) => void
   onEdit: Edit
   onSwap: (item: Item) => void
   onBooked: (b: Booking) => void
@@ -205,6 +208,12 @@ export function TomorrowCard({ trip, day, onOpen }: { trip: Trip; day: Day; onOp
           ))}
         </ul>
       ) : <p className="font-medium text-muted">Nothing planned yet.</p>}
+      {optionalItems(trip, day.day).length > 0 && (
+        <button onClick={() => onOpen(optionalItems(trip, day.day)[0])} className="press -mx-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-left text-sm font-semibold text-muted">
+          <span className="size-3 shrink-0 rounded-full border-2 border-dashed border-muted" />
+          <span className="min-w-0 truncate">Optional: {optionalItems(trip, day.day).map((i) => i.plan).join(', ')}</span>
+        </button>
+      )}
       {moving && <p className="border-t-2 border-dashed border-line pt-2.5 text-sm font-semibold">{leaving ? `Check out of ${leaving.place}. ` : ''}Tomorrow night: {moving.place}</p>}
     </section>
   )
@@ -311,10 +320,11 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
           </section>
         )}
 
+        <OptionalList items={optionalItems(trip, day.day)} onOpen={(i) => setOpenId(i.id)} onPlanIn={actions.onPlanIn} />
         {tomorrow && <TomorrowCard trip={trip} day={tomorrow} onOpen={(i) => setOpenId(i.id)} />}
       </div>
       {openId && (
-        <ItemSheet trip={trip} items={dayItems(trip, trip.items.find((i) => i.id === openId)?.day ?? day.day)} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />
+        <ItemSheet trip={trip} items={(() => { const it = trip.items.find((i) => i.id === openId); return it ? sheetItems(trip, it) : [] })()} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />
       )}
     </Screen>
   )

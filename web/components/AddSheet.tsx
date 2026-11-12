@@ -12,7 +12,7 @@ const KINDS: Kind[] = ['Activity', 'Spending', 'Checklist']
 const field = 'mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
 
 export interface AddActions {
-  onActivity: (plan: string, day: number) => void
+  onActivity: (plan: string, day: number, optional: boolean) => void
   onSpending: (cells: Record<string, string>) => void
   onChecklist: (task: string, category: string) => void
 }
@@ -32,7 +32,7 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
         onSubmit={(e) => {
           e.preventDefault()
           const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-          if (kind === 'Activity') actions.onActivity(data.Plan.trim(), Number(data.Day))
+          if (kind === 'Activity') actions.onActivity(data.Plan.trim(), Number(data.Day), data.Where === 'Optional')
           if (kind === 'Spending') actions.onSpending({ ...data, Date: today })
           if (kind === 'Checklist') actions.onChecklist(data.Task.trim(), data.Category)
           onClose()
@@ -50,6 +50,7 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
           <>
             <label className="text-sm text-muted">What<input autoFocus name="Plan" required autoComplete="off" className={field} /></label>
             <Choice label="Day" name="Day" defaultValue={String(startDay)} options={dayOptions(trip.days, dayLabel)} />
+            <Choice label="Where it goes" name="Where" variant="segment" defaultValue="Timeline" options={[{ value: 'Timeline', label: 'On the timeline' }, { value: 'Optional', label: 'Optional' }]} />
           </>
         )}
         {kind === 'Spending' && (

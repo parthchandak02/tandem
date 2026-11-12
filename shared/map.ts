@@ -1,7 +1,7 @@
 // What the map shows, worked out from the trip alone so the phone and the server agree.
 import { bookState } from './status'
 import { AIRPORTS } from './airports'
-import { localDate, dayItems } from './time'
+import { localDate, dayItems, isOptional } from './time'
 import type { Item, Place, Trip } from './trip'
 
 export type Mode = 'plan' | 'trip'
@@ -18,7 +18,7 @@ export type Lines = Record<string, Leg>
 
 export const legKey = (a: Place, b: Place) => `${a.id}>${b.id}`
 
-const inRoute = (i: Item) => i.kind !== 'Alternative' && i.status !== 'Optional'
+const inRoute = (i: Item) => i.kind !== 'Alternative' && !isOptional(i)
 
 const stayPlace = (trip: Trip, places: Map<string, Place>, day: number): Place | undefined => {
   const stayId = trip.days.find((d) => d.day === day)?.nightAt
