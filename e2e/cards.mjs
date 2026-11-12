@@ -58,7 +58,7 @@ check('a like reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'
 await page.screenshot({ path: 'local/shots/lists-sample.png' })
 
 await page.getByRole('link', { name: /^Bookings/ }).click()
-await page.getByRole('button', { name: /^Mark done:/ }).first().click()
+await page.getByRole('button', { name: /^Mark booked:/ }).first().click()
 const code = page.getByLabel('Confirmation number').first()
 await code.fill('TAN123')
 await code.blur()

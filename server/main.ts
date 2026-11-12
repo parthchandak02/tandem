@@ -9,6 +9,7 @@ import { LineBuilder } from './lines'
 import { Store } from './store'
 import { PushService } from './push'
 import { WeatherService } from './weather'
+import { GooglePhotos } from './photos'
 
 try {
   process.loadEnvFile('.env')
@@ -29,11 +30,14 @@ const vapid = process.env.TANDEM_VAPID_PUBLIC && process.env.TANDEM_VAPID_PRIVAT
   : null
 const push = new PushService(store, weather, vapid)
 const filesDir = path.join(dataDir, 'files')
-app.route('/api', createApi(store, lines, { weather, push, vapidPublic: vapid?.publicKey, filesDir }))
+const google = new GooglePhotos(store, process.env.TANDEM_GOOGLE_PLACES_KEY)
+app.route('/api', createApi(store, lines, { weather, push, vapidPublic: vapid?.publicKey, filesDir, google, logosDir: path.join(dataDir, 'photos', 'logos') }))
 // Everything is private: the password gate sits behind Cloudflare, so anything the edge may
 // cache would be served to people without the password. The phone keeps its own offline copy.
 app.use('*', async (c, next) => {
   await next()
+  // A route may ask for a short private cache, like site logos; never a public one.
+  if (c.res.headers.get('Cache-Control')?.startsWith('private, max-age')) return
   c.header('Cache-Control', /^\/(photos|files)\//.test(c.req.path) ? 'private, max-age=31536000, immutable' : 'private, no-store')
 })
 app.use('/photos/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
@@ -59,6 +63,7 @@ if (passphrase) {
     lines,
     weather,
     push,
+    dataDir,
     passphrase,
     issuer: process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.parthchandak.info',
     authFile: path.join(dataDir, 'connector.sqlite'),
