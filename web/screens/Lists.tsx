@@ -50,6 +50,16 @@ const card = 'shadow-card rounded-card bg-card'
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
 const heading = 'font-hand mb-1 px-1 text-teal'
 const row = 'border-b-2 border-dashed border-line last:border-b-0'
+const primary = 'press inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white'
+
+/** A square button with an icon only; its name is read out and shown on hover. */
+function IconButton({ icon, label, onClick, pressed, expanded }: { icon: string; label: string; onClick: () => void; pressed?: boolean; expanded?: boolean }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} aria-pressed={pressed} aria-expanded={expanded} className={`${small} w-11 px-0 ${pressed ? 'border-hot text-hot' : ''}`}>
+      <span className={expanded ? 'rotate-180' : ''}><Icon name={icon} size={18} filled={pressed} /></span>
+    </button>
+  )
+}
 
 const daysWord = (n: number) => `${n} night${n === 1 ? '' : 's'}`
 
@@ -81,14 +91,14 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
         {total ? <Chip label="Total price"><Amount trip={trip} amount={total} currency={stay.currency} /></Chip> : <Chip>Price by quote</Chip>}
         {cancelChip(stay.cancelBy, stay.refundable)}
         {drive && leg && <Chip icon="car" label={`${driveTime(drive.minutes)} drive to ${leg.to.name}`}>{driveTime(drive.minutes)} to {leg.to.name}</Chip>}
-        {stay.votes.length > 0 && <Chip icon="check" tone="good">{stay.votes.join(' and ')}</Chip>}
+        {stay.votes.length > 0 && <Chip icon="heart" tone="warn" label={`Liked by ${stay.votes.join(' and ')}`}>{stay.votes.join(' and ')}</Chip>}
       </>}
       actions={<>
-        {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 w-full rounded-xl bg-hot px-4 text-sm font-bold text-white">Book this stay</button>}
+        {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
         {isPlan && booking?.booked && <button onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
-        {canChoose && <button onClick={() => actions.onChoose(stay)} className="press min-h-11 rounded-xl bg-hot px-4 text-sm font-bold text-white">Use this stay</button>}
-        <button onClick={() => actions.onLike(stay)} aria-pressed={liked} className={`${small} ${liked ? 'border-ok bg-ok text-on-ok' : ''}`}>{liked && <Icon name="check" size={16} />}Like</button>
-        {stay.placeId && <button onClick={() => actions.onShow(stay.placeId)} aria-label={`Show ${stay.place} on the map`} className={`${small} w-11 px-0`}><Icon name="pin" size={18} /></button>}
+        {canChoose && <button onClick={() => actions.onChoose(stay)} className={primary}><Icon name="check" size={17} />Choose</button>}
+        <IconButton icon="heart" label={liked ? `Unlike ${stay.place}` : `Like ${stay.place}`} pressed={liked} onClick={() => actions.onLike(stay)} />
+        {stay.placeId && <IconButton icon="pin" label={`Show ${stay.place} on the map`} onClick={() => actions.onShow(stay.placeId)} />}
       </>}
     />
   )
@@ -96,9 +106,10 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
 
 function Stop({ trip, choice, who, lines, actions }: { trip: Trip; choice: StayChoice; who: string; lines: Lines; actions: ListActions }) {
   // The pick first, then what someone liked, then the rest.
-  const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length)
+  const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length || (stayCost(a) || Infinity) - (stayCost(b) || Infinity))
+  const count = others.length + (choice.plan ? 1 : 0)
   return (
-    <OptionRow label={choice.base} title={choice.base} note={`${dayLabel(choice.checkIn)}, ${daysWord(choice.nights)}${choice.booked ? ', booked' : others.length ? `, ${others.length + (choice.plan ? 1 : 0)} options` : ''}`}>
+    <OptionRow label={choice.base} title={choice.base} note={`${dayLabel(choice.checkIn)}, ${daysWord(choice.nights)}${choice.booked ? ', booked' : count > 1 ? `, ${count} options` : ''}`}>
       {choice.plan && <StayCard trip={trip} stay={choice.plan} who={who} lines={lines} canChoose={false} actions={actions} isPlan />}
       {others.map((s) => <StayCard key={s.id} trip={trip} stay={s} who={who} lines={lines} canChoose={!choice.booked} actions={actions} />)}
     </OptionRow>
@@ -154,9 +165,9 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
         {booking.forWhen && <Chip icon="calendar">{booking.forWhen}</Chip>}
       </>}
       actions={<>
-        {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className="press min-h-11 flex-1 rounded-xl bg-hot px-4 text-sm font-bold text-white">Book</button>}
+        {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
         <button onClick={mark} aria-pressed={booking.booked} aria-label={booking.booked ? undefined : `Mark booked: ${booking.what}`} className={`${small} ${booking.booked ? '' : 'border-ok text-ok'}`}><Icon name={booking.booked ? 'undo' : 'check'} size={16} />{booking.booked ? 'Undo booking' : 'Mark booked'}</button>
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className={`${small} w-11 px-0`} aria-label={open ? 'Hide details' : 'Details'}><span className={open ? 'rotate-180' : ''}><Icon name="chevron" size={18} /></span></button>
+        <IconButton icon="chevron" label={open ? 'Hide details' : 'Details'} expanded={open} onClick={() => setOpen(!open)} />
       </>}
     >
       {open && (
