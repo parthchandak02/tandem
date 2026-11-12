@@ -239,7 +239,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
           <h2 className={heading}>{category}</h2>
           <ul className={card}>
             {trip.checklist.filter((c) => c.category === category).map((c) => (
-              <li key={c.id} className={`flex items-stretch ${row}`}>
+              <li key={c.id} data-row={c.id} className={`flex items-stretch ${row}`}>
                 <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
                 <div className="min-h-12 min-w-0 flex-1 py-2.5 pr-2">
                   <p className={`text-[15px] leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
@@ -266,7 +266,7 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
           <h2 className={heading}>Not in the plan</h2>
           <ul className={card}>
             {skipped.map((w) => (
-              <li key={w.id} className={`px-3.5 py-2.5 ${row}`}>
+              <li key={w.id} data-row={w.id} className={`px-3.5 py-2.5 ${row}`}>
                 <p className="text-[15px] leading-snug font-semibold">{w.wish}</p>
                 {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
                 <div className="mt-2"><Choice label={`Add ${w.wish} to a day`} hideLabel value="" placeholder="Add to a day" onChange={(v) => actions.onIdeaToDay(w, Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
@@ -279,7 +279,7 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
         <h2 className={heading}>In the plan</h2>
         <ul className={card}>
           {planned.map((w) => (
-            <li key={w.id} className={`px-3.5 py-2.5 ${row}`}>
+            <li key={w.id} data-row={w.id} className={`px-3.5 py-2.5 ${row}`}>
               <p className="text-[15px] leading-snug font-semibold">{w.wish}</p>
               {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
             </li>
@@ -311,7 +311,7 @@ function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
   return (
     <ul className={`${card} max-w-2xl`}>
       {trip.deleted.map((d) => (
-        <li key={d.id} className={`flex items-center justify-between gap-3 px-3.5 py-2 ${row}`}>
+        <li key={d.id} data-row={d.id} className={`flex items-center justify-between gap-3 px-3.5 py-2 ${row}`}>
           <div className="min-w-0"><p className="leading-snug font-semibold">{d.label}</p><p className="text-[13px] font-semibold text-muted">{d.from}</p></div>
           <button onClick={() => actions.onRestore(d)} className={small}>Restore</button>
         </li>
@@ -324,7 +324,7 @@ function Flights({ trip }: { trip: Trip }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {trip.flights.map((f) => (
-        <article key={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-4 py-3">
+        <article key={f.id} data-row={f.id} aria-label={f.flightNumber} className="ticket rounded-card bg-card px-4 py-3">
           <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{f.flightNumber}, {f.airline}</span><span>{f.seat ? `Seat ${f.seat}` : ''}</span></p>
           <h2 className="mt-0.5 text-2xl font-extrabold tracking-tight">{f.from} to {f.to}</h2>
           <p className="mt-0.5 text-[15px] font-medium text-muted">Leaves {flightTime(f.depart, f.from)}</p>

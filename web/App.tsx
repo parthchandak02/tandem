@@ -14,7 +14,8 @@ import { useUpdate } from './lib/useUpdate'
 import { AddSheet, type Kind as AddKind } from './components/AddSheet'
 import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
-import { Search } from './components/Search'
+import { Search, type SearchLook } from './components/Search'
+import { reveal } from './lib/reveal'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
 import { Today } from './screens/Today'
@@ -121,6 +122,7 @@ export function App() {
   const [segment, setSegment] = useState(segmentFromHash)
   const [profile, setProfile] = useState(false)
   const [searching, setSearching] = useState(false)
+  const [jumpDay, setJumpDay] = useState<number | null>(null)
   const [adding, setAdding] = useState<false | AddKind>(false)
   const [openItem, setOpenItem] = useState<Item | null>(null)
   const [dropFor, setDropFor] = useState<Item | null>(null)
@@ -145,6 +147,20 @@ export function App() {
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // On a keyboard, / or Cmd+K (Ctrl+K) opens search from anywhere except a text box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName))
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        e.preventDefault()
+        setSearching(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   useEffect(() => {
@@ -307,6 +323,13 @@ export function App() {
     setSearching(false)
     if (hit.target.to === 'item') setOpenItem(hit.target.item)
     else if (hit.target.to === 'list') location.hash = hit.target.hash
+    else if (hit.target.to === 'row') {
+      location.hash = hit.target.hash
+      reveal(hit.target.rowId)
+    } else if (hit.target.to === 'day') {
+      setJumpDay(hit.target.day)
+      location.hash = 'Plan'
+    } else if (hit.target.to === 'doc') setDocOpen(hit.target.doc)
     else if (hit.target.to === 'spot') {
       setSpot(hit.target.spot)
       location.hash = 'Map'
@@ -398,7 +421,7 @@ export function App() {
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
       {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
-      {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
+      {searching && <Search trip={trip} look={(new URLSearchParams(location.search).get('searchLook') as SearchLook) || 'list'} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
@@ -434,7 +457,7 @@ export function App() {
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} onMode={pickMode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
-          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}

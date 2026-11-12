@@ -49,3 +49,17 @@ export const setTempUnit = (u: 'F' | 'C') => write('tempUnit', u)
 /** The welcome tour shows once per device. */
 export const seenIntro = () => read('seenIntro', false)
 export const setSeenIntro = () => write('seenIntro', true)
+
+const RECENT = 6
+/** The last few searches someone picked a result from, newest first. */
+export const recentSearches = () => read<string[]>('recentSearches', [])
+export function rememberSearch(query: string) {
+  const q = query.trim()
+  if (!q) return
+  try {
+    write('recentSearches', [q, ...recentSearches().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT))
+  } catch {
+    // A full or blocked storage only loses the history.
+  }
+}
+export const clearSearches = () => localStorage.removeItem('recentSearches')

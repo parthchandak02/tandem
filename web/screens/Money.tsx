@@ -150,7 +150,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
               <h2 className="font-hand mb-1 px-1 text-teal">Spending</h2>
               <ul className="shadow-card rounded-card bg-card">
                 {expenses.map((e) => (
-                  <li key={e.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line px-3.5 py-1.5 last:border-b-0">
+                  <li key={e.id} data-row={e.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line px-3.5 py-1.5 last:border-b-0">
                     <div className="min-w-0"><p className="truncate font-semibold">{e.description}</p><p className="text-[13px] font-semibold text-muted">{e.date ? dayLabel(e.date) : ''}, {e.category}{e.paidBy ? `, ${e.paidBy}` : ''}</p></div>
                     <Amount trip={trip} amount={e.amount ?? 0} currency={e.currency} className="ml-auto shrink-0 text-right font-bold" />
                     <button onClick={() => onDelete(e)} aria-label={`Delete ${e.description}`} className="press -mr-2 flex size-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
