@@ -59,7 +59,7 @@ function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: n
   else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
-    <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 mx-auto flex max-w-xl justify-end px-3 md:max-w-none">
+    <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-end px-(--gutter)">
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
         {note}
         <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
@@ -97,8 +97,8 @@ function ConflictBanner({ conflict, doc, who }: { conflict: Conflict; doc: Store
 
 function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => void }) {
   return (
-    <main className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-3 px-8">
-      <h1 className="text-[40px] leading-[1.02] font-extrabold tracking-tight">Who's on this phone?</h1>
+    <main className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-3 px-6">
+      <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-tight">Who's on this phone?</h1>
       <p className="font-medium text-muted">Your name shows on the edits you make.</p>
       {names.map((n) => (
         <button key={n} onClick={() => onPick(n)} className="press min-h-14 rounded-2xl bg-hot text-lg font-bold text-white">
@@ -391,7 +391,7 @@ export function App() {
 
   return (
     <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
-    <div className="relative mx-auto flex h-full max-w-xl flex-col md:max-w-none md:flex-row">
+    <div className="relative flex h-full flex-col md:flex-row">
       <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
       {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
@@ -441,22 +441,22 @@ export function App() {
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
-      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-20 md:shrink-0 md:flex-col md:border-t-0 md:border-r">
-        <ul className="mx-auto flex max-w-xl md:h-full md:w-full md:flex-col md:pt-3">
+      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
+        <ul className="flex md:h-full md:w-full md:flex-col md:pt-2">
           {MODE_TABS[mode].map((t) => (
             <li key={t} className="flex-1 md:flex-none">
               <a
                 href={`#${t}`}
                 aria-current={t === tab ? 'page' : undefined}
-                className={`press flex h-[54px] md:h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
+                className={`press flex h-[54px] md:h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
               >
                 <Icon name={ICONS[t]} size={23} />
                 {LABELS[t] ?? t}
               </a>
             </li>
           ))}
-          <li className="flex-1 md:mt-auto md:flex-none md:pb-3">
-            <button onClick={() => setProfile(true)} aria-label="Profile" className="press flex h-[54px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-muted md:h-16">
+          <li className="flex-1 md:mt-auto md:flex-none md:pb-2">
+            <button onClick={() => setProfile(true)} aria-label="Profile" className="press flex h-[54px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-muted md:h-14">
               <span className="flex size-[23px] items-center justify-center rounded-full border-2 border-current text-[11px] font-extrabold">{who.slice(0, 1)}</span>
               {who}
             </button>

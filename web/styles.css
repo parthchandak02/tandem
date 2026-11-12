@@ -202,6 +202,12 @@ a {
    iPhone, everything that hugs the top edge starts this much lower. Browsers and Android, which
    don't blur, keep the usual spacing. */
 :root { --edge: 0px; }
+
+/* The side gutter every screen uses, so content runs edge to edge with the same small margin at
+   every width: 16px on a phone, 24px from tablet width. Sideways card rows (OptionCard's Strip)
+   bleed by the same amounts, so change both together. */
+:root { --gutter: 16px; }
+@media (min-width: 48rem) { :root { --gutter: 24px; } }
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     :root { --edge: 24px; }

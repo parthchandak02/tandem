@@ -18,7 +18,7 @@ export const alertOptions = (now: number, weather: AlertOptions['weather'], unit
 function Row({ alert, when, onGo }: { alert: Alert; when?: string; onGo: (a: Alert) => void }) {
   return (
     <li className="border-b-2 border-dashed border-line last:border-b-0">
-      <button onClick={() => onGo(alert)} className="press flex min-h-14 w-full items-start gap-3 px-4 py-3 text-left">
+      <button onClick={() => onGo(alert)} className="press flex min-h-12 w-full items-start gap-3 px-3.5 py-2.5 text-left">
         <span className={`mt-1.5 size-2.5 shrink-0 rounded-full ${alert.urgent ? 'bg-hot' : 'bg-sun'}`} />
         <span className="min-w-0 flex-1">
           {when && <span className="block text-[13px] font-semibold text-muted">{when}</span>}
@@ -38,7 +38,7 @@ function ThisPhone({ who }: { who: string }) {
   const btn = 'press min-h-11 rounded-xl px-4 text-sm font-bold'
   if (!state) return <div className="shimmer h-20 rounded-card" />
   return (
-    <div className="shadow-card rounded-card bg-card p-4">
+    <div className="shadow-card rounded-card bg-card px-4 py-3">
       {state === 'on' && (
         <>
           <p className="font-bold">Notifications are on for this phone</p>
@@ -115,11 +115,11 @@ export function AlertsSheet({ trip, who, people, onSave, opts, onClose }: { trip
   }
   return (
     <Sheet title="Alerts" onClose={onClose}>
-      <div className="grid gap-5">
+      <div className="grid gap-4">
         <section aria-label="Now">
           <h3 className="font-hand mb-1 px-1 text-teal">Now</h3>
           {now.length ? <ul className="shadow-card rounded-card bg-card">{now.map((a) => <Row key={a.key} alert={a} onGo={go} />)}</ul> : (
-            <p className="flex items-center gap-2 rounded-card bg-card px-4 py-4 font-semibold"><span className="text-teal"><Icon name="check" size={20} /></span>Nothing needs you right now.</p>
+            <p className="flex items-center gap-2 rounded-card bg-card px-4 py-3 font-semibold"><span className="text-teal"><Icon name="check" size={20} /></span>Nothing needs you right now.</p>
           )}
         </section>
         {soon.length > 0 && (

@@ -95,10 +95,10 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
   }
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] w-full max-w-xl rounded-t-sheet bg-card px-5 pt-4 md:m-3 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
-        <div className="flex items-center justify-between pb-3">
+      <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] mx-auto w-full max-w-xl rounded-t-sheet bg-card px-4 pt-2.5 md:m-3 md:px-5 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
+        <div className="flex items-center justify-between pb-2">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight">{who}</h2>
+            <h2 className="text-xl font-extrabold tracking-tight">{who}</h2>
             <button onClick={onSwitch} className="press min-h-8 text-sm font-bold text-teal">Not you? Switch</button>
           </div>
           <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>

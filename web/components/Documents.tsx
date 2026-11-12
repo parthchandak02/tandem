@@ -146,10 +146,10 @@ export function DocList({ trip, onOpen, onAdd }: { trip: Trip; onOpen: (d: TripD
   const kinds = [...new Set(trip.documents.map((d) => d.kind || 'Other'))]
   const owner = (d: TripDocument) => d.linkedTo.map((id) => trip.bookings.find((b) => b.id === id)?.what ?? trip.checklist.find((c) => c.id === id)?.task ?? trip.items.find((i) => i.id === id)?.plan).filter(Boolean).join(', ')
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <button onClick={onAdd} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+      <button onClick={onAdd} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
       {!trip.documents.length && (
-        <div className="rounded-card bg-card p-5 lg:col-span-2">
+        <div className="rounded-card bg-card px-4 py-3 lg:col-span-2">
           <p className="text-lg font-extrabold">Confirmations, tickets, insurance</p>
           <p className="mt-1 leading-snug text-muted">Linked to a booking, a document shows on it and in the Wallet.</p>
         </div>
@@ -160,7 +160,7 @@ export function DocList({ trip, onOpen, onAdd }: { trip: Trip; onOpen: (d: TripD
           <ul className="shadow-card rounded-card bg-card">
             {trip.documents.filter((d) => (d.kind || 'Other') === k).map((d) => (
               <li key={d.id} className="border-b-2 border-dashed border-line last:border-b-0">
-                <button onClick={() => onOpen(d)} className="press flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left">
+                <button onClick={() => onOpen(d)} className="press flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left">
                   <span className="text-teal"><Icon name="doc" size={22} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block leading-snug font-bold">{d.title}</span>
