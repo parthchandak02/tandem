@@ -37,7 +37,8 @@ describe('Today', () => {
     expect(v.day?.day).toBe(2)
     expect(v.now?.id).toBe('it-0004')
     expect(v.next?.id).toBe('it-0005')
-    expect(v.rest.map((i) => i.id)).toEqual(['it-0006'])
+    // The riverside stroll is optional, so it waits in the optional list, not in Later today.
+    expect(v.rest.map((i) => i.id)).toEqual([])
   })
 
   it('late evening stays on the same day, not the next item day', () => {
@@ -66,7 +67,10 @@ describe('Today', () => {
   })
 
   it('orders a slot-only item among timed ones and hides skipped items', () => {
-    const t = trip((r) => setCell(r, 'Itinerary', 'it-0005', 'Status', 'Skip'))
+    const t = trip((r) => {
+      setCell(r, 'Itinerary', 'it-0005', 'Status', 'Skip')
+      setCell(r, 'Itinerary', 'it-0006', 'Status', 'No booking')
+    })
     expect(dayItems(t, 2).map((i) => i.id)).toEqual(['it-0004', 'it-0006'])
   })
 

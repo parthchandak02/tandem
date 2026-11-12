@@ -2,7 +2,7 @@
 // sheet up and the days scroll past while the map above follows the one you are reading.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel } from '../../shared/time'
+import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel, optionalItems, sheetItems } from '../../shared/time'
 import { dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
 import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
@@ -12,6 +12,7 @@ import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
+import { OptionalList } from '../components/OptionalList'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
@@ -234,7 +235,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
   )
 }
 
-function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; lines: Lines; onOpen: (i: Item) => void; onTick: (i: Item) => void }) {
+function DayCard({ trip, day, lines, onOpen, onTick, onPlanIn }: { trip: Trip; day: Day; lines: Lines; onOpen: (i: Item) => void; onTick: (i: Item) => void; onPlanIn: (i: Item) => void }) {
   const items = dayItems(trip, day.day)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const drive = useMemo(() => tripLegs(trip).filter((l) => l.day === day.day).reduce((sum, l) => sum + (lines[l.key]?.minutes ?? 0), 0), [trip, lines, day.day])
@@ -259,6 +260,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
       ) : (
         <p className="px-3.5 py-2.5 font-medium text-muted">Nothing planned yet.</p>
       )}
+      {optionalItems(trip, day.day).length > 0 && <div className="px-3 pb-3"><OptionalList compact items={optionalItems(trip, day.day)} onOpen={onOpen} onPlanIn={onPlanIn} /></div>}
     </section>
   )
 }
@@ -471,7 +473,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropFor, visible])
 
-  const days = open ? dayItems(trip, open.day) : []
+  const current = open ? trip.items.find((i) => i.id === open.id) ?? open : null
+  const days = current ? sheetItems(trip, current) : []
   const view = todayView(trip, now)
   const todayRow = trip.days.find((d) => d.day === today)
 
@@ -547,7 +550,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
             )}
             <h3 className="font-hand -mb-1.5 px-1 text-[24px] leading-none text-teal">The journey</h3>
             <TimelineKey />
-            {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} />)}
+            {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} onPlanIn={actions.onPlanIn} />)}
             </div>
           </div>
         </div>

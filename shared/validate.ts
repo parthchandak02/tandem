@@ -30,7 +30,7 @@ const overlaps: Rule = (trip) => {
   const out: Problem[] = []
   for (const [day, items] of byDay(trip)) {
     const timed = items
-      .filter((i) => i.start && isActive(i) && i.status !== 'Optional')
+      .filter((i) => i.start && isActive(i))
       .map((i) => ({ i, s: itemStart(trip, i), e: itemEnd(trip, i) }))
       .filter((x): x is { i: Item; s: number; e: number } => x.s !== null && x.e !== null)
       .sort((a, b) => a.s - b.s)
@@ -232,7 +232,7 @@ const requiredColumns: Rule = (trip) => {
 
 const hardStreak: Rule = (trip) => {
   const hard = new Set(
-    trip.items.filter((i) => i.energy === 'Hard' && isActive(i) && i.status !== 'Optional').map((i) => i.day),
+    trip.items.filter((i) => i.energy === 'Hard' && isActive(i)).map((i) => i.day),
   )
   const out: Problem[] = []
   const days = trip.days.map((d) => d.day)
@@ -260,7 +260,7 @@ const hardStreak: Rule = (trip) => {
 const longDriveHard: Rule = (trip) => {
   const out: Problem[] = []
   for (const [day, items] of byDay(trip)) {
-    const active = items.filter((i) => isActive(i) && i.status !== 'Optional')
+    const active = items.filter(isActive)
     const drive = active.find((i) => {
       if (i.kind !== 'Drive') return false
       const s = itemStart(trip, i)

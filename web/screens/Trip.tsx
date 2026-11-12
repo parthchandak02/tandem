@@ -1,28 +1,33 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { dayItems, dayLabel, todayView } from '../../shared/time'
+import { dayItems, dayLabel, isActive, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
+import { OptionalList } from '../components/OptionalList'
 
 const RANK = ['Easy', 'Moderate', 'Hard']
 const RING: Record<string, string> = { Easy: '#3fb37f', Moderate: '#ffb020', Hard: '#e5482d' }
 
 const dayEnergy = (trip: TripData, day: number) =>
   trip.items
-    .filter((i) => i.day === day && i.status !== 'Skip' && i.status !== 'Optional' && i.kind !== 'Alternative')
+    .filter((i) => i.day === day && isActive(i))
     .reduce((top, i) => (RANK.indexOf(i.energy) > RANK.indexOf(top) ? i.energy : top), '')
 
-function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => void }) {
+/** Typing shows two ways in: Add puts it on the timeline, Optional keeps it in the maybe list. */
+function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
   const [text, setText] = useState('')
+  const save = (optional: boolean) => {
+    if (text.trim()) onAdd(day, text.trim(), optional)
+    setText('')
+  }
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (text.trim()) onAdd(day, text.trim())
-        setText('')
+        save(false)
       }}
       className="mt-2 flex gap-2"
     >
@@ -33,22 +38,30 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: (day: Day, plan: string) => 
         aria-label={`Add something to Day ${day.day}`}
         className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-line bg-transparent px-3.5 font-medium text-ink placeholder:text-muted"
       />
-      {text.trim() && <button className="press min-h-11 rounded-2xl bg-hot px-4 font-bold text-white">Add</button>}
+      {text.trim() && (
+        <>
+          <button type="button" onClick={() => save(true)} className="press min-h-11 rounded-2xl border-2 border-dashed border-muted px-3 font-bold text-muted">Optional</button>
+          <button className="press min-h-11 rounded-2xl bg-hot px-4 font-bold text-white">Add</button>
+        </>
+      )}
     </form>
   )
 }
 
 /** One day fills a phone; wider panes show days side by side as columns (two from 600 px, three
  * from 960, four from 1380), sized from the pane itself so they always fit with no part column. */
+export type Add = (day: Day, plan: string, optional?: boolean) => void
+
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
+function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder, onPlanIn }: {
   trip: TripData
   day: Day
   onOrder: (items: Item[]) => void
   onOpen: (id: string, day: number) => void
   onTick: (item: Item) => void
-  onAdd: (day: Day, plan: string) => void
+  onAdd: Add
+  onPlanIn: (item: Item) => void
 }) {
   const items = dayItems(trip, day.day)
   const done = items.filter((i) => i.done)
@@ -75,19 +88,21 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
           {(stay || day.nightAt === 'Transit') && <ul className="shadow-card mt-2 rounded-card bg-card"><NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>}
         </>
       )}
+      <OptionalList items={optionalItems(trip, day.day)} onOpen={(i) => onOpen(i.id, day.day)} onPlanIn={onPlanIn} />
       <AddItem day={day} onAdd={onAdd} />
     </section>
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places, visible, jump = null, onJumped }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, places, visible, jump = null, onJumped }: {
   onOrder: (items: Item[]) => void
   places: PlaceActions
   trip: TripData
   now: number
   onTick: (item: Item) => void
   onEdit: Edit
-  onAdd: (day: Day, plan: string) => void
+  onAdd: Add
+  onPlanIn: (item: Item) => void
   onSwap: (item: Item) => void
   visible: boolean
   /** A day to turn to, from search. */
@@ -97,6 +112,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
   const [open, setOpen] = useState<{ id: string; day: number } | null>(null)
+  // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
+  const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
   const pager = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
 
@@ -174,11 +191,11 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, places
         className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d) => (
-          <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} />
+          <DayPage key={d.id} trip={trip} day={d} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} />
         ))}
       </div>
       {open && (
-        <ItemSheet trip={trip} items={dayItems(trip, open.day)} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} />
+        <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} />
       )}
     </main>
   )

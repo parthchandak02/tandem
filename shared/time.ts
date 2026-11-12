@@ -66,13 +66,31 @@ export function itemEnd(trip: Trip, item: Item): number | null {
   return start + (DEFAULT_MINUTES[item.kind] ?? 60) * 60_000
 }
 
+/** Something the travellers may or may not do. It waits in the day's Optional list, off the
+ * timeline, and nothing that plans the day (next up, reminders, routes, checks) counts it. */
+export const isOptional = (item: Item): boolean => item.status === 'Optional'
+
+/** A plan the day is really built around: not skipped, not a backup, not optional. */
 export function isActive(item: Item): boolean {
-  return item.status !== 'Skip' && item.kind !== 'Alternative'
+  return item.status !== 'Skip' && item.kind !== 'Alternative' && !isOptional(item)
 }
 
+/** A day's optional plans, in the order they were added. */
+export const optionalItems = (trip: Trip, day: number): Item[] => trip.items.filter((i) => i.day === day && isOptional(i))
+
+/** The plans a details sheet pages through: the timeline, or the optional list it came from. */
+export const sheetItems = (trip: Trip, item: Item): Item[] => (isOptional(item) ? optionalItems(trip, item.day) : dayItems(trip, item.day))
+
+/** What a plan becomes when it moves from the optional list onto the timeline. */
+export function plannedStatus(trip: Trip, item: Item): string {
+  const booking = trip.bookings.find((b) => b.id === item.bookingId || b.itemIds.includes(item.id))
+  return booking?.booked ? 'Booked' : booking ? 'To book' : 'No booking'
+}
+
+/** The day's timeline. Optional plans are left out; they have their own list. */
 export function dayItems(trip: Trip, day: number): Item[] {
   // Stable sort on instants keeps sheet order for untimed items.
-  const items = trip.items.filter((i) => i.day === day && i.status !== 'Skip')
+  const items = trip.items.filter((i) => i.day === day && i.status !== 'Skip' && !isOptional(i))
   const placed = items.map((item, index) => ({ item, index, at: itemStart(trip, item) }))
   let last = -Infinity
   for (const p of placed) {
