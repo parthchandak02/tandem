@@ -123,7 +123,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
   const booking = trip.bookings.find((b) => b.id === item.bookingId)
 
   return (
-    <article className="scroller min-h-0 flex-1 px-5" aria-label={item.plan}>
+    <article className="scroller min-h-0 flex-1 px-4" aria-label={item.plan}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-muted">
           {dayLabel(itemDate(trip, item))}, {whenLabel(item, trip.timeZone)}
@@ -137,21 +137,21 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
         <Editor trip={trip} item={item} onEdit={onEdit} places={places} />
       ) : (
         <>
-          <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
+          <h2 className="text-[24px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
           <p className="mt-1 font-medium text-muted">{[whenLabel(item, trip.timeZone), item.where].filter(Boolean).join(' · ')}</p>
           <div className="mt-3 flex gap-2">
             <Chip label={item.status} />
             <Chip label={item.energy} />
           </div>
           {cost > 0 && (
-            <p className="mt-4 text-[15px]">
+            <p className="mt-3 text-[15px]">
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
           {booking?.confirmation && <p className="mt-2 text-[15px]">Confirmation: {booking.confirmation}</p>}
-          {item.notes && <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
+          {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
-            <div className="mt-4 rounded-2xl border-2 border-dashed border-line p-3">
+            <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">
               <p className="font-hand text-xl leading-none text-teal">Plan B</p>
               <p className="mt-1 text-[15px] font-medium">{item.planB}</p>
               <button onClick={() => onSwap(item)} className="press mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-teal">
@@ -159,7 +159,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
               </button>
             </div>
           )}
-          <div className={`mt-5 grid gap-2 ${item.link ? 'grid-cols-2' : ''}`}>
+          <div className={`mt-4 grid gap-2 ${item.link ? 'grid-cols-2' : ''}`}>
             <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={button}><Icon name="directions" size={18} />Directions</a>
             {item.link && <a href={item.link} target="_blank" rel="noreferrer" className={button}><Icon name="link" size={18} />Open link</a>}
           </div>
@@ -282,9 +282,9 @@ export function ItemSheet({ trip, items, startId, completes = false, onClose, on
             )
           )}
         </div>
-        <div className="relative flex min-h-0 flex-1 flex-col px-3 pb-3">
+        <div className="relative flex min-h-0 flex-1 flex-col px-2.5 pb-2.5">
           {under && (
-            <div aria-hidden className="absolute inset-x-5 top-2 -bottom-1 overflow-hidden rounded-card border-2 border-line bg-card px-4 pt-10 opacity-70">
+            <div aria-hidden className="absolute inset-x-4 top-2 -bottom-1 overflow-hidden rounded-card border-2 border-line bg-card px-4 pt-10 opacity-70">
               <p className="text-xl leading-tight font-extrabold">{under.plan}</p>
             </div>
           )}
