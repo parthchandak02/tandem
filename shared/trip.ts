@@ -2,6 +2,7 @@
 
 import { parseList } from './changes'
 import { canonical, toBool, toIsoDate, toNumber, toTime, type Row, type TripDoc } from './doc'
+import type { DataTab } from './format'
 
 export interface Audit {
   updatedAt: string
@@ -147,7 +148,7 @@ export interface TripDocument extends Audit {
 }
 
 export interface DeletedRow {
-  tab: 'Itinerary' | 'Checklist' | 'Expenses' | 'Documents'
+  tab: Exclude<DataTab, 'Days'>
   id: string
   label: string
   from: string
@@ -251,7 +252,7 @@ export function parseTrip(doc: TripDoc): Trip {
       placeId: r['Place ID'] ?? '',
       order: toNumber(r.Order),
     })),
-    bookings: t.Bookings.map((r) => ({
+    bookings: t.Bookings.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       priority: r.Priority ?? '',
@@ -270,7 +271,7 @@ export function parseTrip(doc: TripDoc): Trip {
       startedBy: r['Started by'] ?? '',
       startedAt: r['Started at'] ?? '',
     })),
-    stays: t.Stays.map((r) => ({
+    stays: t.Stays.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       base: r.Base ?? '',
@@ -291,7 +292,7 @@ export function parseTrip(doc: TripDoc): Trip {
       placeId: r['Place ID'] ?? '',
       votes: parseList(r.Votes ?? ''),
     })),
-    flights: t.Flights.map((r) => ({
+    flights: t.Flights.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       flightNumber: r['Flight number'] ?? '',
@@ -325,7 +326,7 @@ export function parseTrip(doc: TripDoc): Trip {
       notes: r.Notes ?? '',
       link: r.Link ?? '',
     })),
-    wishlist: t.Wishlist.map((r) => ({
+    wishlist: t.Wishlist.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       wish: r.Wish ?? '',
@@ -335,7 +336,7 @@ export function parseTrip(doc: TripDoc): Trip {
       whereWhy: r['Where and why'] ?? '',
     })),
     // A place without usable coordinates has no pin, so it never reaches the map.
-    places: t.Places.flatMap((r) => {
+    places: t.Places.filter(live).flatMap((r) => {
       const lat = toNumber(r.Lat)
       const lng = toNumber(r.Lng)
       if (lat === null || lng === null) return []
@@ -358,6 +359,11 @@ export function parseTrip(doc: TripDoc): Trip {
       ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: 'Checklist' })),
       ...t.Expenses.filter(gone).map((r): DeletedRow => ({ tab: 'Expenses', id: r.ID, label: r.Description ?? '', from: 'Spending' })),
       ...(t.Documents ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Documents', id: r.ID, label: r.Title ?? '', from: 'Documents' })),
+      ...t.Bookings.filter(gone).map((r): DeletedRow => ({ tab: 'Bookings', id: r.ID, label: r.What ?? '', from: 'Bookings' })),
+      ...t.Stays.filter(gone).map((r): DeletedRow => ({ tab: 'Stays', id: r.ID, label: r.Place ?? '', from: 'Stays' })),
+      ...t.Flights.filter(gone).map((r): DeletedRow => ({ tab: 'Flights', id: r.ID, label: [r['Flight number'], r.From && r.To ? `${r.From} to ${r.To}` : ''].filter(Boolean).join(', '), from: 'Flights' })),
+      ...t.Wishlist.filter(gone).map((r): DeletedRow => ({ tab: 'Wishlist', id: r.ID, label: r.Wish ?? '', from: 'Ideas' })),
+      ...t.Places.filter(gone).map((r): DeletedRow => ({ tab: 'Places', id: r.ID, label: r.Name ?? '', from: 'Places' })),
     ],
     doc,
   }

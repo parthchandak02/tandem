@@ -97,6 +97,17 @@ export class Store {
     })
   }
 
+  /** Changes trip-wide settings like the name or exchange rate. Bumps the version so phones refetch. */
+  updateSettings(id: string, patch: Record<string, string>, at: string): Record<string, string> | null {
+    return this.tx(() => {
+      const row = this.db.prepare('SELECT settings FROM trips WHERE id = ?').get(id) as { settings: string } | undefined
+      if (!row) return null
+      const settings = { ...(JSON.parse(row.settings) as Record<string, string>), ...patch }
+      this.db.prepare('UPDATE trips SET settings = ?, version = version + 1, updated_at = ? WHERE id = ?').run(JSON.stringify(settings), at, id)
+      return settings
+    })
+  }
+
   deleteTrip(id: string) {
     this.db.prepare('DELETE FROM trips WHERE id = ?').run(id)
   }
