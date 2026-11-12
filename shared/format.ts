@@ -41,23 +41,23 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
-    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', ...AUDIT,
+    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', 'Deleted', ...AUDIT,
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',
-    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', 'Votes', ...AUDIT,
+    'Currency', 'Why', 'Tip', 'Rating', 'Address', 'Link', 'Booking ID', 'Place ID', 'Votes', 'Deleted', ...AUDIT,
   ],
   Flights: [
     'ID', 'Flight number', 'Airline', 'From', 'To', 'Depart', 'Arrive', 'Seat', 'Confirmation',
-    'Booking ID', ...AUDIT,
+    'Booking ID', 'Deleted', ...AUDIT,
   ],
   Expenses: [
     'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', 'Deleted', ...AUDIT,
   ],
   Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'Deleted', ...AUDIT],
-  Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', ...AUDIT],
+  Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', 'Deleted', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
-  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', ...AUDIT],
+  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Deleted', ...AUDIT],
   // A Link is any web address, usually Google Drive. A File is one uploaded to the Mac mini.
   // Linked to holds booking, item, stay or checklist IDs, so the document shows on those cards.
   Documents: ['ID', 'Title', 'Kind', 'For', 'Link', 'File', 'File name', 'Linked to', 'Notes', 'Deleted', ...AUDIT],

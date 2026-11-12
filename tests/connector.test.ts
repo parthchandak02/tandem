@@ -204,6 +204,64 @@ describe('tools', () => {
     const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
     expect(trip.documents.map((d: { id: string }) => d.id)).toEqual(['dc-0001'])
   })
+  it('fixes a changed flight booking end to end, like a reroute', async () => {
+    const { access_token: t } = await signIn()
+    const doc = () => store.getDoc('sample', 'x')!
+    // The old leg goes, the new legs come in on the same booking.
+    expect((await call(t, 'remove', { trip_id: 'sample', ids: ['fl-0001'], traveller: 'Sam' })).result.content![0].text).toContain('fl-0001: removed')
+    const leg = (await call(t, 'add_flight', { trip_id: 'sample', flight_number: 'cx 660', airline: 'Cathay Pacific', from: 'sea', to: 'hkg', depart: '2027-04-10 02:00', arrive: '2027-04-10 18:00', seat: '15D Alex, 15G Sam', confirmation: '77ZXK4', booking_id: 'bk-0001' })).result.content![0].text
+    expect(doc().tabs.Flights.find((r) => r.ID === leg)).toMatchObject({ 'Flight number': 'CX660', From: 'SEA', To: 'HKG' })
+    await call(t, 'update_flight', { trip_id: 'sample', flight_id: leg, seat: '18D Alex, 18G Sam' })
+    expect(doc().tabs.Flights.find((r) => r.ID === leg)!.Seat).toBe('18D Alex, 18G Sam')
+    // A plan on the wrong day moves, with its own time zone and a fixed per-person cost.
+    await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-0003', day: 0, time_zone: 'Asia/Hong_Kong', cost_per_person: 2985 })
+    expect(doc().tabs.Itinerary.find((r) => r.ID === 'it-0003')).toMatchObject({ Day: 'Day 0', Date: '2027-04-10', 'Time zone': 'Asia/Hong_Kong', 'Cost per person': '2985' })
+    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    expect(read.flights.map((f: { id: string }) => f.id)).not.toContain('fl-0001')
+    expect(read.deleted).toContainEqual(expect.objectContaining({ tab: 'Flights', id: 'fl-0001' }))
+    await call(t, 'restore', { trip_id: 'sample', ids: ['fl-0001'] })
+    expect(doc().tabs.Flights.find((r) => r.ID === 'fl-0001')!.Deleted).toBe('')
+  })
+  it('removes any kind of row, but never a day', async () => {
+    const { access_token: t } = await signIn()
+    const out = (await call(t, 'remove', { trip_id: 'sample', ids: ['st-0001', 'bk-0002', 'pl-gion', 'dy-0001', 'it-9999'] })).result.content![0].text
+    expect(out).toContain('st-0001: removed')
+    expect(out).toContain('bk-0002: removed')
+    expect(out).toContain('dy-0001: not a row')
+    expect(out).toContain('it-9999: not found')
+    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    expect(read.stays.map((x: { id: string }) => x.id)).not.toContain('st-0001')
+    expect(read.places.map((x: { id: string }) => x.id)).not.toContain('pl-gion')
+  })
+  it('sets any field, and saves nothing when one value is wrong', async () => {
+    const { access_token: t } = await signIn()
+    const doc = () => store.getDoc('sample', 'x')!
+    const bad = await call(t, 'set_fields', { trip_id: 'sample', edits: [{ id: 'it-0002', fields: { Notes: 'ok' } }, { id: 'it-0003', fields: { Status: 'Maybe' } }] })
+    expect(bad.result.isError).toBe(true)
+    expect(bad.result.content![0].text).toContain('Status must be one of')
+    expect(doc().tabs.Itinerary.find((r) => r.ID === 'it-0002')!.Notes ?? '').toBe('')
+    const good = await call(t, 'set_fields', { trip_id: 'sample', traveller: 'Alex', edits: [{ id: 'it-0002', fields: { Day: '2', Notes: 'Land 12:50' } }, { id: 'fl-0002', fields: { Arrive: '2027-04-15 09:30' } }, { id: 'dy-0001', fields: { Title: 'Kyoto' } }] })
+    expect(good.result.isError).toBeFalsy()
+    expect(doc().tabs.Itinerary.find((r) => r.ID === 'it-0002')).toMatchObject({ Day: 'Day 2', Date: '2027-04-12', Notes: 'Land 12:50', 'Updated by': 'Claude for Alex' })
+    expect(doc().tabs.Flights.find((r) => r.ID === 'fl-0002')!.Arrive).toBe('2027-04-15 09:30')
+    expect((await call(t, 'set_fields', { trip_id: 'sample', edits: [{ id: 'dy-0001', fields: { Date: '2027-05-01' } }] })).result.isError).toBe(true)
+    expect((await call(t, 'set_fields', { trip_id: 'sample', edits: [{ id: 'it-0002', fields: { Nope: 'x' } }] })).result.content![0].text).toContain('no column "Nope"')
+  })
+  it('changes places, spending, ideas and trip settings', async () => {
+    const { access_token: t } = await signIn()
+    const doc = () => store.getDoc('sample', 'x')!
+    await call(t, 'update_place', { trip_id: 'sample', place_id: 'pl-gion', lat: 35.01, checked: true })
+    expect(doc().tabs.Places.find((r) => r.ID === 'pl-gion')).toMatchObject({ Lat: '35.01', Checked: 'TRUE' })
+    await call(t, 'update_expense', { trip_id: 'sample', expense_id: 'ex-0001', amount: 3500 })
+    expect(doc().tabs.Expenses[0].Amount).toBe('3500')
+    const wish = (await call(t, 'add_wish', { trip_id: 'sample', wish: 'Onsen', priority: 'Must' })).result.content![0].text
+    await call(t, 'update_wish', { trip_id: 'sample', wish_id: wish, in_plan: 'In plan' })
+    expect(doc().tabs.Wishlist.find((r) => r.ID === wish)).toMatchObject({ Wish: 'Onsen', 'In plan': 'In plan' })
+    const before = store.version('sample')!
+    await call(t, 'update_trip', { trip_id: 'sample', fx_rate: 0.0068, name: 'Japan spring' })
+    expect(doc().settings).toMatchObject({ 'fx rate': '0.0068', name: 'Japan spring' })
+    expect(store.version('sample')).toBe(before + 1)
+  })
   it('lists alerts and says when no weather is saved yet', async () => {
     const { access_token: t } = await signIn()
     const alerts = JSON.parse((await call(t, 'get_alerts', { trip_id: 'sample' })).result.content![0].text)
