@@ -14,7 +14,7 @@ import { useUpdate } from './lib/useUpdate'
 import { AddSheet, type Kind as AddKind } from './components/AddSheet'
 import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
-import { Search, type SearchLook } from './components/Search'
+import { Search } from './components/Search'
 import { reveal } from './lib/reveal'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
@@ -421,7 +421,7 @@ export function App() {
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
       {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
-      {searching && <Search trip={trip} look={(new URLSearchParams(location.search).get('searchLook') as SearchLook) || 'list'} onClose={() => setSearching(false)} onPick={pick} />}
+      {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={dayItems(trip, openItem.day)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (

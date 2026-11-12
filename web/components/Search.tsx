@@ -12,8 +12,6 @@ const SEARCH_WAIT_MS = 350
 const PER_GROUP = 4
 const NEW_PLACE = 'New place'
 
-export type SearchLook = 'list' | 'top' | 'spotlight'
-
 const GROUP_ICON: Record<string, string> = {
   Days: 'plan', Plan: 'flag', Stays: 'stays', Bookings: 'bookings', Flights: 'plane', Places: 'pin', Checklist: 'todo',
   Ideas: 'spark', Spending: 'money', Documents: 'doc', Deleted: 'undo', [NEW_PLACE]: 'plus',
@@ -63,12 +61,12 @@ function useSpots(trip: Trip, query: string): Hit[] {
   return spots
 }
 
-function Row({ hit, query, active, onPick, big = false }: { hit: Hit; query: string; active: boolean; onPick: () => void; big?: boolean }) {
+function Row({ hit, query, active, onPick }: { hit: Hit; query: string; active: boolean; onPick: () => void }) {
   return (
-    <button data-hit={hit.key} onClick={onPick} aria-current={active ? 'true' : undefined} className={`press flex w-full items-center gap-3 text-left ${big ? 'min-h-20 px-4 py-4' : 'min-h-14 px-4 py-2.5'} ${active ? 'bg-paper' : ''}`}>
-      <span className={`flex shrink-0 items-center justify-center rounded-full border-2 ${big ? 'size-12 border-teal bg-teal text-on-teal' : 'size-9 border-line text-teal'}`}><Icon name={iconFor(hit)} size={big ? 24 : 18} /></span>
+    <button data-hit={hit.key} onClick={onPick} aria-current={active ? 'true' : undefined} className={`press flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left ${active ? 'bg-paper' : ''}`}>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-line text-teal"><Icon name={iconFor(hit)} size={18} /></span>
       <span className="min-w-0 flex-1">
-        <span className={`block leading-snug font-semibold ${big ? 'text-lg' : ''}`}><Marked text={hit.title} query={query} /></span>
+        <span className="block leading-snug font-semibold"><Marked text={hit.title} query={query} /></span>
         <span className="block truncate text-[13px] font-semibold text-muted">{hit.note}</span>
         {hit.snippet && (
           <span className="flex items-center gap-1 text-[13px] text-muted">
@@ -77,12 +75,12 @@ function Row({ hit, query, active, onPick, big = false }: { hit: Hit; query: str
           </span>
         )}
       </span>
-      {big && <Icon name="arrow" size={20} />}
     </button>
   )
 }
 
-export function Search({ trip, onPick, onClose, look = 'list' }: { trip: Trip; onPick: (hit: Hit) => void; onClose: () => void; look?: SearchLook }) {
+/** Full screen on a phone. On a wide screen it floats over the app, and the keyboard drives it. */
+export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hit) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [only, setOnly] = useState<string | null>(null)
   const [open, setOpen] = useState<string[]>([])
@@ -93,17 +91,16 @@ export function Search({ trip, onPick, onClose, look = 'list' }: { trip: Trip; o
   const spots = useSpots(trip, query)
   const all = [...found, ...spots]
   const groups = [...new Set(all.map((h) => h.group))]
-  const top = look === 'top' && !only ? found[0] : undefined
   const shown = groups
     .filter((g) => !only || g === only)
     .map((g) => {
-      const hits = all.filter((h) => h.group === g && h !== top)
+      const hits = all.filter((h) => h.group === g)
       const full = !!only || open.includes(g)
       return { group: g, hits: full ? hits : hits.slice(0, PER_GROUP), more: full ? 0 : Math.max(0, hits.length - PER_GROUP) }
     })
     .filter((g) => g.hits.length)
   // Arrow keys walk the results in the order they show; Enter opens the one marked.
-  const order = [...(top ? [top] : []), ...shown.flatMap((g) => g.hits)]
+  const order = shown.flatMap((g) => g.hits)
 
   useEffect(() => setAt(0), [query, only])
   useEffect(() => {
@@ -126,16 +123,11 @@ export function Search({ trip, onPick, onClose, look = 'list' }: { trip: Trip; o
     e.preventDefault()
   }
 
-  const spotlight = look === 'spotlight'
-  const frame = spotlight
-    ? 'fixed inset-0 z-40 flex flex-col bg-paper md:items-center md:bg-black/35 md:pt-[12vh] md:backdrop-blur-sm'
-    : 'fixed inset-0 z-40 flex flex-col bg-paper'
-  const panel = spotlight
-    ? 'pt-safe flex min-h-0 w-full flex-1 flex-col md:pt-0 md:max-h-[70vh] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-card md:bg-paper md:shadow-2xl'
-    : 'pt-safe flex min-h-0 w-full flex-1 flex-col'
+  const frame = 'fixed inset-0 z-40 flex flex-col bg-paper md:items-center md:bg-black/35 md:pt-[12vh] md:backdrop-blur-sm'
+  const panel = 'pt-safe flex min-h-0 w-full flex-1 flex-col md:pt-0 md:max-h-[70vh] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-card md:bg-paper md:shadow-2xl'
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Search" className={`enter ${frame}`} onClick={(e) => spotlight && e.target === e.currentTarget && onClose()}>
+    <div role="dialog" aria-modal="true" aria-label="Search" className={`enter ${frame}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className={panel} onKeyDown={onKey}>
         <div className="mx-auto flex w-full max-w-2xl items-center gap-2 p-3">
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border-2 border-line bg-card px-3 focus-within:border-teal">
@@ -170,12 +162,6 @@ export function Search({ trip, onPick, onClose, look = 'list' }: { trip: Trip; o
               </div>
             </section>
           ) : <p className="px-2 pt-6 text-center font-medium text-muted">Plans, stays, bookings, codes, notes, or a new place</p>)}
-          {top && (
-            <section aria-label="Top result" className="mb-4">
-              <h2 className="font-hand mb-1 px-1 text-teal">Top result</h2>
-              <div id={`hit-${top.key}`} className="shadow-card overflow-hidden rounded-card bg-card ring-2 ring-sun"><Row hit={top} query={query} active={order[at] === top} onPick={() => pick(top)} big /></div>
-            </section>
-          )}
           {shown.map(({ group, hits, more }) => (
             <section key={group} aria-label={group} className="mb-4">
               {!only && <h2 className="font-hand mb-1 flex items-center gap-1.5 px-1 text-teal">{group}</h2>}
@@ -191,7 +177,7 @@ export function Search({ trip, onPick, onClose, look = 'list' }: { trip: Trip; o
               </ul>
             </section>
           ))}
-          {spotlight && order.length > 0 && <p className="hidden pt-1 text-center text-xs font-semibold text-muted md:block">↑ ↓ to move, Enter to open, Esc to close</p>}
+          {order.length > 0 && <p className="hidden pt-1 text-center text-xs font-semibold text-muted md:block">↑ ↓ to move, Enter to open, Esc to close</p>}
         </div>
       </div>
     </div>
