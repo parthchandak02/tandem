@@ -191,7 +191,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       m.addControl(new AttributionControl({ compact: true }), 'top-right')
       m.on('load', () => {
         m.addImage('stay', stayIcon(c.stay, c.halo), { pixelRatio: 2 })
-        m.addImage('stay-booked', stayIcon(c.pin, c.halo), { pixelRatio: 2 })
+        m.addImage('stay-booked', stayIcon(c.ok, c.halo), { pixelRatio: 2 })
         m.addImage('bed', stayIcon(c.stay, c.halo, c.onPin), { pixelRatio: 2 })
         m.addImage('plane', planeIcon(c.flight, c.halo), { pixelRatio: 2 })
         m.addSource('world', { type: 'geojson', data: '/map/world-land.json' })
@@ -223,7 +223,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
           id: 'pins', type: 'circle', source: 'pins', filter: ['all', ['get', 'active'], stops] as never,
           paint: {
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 7, 10, 10, 13, 12],
-            'circle-color': look({ booked: c.pin, free: c.pin, todo: c.halo, optional: c.halo }, c.pin) as never,
+            'circle-color': look({ booked: c.ok, free: c.pin, todo: c.halo, optional: c.halo }, c.pin) as never,
             'circle-stroke-color': look({ todo: c.today, optional: c.quiet }, c.halo) as never,
             'circle-stroke-width': 2.5,
           },

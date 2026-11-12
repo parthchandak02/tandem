@@ -1,39 +1,50 @@
 // One plan in a day, drawn as a stop on a timeline: the time on the left, an icon for what kind of
-// plan it is, and the title. The icon's ring says the status, the same way the map's pins do:
-// an orange ring is still to book, a filled circle is sorted, a dashed one is optional.
-import type { ReactNode } from 'react'
+// plan it is, and the title. The circle says what the plan is; a small badge in its corner says
+// where it stands: a green tick is booked, an orange ring with ! is still to book, no badge needs
+// nothing, a dashed circle is optional, and a blue circle with a tick is done. The map uses the same.
+import { useState, type ReactNode } from 'react'
 import { clock, zoneName } from '../../shared/time'
 import type { Day, Item, Trip } from '../../shared/trip'
 import { nights } from '../../shared/budget'
 import { daysUntil } from '../../shared/time'
+import { planState, type PlanState } from '../../shared/status'
 import { Icon } from './Icon'
 
 const KIND_ICON: Record<string, string> = {
   Flight: 'plane', Drive: 'car', Meal: 'meal', Hike: 'hike', Stay: 'stays', Activity: 'flag', 'Free time': 'cup', Alternative: 'swap',
 }
 
-export type Look = 'todo' | 'sorted' | 'optional' | 'alt'
-export const itemLook = (item: Item): Look =>
-  item.kind === 'Alternative' ? 'alt' : item.status === 'To book' || item.status === 'Verify' ? 'todo' : item.status === 'Optional' ? 'optional' : 'sorted'
+const STATUS_WORDS: Record<PlanState, string> = { done: 'done', booked: 'booked', todo: 'to book', optional: 'optional', free: 'nothing to book', alt: 'an alternative' }
 
-const STATUS_WORDS: Record<Look, string> = { todo: 'to book', sorted: 'sorted', optional: 'optional', alt: 'an alternative' }
+/** The corner mark: a tick on green for booked, ! on orange for to book. */
+function Badge({ state }: { state: 'booked' | 'todo' }) {
+  return (
+    <span aria-hidden="true" className={`absolute -right-1.5 -bottom-1 flex size-[18px] items-center justify-center rounded-full border-2 border-card ${state === 'booked' ? 'bg-ok text-on-ok' : 'bg-hot text-white'}`}>
+      {state === 'booked' ? <Icon name="check" size={10} /> : <span className="text-[11px] leading-none font-extrabold">!</span>}
+    </span>
+  )
+}
+
+/** The circle on its own, for the timeline, the night row and the key. */
+export function StateCircle({ state, icon, size = 'size-9' }: { state: PlanState; icon: string; size?: string }) {
+  const ring = state === 'done' ? 'bg-done text-on-done border-done'
+    : state === 'todo' ? 'border-hot bg-card text-ink'
+    : state === 'optional' || state === 'alt' ? 'border-dashed border-muted bg-card text-muted'
+    : 'border-line bg-card text-ink'
+  return (
+    <span className={`relative z-[1] flex ${size} items-center justify-center rounded-full border-2 ${ring}`}>
+      <Icon name={state === 'done' ? 'check' : icon} size={17} />
+      {(state === 'booked' || state === 'todo') && <Badge state={state} />}
+    </span>
+  )
+}
 
 /** The circle on the line: tap it to mark the plan done. */
-export function Node({ item, onTick }: { item: Item; onTick: () => void }) {
-  const look = itemLook(item)
-  const ring = item.done
-    ? 'bg-teal text-on-teal border-teal'
-    : look === 'todo' ? 'border-hot text-hot bg-card'
-    : look === 'sorted' ? 'border-teal bg-teal text-on-teal'
-    : 'border-dashed border-muted text-muted bg-card'
+export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: () => void }) {
+  const state = planState(trip, item)
   return (
-    <button
-      onClick={onTick}
-      aria-pressed={item.done}
-      aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[look]}`}
-      className={`press relative z-[1] flex size-9 items-center justify-center rounded-full border-2 ${ring}`}
-    >
-      <Icon name={item.done ? 'check' : (KIND_ICON[item.kind] ?? 'flag')} size={17} />
+    <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] rounded-full">
+      <StateCircle state={state} icon={KIND_ICON[item.kind] ?? 'flag'} />
     </button>
   )
 }
@@ -65,18 +76,18 @@ function When({ item, zone }: { item: Item; zone?: string }) {
   )
 }
 
-export function ItemRow({ item, zone, onOpen, onTick, handle }: { item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode }) {
+export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed }: { trip: Trip; item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode; fixed?: boolean }) {
   const quiet = item.done || item.kind === 'Alternative'
   return (
-    <li className="drag-row timeline-row relative flex items-stretch">
+    <li data-fixed={fixed ? 'true' : undefined} className="drag-row timeline-row relative flex items-stretch">
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 flex-col items-end justify-center py-3 pr-1 pl-2 text-right">
         <When item={item} zone={zone} />
       </button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
-        <Node item={item} onTick={onTick} />
+        <Node trip={trip} item={item} onTick={onTick} />
       </div>
       <button onClick={onOpen} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
-        <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''} ${item.done ? 'line-through decoration-1' : ''}`}>{item.plan}</span>
+        <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''}`}>{item.plan}</span>
         {item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
       {handle}
@@ -84,14 +95,35 @@ export function ItemRow({ item, zone, onOpen, onTick, handle }: { item: Item; zo
   )
 }
 
+/** Done plans fold into one blue row at the top of the day, so the day shows what is left. Tap to see them. */
+export function DoneFold({ trip, items, zone, onOpen, onTick }: { trip: Trip; items: Item[]; zone?: string; onOpen: (item: Item) => void; onTick: (item: Item) => void }) {
+  const [open, setOpen] = useState(false)
+  if (!items.length) return null
+  return (
+    <>
+      <li data-fixed="true" className="timeline-row relative flex items-stretch">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="press flex min-h-11 w-full items-center text-left">
+          <span className="w-[4.75rem] shrink-0" />
+          <span className="flex w-12 shrink-0 justify-center"><span className="relative z-[1] flex size-7 items-center justify-center rounded-full bg-done text-on-done"><Icon name="check" size={14} /></span></span>
+          <span className="min-w-0 flex-1 truncate pr-2 text-[14px] font-semibold text-done">{items.length} done · {items.map((i) => i.plan).join(', ')}</span>
+          <span className={`mr-3 text-muted transition-transform ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={16} /></span>
+        </button>
+      </li>
+      {open && items.map((i) => <ItemRow fixed trip={trip} zone={zone} key={i.id} item={i} onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}
+    </>
+  )
+}
+
 /** What the circles mean, once per list. */
 export function TimelineKey({ bigDay = false }: { bigDay?: boolean }) {
-  const dot = 'inline-block size-3 rounded-full border-2'
+  const dot = 'relative inline-block size-3.5 rounded-full border-2'
+  const corner = (bg: string) => <span className={`absolute -right-1 -bottom-1 size-2 rounded-full ${bg}`} />
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[12px] font-semibold text-muted">
-      <span className="flex items-center gap-1"><span className={`${dot} border-hot`} />To book</span>
-      <span className="flex items-center gap-1"><span className={`${dot} border-teal bg-teal`} />Sorted</span>
-      <span className="flex items-center gap-1"><span className={`${dot} border-dashed border-muted`} />Optional</span>
+    <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 text-[12px] font-semibold text-muted">
+      <span className="flex items-center gap-1.5"><span className={`${dot} border-line`}>{corner('bg-ok')}</span>Booked</span>
+      <span className="flex items-center gap-1.5"><span className={`${dot} border-hot`}>{corner('bg-hot')}</span>To book</span>
+      <span className="flex items-center gap-1.5"><span className={`${dot} border-dashed border-muted`} />Optional</span>
+      <span className="flex items-center gap-1.5"><span className={`${dot} border-done bg-done`} />Done</span>
       {bigDay && <span className="flex items-center gap-1"><span className="inline-block size-2 rounded-full bg-hot" />Big day</span>}
     </p>
   )
@@ -104,7 +136,7 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
       <li data-fixed="true" className="timeline-row relative flex items-stretch">
         <span className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</span>
         <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
-          <span className="relative z-[1] flex size-9 items-center justify-center rounded-full border-2 border-dashed border-muted bg-card text-muted"><Icon name="plane" size={17} /></span>
+          <StateCircle state="optional" icon="plane" />
         </div>
         <p className="flex min-h-[60px] flex-1 items-center py-3 pr-2 text-[16px] font-semibold">On the plane</p>
       </li>
@@ -121,7 +153,7 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
     <li data-fixed="true" className="timeline-row relative flex items-stretch">
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
-        <span className={`relative z-[1] flex size-9 items-center justify-center rounded-full border-2 ${booked ? 'border-teal bg-teal text-on-teal' : 'border-hot bg-card text-hot'}`}><Icon name="moon" size={17} /></span>
+        <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />
       </div>
       <button onClick={onOpen} aria-label={`Night at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
         <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>

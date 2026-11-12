@@ -305,7 +305,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
             <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h2>
             <ul className="shadow-card rounded-card bg-card">
               {view.rest.map((i) => (
-                <ItemRow zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
+                <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
               ))}
             </ul>
           </section>

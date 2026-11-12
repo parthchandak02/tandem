@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dayItems, dayLabel, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
-import { ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
+import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
@@ -50,6 +50,8 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
   onAdd: (day: Day, plan: string) => void
 }) {
   const items = dayItems(trip, day.day)
+  const done = items.filter((i) => i.done)
+  const left = items.filter((i) => !i.done)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-4 pb-28 md:w-[400px] md:snap-start md:pb-6" aria-label={`Day ${day.day}`}>
@@ -65,7 +67,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder }: {
         </div>
       </div>
       {items.length > 0 ? (
-        <Reorder items={items} onOrder={onOrder} label={(i) => i.plan} render={(i, handle) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
+        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (
         <>
           <p className="px-1 font-medium text-muted">Nothing planned yet.</p>

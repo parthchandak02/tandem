@@ -21,6 +21,10 @@
   --color-teal: var(--teal);
   --color-on-teal: var(--on-teal);
   --color-hot: var(--hot);
+  --color-ok: var(--ok);
+  --color-on-ok: var(--on-ok);
+  --color-done: var(--done);
+  --color-on-done: var(--on-done);
   --color-sun: var(--sun);
   --color-photo-a: var(--photo-a);
   --color-photo-b: var(--photo-b);
@@ -39,6 +43,11 @@
   --teal: #2f5d3a;
   --on-teal: #fbf5e6;
   --hot: #b5451b;
+  /* Plan states: green tick = booked, blue = done. They differ from orange in shape too, not only colour. */
+  --ok: #2b7a45;
+  --on-ok: #ffffff;
+  --done: #2c68b0;
+  --on-done: #ffffff;
   --sun: #d99a2b;
   /* Money: booked, still to book, and day-to-day spending. Booked and to book match the rings. */
   --c-booked: #2f5d3a;
@@ -67,6 +76,10 @@
   --teal: #e6b566;
   --on-teal: #241a0e;
   --hot: #c25a2a;
+  --ok: #8fcf7e;
+  --on-ok: #13200f;
+  --done: #82b6ec;
+  --on-done: #0f1a26;
   --sun: #e6b566;
   --c-booked: #e6b566;
   --c-todo: #d0663a;

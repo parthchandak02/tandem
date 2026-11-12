@@ -1,4 +1,5 @@
 // What the map shows, worked out from the trip alone so the phone and the server agree.
+import { bookState } from './status'
 import { AIRPORTS } from './airports'
 import { localDate, dayItems } from './time'
 import type { Item, Place, Trip } from './trip'
@@ -61,8 +62,6 @@ export interface Pin {
 }
 
 const RANK: PinState[] = ['optional', 'free', 'booked', 'todo']
-const stateOf = (status: string): PinState =>
-  status === 'To book' || status === 'Verify' ? 'todo' : status === 'Booked' ? 'booked' : status === 'Optional' ? 'optional' : 'free'
 
 /** One pin per place. The state shown is the one that most needs attention. */
 export function tripPins(trip: Trip): Pin[] {
@@ -82,7 +81,8 @@ export function tripPins(trip: Trip): Pin[] {
     const pin = at(place)
     pin.items.push(item)
     if (!pin.days.includes(item.day)) pin.days.push(item.day)
-    raise(pin, item.kind === 'Alternative' ? 'optional' : stateOf(item.status))
+    const state = bookState(trip, item)
+    raise(pin, state === 'alt' ? 'optional' : state)
   }
   for (const day of trip.days) {
     const stay = trip.stays.find((s) => s.id === day.nightAt)
