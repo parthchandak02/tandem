@@ -43,7 +43,7 @@ export function StateCircle({ state, icon, size = 'size-9' }: { state: PlanState
 export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: () => void }) {
   const state = planState(trip, item)
   return (
-    <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] rounded-full">
+    <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] -m-1 rounded-full p-1">
       <StateCircle state={state} icon={KIND_ICON[item.kind] ?? 'flag'} />
     </button>
   )
@@ -80,13 +80,13 @@ export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed }: { t
   const quiet = item.done || item.kind === 'Alternative'
   return (
     <li data-fixed={fixed ? 'true' : undefined} className="drag-row timeline-row relative flex items-stretch">
-      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 flex-col items-end justify-center py-3 pr-1 pl-2 text-right">
+      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 flex-col items-end justify-center py-2 pr-1 pl-1 text-right">
         <When item={item} zone={zone} />
       </button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <Node trip={trip} item={item} onTick={onTick} />
       </div>
-      <button onClick={onOpen} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
+      <button onClick={onOpen} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
         <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''}`}>{item.plan}</span>
         {item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
@@ -103,7 +103,7 @@ export function DoneFold({ trip, items, zone, onOpen, onTick }: { trip: Trip; it
     <>
       <li data-fixed="true" className="timeline-row relative flex items-stretch">
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="press flex min-h-11 w-full items-center text-left">
-          <span className="w-[4.75rem] shrink-0" />
+          <span className="w-[4.375rem] shrink-0" />
           <span className="flex w-12 shrink-0 justify-center"><span className="relative z-[1] flex size-7 items-center justify-center rounded-full bg-done text-on-done"><Icon name="check" size={14} /></span></span>
           <span className="min-w-0 flex-1 truncate pr-2 text-[14px] font-semibold text-done">{items.length} done · {items.map((i) => i.plan).join(', ')}</span>
           <span className={`mr-3 text-muted transition-transform ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={16} /></span>
@@ -134,11 +134,11 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   if (day.nightAt === 'Transit') {
     return (
       <li data-fixed="true" className="timeline-row relative flex items-stretch">
-        <span className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</span>
+        <span className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</span>
         <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
           <StateCircle state="optional" icon="plane" />
         </div>
-        <p className="flex min-h-[60px] flex-1 items-center py-3 pr-2 text-[16px] font-semibold">On the plane</p>
+        <p className="flex min-h-[52px] flex-1 items-center py-2 pr-2 text-[16px] font-semibold">On the plane</p>
       </li>
     )
   }
@@ -151,11 +151,11 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   const sub = stay.checkIn === day.date ? `Check in${total > 1 ? `, ${total} nights` : ''}` : nth > 0 && total > 1 ? `Night ${nth} of ${total}` : stay.base
   return (
     <li data-fixed="true" className="timeline-row relative flex items-stretch">
-      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.75rem] shrink-0 items-center justify-end pr-1 pl-2 text-[12px] font-semibold text-muted">Night</button>
+      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />
       </div>
-      <button onClick={onOpen} aria-label={`Night at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[60px] min-w-0 flex-1 py-3 pr-2 text-left">
+      <button onClick={onOpen} aria-label={`Night at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
         <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>
         <span className="block truncate text-[13px] font-medium text-muted">{sub}</span>
       </button>

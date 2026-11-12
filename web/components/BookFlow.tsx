@@ -51,10 +51,10 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
   }
   const details = booking.terms || ctx.items.length > 0 || ctx.stays.length > 0
   return (
-    <article aria-label={booking.what} className="grid gap-3">
-      <div className="ticket rounded-card bg-card px-5 py-4">
+    <article aria-label={booking.what} className="grid gap-2.5">
+      <div className="ticket rounded-card bg-card px-4 py-3">
         <p className={`text-sm font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>{when.text}</p>
-        <h3 className="mt-1 text-2xl leading-tight font-extrabold tracking-tight">{booking.what}</h3>
+        <h3 className="mt-0.5 text-[22px] leading-tight font-extrabold tracking-tight">{booking.what}</h3>
         <p className="mt-1 font-medium text-muted">{[booking.forWhen, booking.costTotal ? null : 'No price yet'].filter(Boolean).join(', ')}{booking.costTotal ? <>{booking.forWhen ? ', about ' : 'About '}<Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : null}</p>
         {other && !mine && <p className="mt-2 rounded-xl bg-sun/25 px-3 py-2 text-sm font-bold">{other} is booking this now</p>}
         {mine && <p className="mt-2 rounded-xl bg-teal/15 px-3 py-2 text-sm font-bold text-teal">You're booking this</p>}
@@ -175,7 +175,7 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
       {current ? (
         <Card key={current.id} trip={trip} booking={current} who={who} now={now} actions={actions} onDone={() => { setStamp(current.what); setCurrentId(null) }} />
       ) : (
-        <div className="rounded-card bg-card p-6 text-center">
+        <div className="rounded-card bg-card p-5 text-center">
           <p className="text-2xl font-extrabold">Everything's booked</p>
           <p className="mt-1 text-muted">Free cancellation dates and the trip itself will show up in Alerts.</p>
         </div>
