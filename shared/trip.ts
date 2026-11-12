@@ -215,7 +215,8 @@ export function parseTrip(doc: TripDoc): Trip {
     formatVersion: s['format version'] ?? '',
     coverPhoto: s['cover photo'] ?? '',
     plannedExtras,
-    days: t.Days.map((r) => ({
+    // A day outside the trip dates is set aside, so changing the dates back restores it as it was.
+    days: t.Days.filter(live).map((r) => ({
       ...audit(r),
       id: r.ID,
       day: dayNum(r.Day),
