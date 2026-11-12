@@ -8,7 +8,7 @@ import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Booking, Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
-import { ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
+import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
@@ -255,7 +255,7 @@ function DayCard({ trip, day, lines, onOpen, onTick }: { trip: Trip; day: Day; l
         </p>
       )}
       {items.length > 0 ? (
-        <ul>{items.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>
+        <ul><DoneFold trip={trip} items={items.filter((i) => i.done)} zone={trip.timeZone} onOpen={onOpen} onTick={onTick} />{items.filter((i) => !i.done).map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus onOpen={() => onOpen(i)} onTick={() => onTick(i)} />)}<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>
       ) : (
         <p className="px-4 py-3 font-medium text-muted">Nothing planned yet.</p>
       )}
@@ -538,7 +538,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
                 {view.rest.length > 0 && (
                   <section>
                     <h3 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h3>
-                    <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
+                    <ul className="shadow-card rounded-card bg-card">{view.rest.map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpen(i)} onTick={() => actions.onTick(i)} />)}</ul>
                   </section>
                 )}
                 {todayRow && <TodayCard trip={trip} day={todayRow} onDoc={actions.onDoc} />}

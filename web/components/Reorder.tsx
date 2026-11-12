@@ -3,11 +3,13 @@
 import { useRef, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
-export function Reorder<T extends { id: string }>({ items, label, onOrder, render, footer }: {
+export function Reorder<T extends { id: string }>({ items, label, onOrder, render, header, footer }: {
   items: T[]
   label: (item: T) => string
   onOrder: (next: T[]) => void
   render: (item: T, handle: ReactNode) => ReactNode
+  /** A first row that stays put, like the plans already done. */
+  header?: ReactNode
   /** A last row that stays put, like where you sleep that night. */
   footer?: ReactNode
 }) {
@@ -72,5 +74,5 @@ export function Reorder<T extends { id: string }>({ items, label, onOrder, rende
     </button>
   )
 
-  return <ul ref={list} className="shadow-card rounded-card bg-card">{items.map((item, i) => render(item, handle(item, i)))}{footer}</ul>
+  return <ul ref={list} className="shadow-card rounded-card bg-card">{header}{items.map((item, i) => render(item, handle(item, i)))}{footer}</ul>
 }
