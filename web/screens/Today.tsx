@@ -35,23 +35,23 @@ export interface TodayActions {
 function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
   return (
     <div className={`ticket rounded-card ${now ? 'bg-hot text-white' : 'bg-card'}`}>
-      <button onClick={onOpen} className="press w-full px-5 pt-4 pb-3 text-left">
+      <button onClick={onOpen} className="press w-full px-4 pt-3 pb-2 text-left">
         <span className="flex justify-between text-sm font-bold">
           <span>{label}</span>
           <span>{note}</span>
         </span>
-        <span className="mt-1.5 block text-2xl leading-[1.12] font-extrabold tracking-tight">{item.plan}</span>
-        <span className={`mt-1 block text-[15px] font-medium ${now ? '' : 'text-muted'}`}>
+        <span className="mt-1 block text-[22px] leading-[1.12] font-extrabold tracking-tight">{item.plan}</span>
+        <span className={`mt-0.5 block text-[15px] font-medium ${now ? '' : 'text-muted'}`}>
           {whenLabel(item, trip.timeZone)}
           {item.where ? `, ${item.where}` : ''}
         </span>
       </button>
-      <div className="flex gap-5 px-5 pb-4 text-sm font-bold">
-        <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={`press flex min-h-9 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
+      <div className="flex gap-5 px-4 pb-1.5 text-sm font-bold">
+        <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={`press flex min-h-11 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
           <Icon name="directions" size={18} /> Directions
         </a>
         {item.link && (
-          <a href={item.link} target="_blank" rel="noreferrer" className={`press flex min-h-9 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
+          <a href={item.link} target="_blank" rel="noreferrer" className={`press flex min-h-11 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
             <Icon name="link" size={18} /> Booking
           </a>
         )}
@@ -69,20 +69,20 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
   return (
     <>
         <section>
-          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-[28px] leading-none text-teal">Book next<a href="#Lists/Bookings" className="press">See all</a></h2>
+          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-[24px] leading-none text-teal">Book next<a href="#Lists/Bookings" className="press -my-3 flex min-h-11 items-center">See all</a></h2>
           {next.length > 0 && actions.onBookFlow && (
-            <button onClick={() => actions.onBookFlow!()} className="press shadow-card mb-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white">
+            <button onClick={() => actions.onBookFlow!()} className="press shadow-card mb-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
               <span>Book next, one at a time</span>
               <Icon name="arrow" size={22} />
             </button>
           )}
-          {next.length === 0 && <p className="rounded-card bg-card px-4 py-4 font-semibold">Everything's booked.</p>}
+          {next.length === 0 && <p className="rounded-card bg-card px-4 py-3 font-semibold">Everything's booked.</p>}
           {next.length > 0 && <ul className="shadow-card rounded-card bg-card">
             {next.map((b) => {
               const body = (
                 <>
                   <span className="block text-base leading-snug font-semibold">{b.what}</span>
-                  <span className="mt-1 flex items-center gap-2 text-[13px] font-semibold text-muted">
+                  <span className="mt-0.5 flex items-center gap-2 text-[13px] font-semibold text-muted">
                     <BookingTag tag={deadlineTag(b, today, now)} />
                     {b.costTotal ? money(trip, b.costTotal, b.currency).main : null}
                   </span>
@@ -92,9 +92,9 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
                 <li key={b.id} className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
                   <Tick done={b.booked} label={b.what} onTick={() => actions.onBooked(b)} />
                   {actions.onBookFlow ? (
-                    <button onClick={() => actions.onBookFlow!(b.id)} className="press min-h-16 min-w-0 flex-1 py-3 pr-4 text-left">{body}</button>
+                    <button onClick={() => actions.onBookFlow!(b.id)} className="press min-h-14 min-w-0 flex-1 py-2.5 pr-3 text-left">{body}</button>
                   ) : (
-                    <a href={b.link || undefined} target="_blank" rel="noreferrer" className="press min-h-16 min-w-0 flex-1 py-3 pr-4">{body}</a>
+                    <a href={b.link || undefined} target="_blank" rel="noreferrer" className="press min-h-14 min-w-0 flex-1 py-2.5 pr-3">{body}</a>
                   )}
                 </li>
               )
@@ -104,12 +104,12 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
 
         {prep.length > 0 && (
           <section>
-            <h2 className="font-hand mb-1 flex justify-between px-1 text-[28px] leading-none text-teal">Get ready<a href="#Lists/Checklist" className="press">See all</a></h2>
+            <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-[24px] leading-none text-teal">Get ready<a href="#Lists/Checklist" className="press -my-3 flex min-h-11 items-center">See all</a></h2>
             <ul className="shadow-card rounded-card bg-card">
               {prep.map((c) => (
                 <li key={c.id} className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
                   <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
-                  <div className="min-h-14 min-w-0 flex-1 py-3 pr-4">
+                  <div className="min-h-12 min-w-0 flex-1 py-2.5 pr-3">
                     <p className="text-[13px] font-semibold text-muted">{c.category}</p>
                     <p className="text-base leading-snug font-semibold">{c.task}</p>
                   </div>
@@ -152,7 +152,7 @@ export function TodayCard({ trip, day, docs = [], onDoc }: { trip: Trip; day: Da
   const stayBooking = stay && trip.bookings.find((b) => b.id === stay.bookingId)
   const readings = weather?.days[day.date] ?? []
   return (
-    <section aria-label="Today" className="shadow-card grid gap-3 rounded-card bg-card px-5 py-4">
+    <section aria-label="Today" className="shadow-card grid gap-2.5 rounded-card bg-card px-4 py-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-extrabold">Today</h2>
         <p className="text-sm font-semibold text-muted">{plural(items.length, 'plan')}{booked ? `, ${booked} booked` : ''}{items.some((i) => i.energy === 'Hard') ? ', a big day' : ''}</p>
@@ -160,7 +160,7 @@ export function TodayCard({ trip, day, docs = [], onDoc }: { trip: Trip; day: Da
       {readings.length ? <WeatherPanel readings={readings} unit={unit} typicalYears={weather!.typicalYears} /> : loading ? <WeatherLoading /> : day.weather ? <p className="text-sm font-semibold text-muted">{day.weather}</p> : null}
       <WeatherWarning trip={trip} day={day} />
       {stay && (
-        <div className="flex items-start gap-3 border-t-2 border-dashed border-line pt-3">
+        <div className="flex items-start gap-3 border-t-2 border-dashed border-line pt-2.5">
           <span className="mt-0.5 text-teal"><Icon name="moon" size={22} /></span>
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-muted">{stay.checkIn === day.date ? 'Check in tonight' : 'Tonight'}</p>
@@ -185,7 +185,7 @@ export function TomorrowCard({ trip, day, onOpen }: { trip: Trip; day: Day; onOp
   const moving = prev && day.nightAt && prev.nightAt !== day.nightAt ? trip.stays.find((s) => s.id === day.nightAt) : null
   const leaving = moving && prev ? trip.stays.find((s) => s.id === prev.nightAt) : null
   return (
-    <section aria-label="Tomorrow" className="shadow-card grid gap-3 rounded-card bg-card px-5 py-4">
+    <section aria-label="Tomorrow" className="shadow-card grid gap-2 rounded-card bg-card px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-lg font-extrabold">Tomorrow<span className="font-semibold text-muted">, Day {day.day}{day.title ? `: ${day.title}` : ''}</span></h2>
         {reading && <WeatherChip reading={reading} unit={unit} />}
@@ -196,8 +196,8 @@ export function TomorrowCard({ trip, day, onOpen }: { trip: Trip; day: Day; onOp
         <ul className="-mx-2 grid">
           {items.map((i) => (
             <li key={i.id}>
-              <button onClick={() => onOpen(i)} className="press flex min-h-11 w-full items-baseline gap-3 rounded-xl px-2 py-1.5 text-left">
-                <span className="w-[5.5rem] shrink-0 text-[13px] font-bold text-muted">{i.start ? clock(i.start) : i.slot}</span>
+              <button onClick={() => onOpen(i)} className="press flex min-h-11 w-full items-baseline gap-3 rounded-xl px-2 py-2 text-left">
+                <span className="w-[4.5rem] shrink-0 text-[13px] font-bold text-muted">{i.start ? clock(i.start) : i.slot}</span>
                 <span className="min-w-0 flex-1 leading-snug font-semibold">{i.plan}{confirmation(trip, i) && <span className="ml-1.5 font-mono text-[13px] text-teal">{confirmation(trip, i)}</span>}</span>
                 {i.status === 'To book' && !isBooked(trip, i) && <span className="shrink-0 text-[12px] font-bold text-hot">To book</span>}
               </button>
@@ -205,7 +205,7 @@ export function TomorrowCard({ trip, day, onOpen }: { trip: Trip; day: Day; onOp
           ))}
         </ul>
       ) : <p className="font-medium text-muted">Nothing planned yet.</p>}
-      {moving && <p className="border-t-2 border-dashed border-line pt-3 text-sm font-semibold">{leaving ? `Check out of ${leaving.place}. ` : ''}Tomorrow night: {moving.place}</p>}
+      {moving && <p className="border-t-2 border-dashed border-line pt-2.5 text-sm font-semibold">{leaving ? `Check out of ${leaving.place}. ` : ''}Tomorrow night: {moving.place}</p>}
     </section>
   )
 }
@@ -223,18 +223,18 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
       title={trip.name}
       hero={
         <Hero photo={cover} credit={credit}>
-          <p className="text-[15px] font-semibold">
+          <p className="text-sm font-semibold">
             {dayLabel(trip.startDate)} to {dayLabel(trip.endDate)}
           </p>
-          <h1 className="text-[76px] leading-[.95] font-extrabold tracking-tight">
-            {days} <span className="text-[44px]">days</span>
+          <h1 className="text-[60px] leading-[.95] font-extrabold tracking-tight">
+            {days} <span className="text-[36px]">days</span>
           </h1>
-          <p className="font-display mt-1 text-[30px] leading-tight font-semibold">until {trip.name}</p>
+          <p className="font-display mt-0.5 text-[24px] leading-tight font-semibold">until {trip.name}</p>
         </Hero>
       }
     >
-      <div className="enter mx-auto grid max-w-5xl items-start gap-4 px-4 pt-4 md:pb-6 lg:grid-cols-2 lg:px-8">
-        <section className="ticket rounded-card bg-card px-5 py-4">
+      <div className="enter mx-auto grid max-w-5xl items-start gap-3 px-3 pt-3 sm:px-4 md:px-5 md:pb-6 lg:grid-cols-2">
+        <section className="ticket rounded-card bg-card px-4 py-3">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-extrabold">
               {booked} of {total} booked
@@ -243,7 +243,7 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
               {moneyLine(trip, budget.committed).main} of {moneyLine(trip, budget.total).main}
             </p>
           </div>
-          <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-line">
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
             <div className="h-full rounded-full bg-gradient-to-r from-teal to-sun transition-[width] duration-500" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} />
           </div>
         </section>
@@ -263,8 +263,8 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
 
   if (view.phase === 'after' || !view.day) {
     return (
-      <Screen title={trip.name} hero={<Hero photo={trip.coverPhoto}><h1 className="text-5xl font-extrabold">{trip.name}</h1><p className="font-hand text-4xl">what a trip</p></Hero>}>
-        <p className="px-5 pt-5 font-medium text-muted">Trip finished.</p>
+      <Screen title={trip.name} hero={<Hero photo={trip.coverPhoto}><h1 className="text-4xl font-extrabold">{trip.name}</h1><p className="font-hand text-3xl">what a trip</p></Hero>}>
+        <p className="px-4 pt-4 font-medium text-muted">Trip finished.</p>
       </Screen>
     )
   }
@@ -278,16 +278,16 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
       title={`Day ${day.day}: ${day.title}`}
       hero={
         <Hero photo={day.photo} credit={day.photoCredit}>
-          <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             {dayLabel(day.date)}
             <DayWeather date={day.date} note={day.weather} />
           </p>
-          <p className="font-display text-[84px] leading-[.95] font-extrabold tracking-tight">Day {day.day}</p>
-          <h1 className="mt-1 text-[32px] leading-tight font-semibold">{day.title}</h1>
+          <p className="font-display text-[60px] leading-[.95] font-extrabold tracking-tight">Day {day.day}</p>
+          <h1 className="mt-0.5 text-[26px] leading-tight font-semibold">{day.title}</h1>
         </Hero>
       }
     >
-      <div className="enter mx-auto grid max-w-5xl items-start gap-4 px-4 pt-4 md:pb-6 lg:grid-cols-2 lg:px-8">
+      <div className="enter mx-auto grid max-w-5xl items-start gap-3 px-3 pt-3 sm:px-4 md:px-5 md:pb-6 lg:grid-cols-2">
         <TodayCard trip={trip} day={day} docs={docsFor(trip, ...dayItems(trip, day.day).flatMap((i) => [i.id, i.bookingId]).filter(Boolean), ...trip.stays.filter((s) => s.id === day.nightAt).map((s) => s.bookingId))} onDoc={actions.onDoc} />
         {view.now && (
           <SwipeCard key={view.now.id} can={(d) => d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.now!)}>
@@ -302,7 +302,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
 
         {view.rest.length > 0 && (
           <section>
-            <h2 className="font-hand mb-1 px-1 text-[28px] leading-none text-teal">Later today</h2>
+            <h2 className="font-hand mb-1 px-1 text-[24px] leading-none text-teal">Later today</h2>
             <ul className="shadow-card rounded-card bg-card">
               {view.rest.map((i) => (
                 <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => setOpenId(i.id)} onTick={() => actions.onTick(i)} />
