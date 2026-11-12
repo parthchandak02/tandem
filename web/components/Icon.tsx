@@ -59,6 +59,7 @@ const PATHS: Record<string, string> = {
   bike: 'M5.5 18.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7ZM18.5 18.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7ZM5.5 15 9 8h6l3.5 7M9 8l3 7h1.5M14 5h2.5',
   passport: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 17h6',
   shield: 'M12 21s-8-3.5-8-10V5l8-3 8 3v6c0 6.5-8 10-8 10ZM9 12l2 2 4-4',
+  heart: 'M12 20s-7.5-4.6-9.2-9.3C1.6 7.4 3.8 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.2 0 5.4 2.9 4.2 6.2C19.5 15.4 12 20 12 20Z',
   star: 'M12 3l2.4 5 5.6.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.6-.8L12 3Z',
   plusc: 'M12 7v10M7 12h10',
   minus: 'M7 12h10',
@@ -77,9 +78,9 @@ const PATHS: Record<string, string> = {
   cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8ZM6 2v2M10 2v2M14 2v2',
 }
 
-export function Icon({ name, size = 22 }: { name: string; size?: number }) {
+export function Icon({ name, size = 22, filled = false }: { name: string; size?: number; filled?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
   )

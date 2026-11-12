@@ -51,7 +51,7 @@ function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowI
     el?.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
   }
   return (
-    <div ref={box} className="relative aspect-[3/2] w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b">
+    <div ref={box} className="relative aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b">
       {photos.length > 0 ? (
         <div data-strip onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex size-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" aria-label={`Photos of ${name}`}>
           {photos.map((p, i) => <img key={p.src} src={p.src} alt={i === 0 ? name : ''} loading="lazy" decoding="async" className="size-full shrink-0 snap-center object-cover" />)}
@@ -77,7 +77,7 @@ function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowI
 export function Chip({ icon, children, tone = 'plain', label }: { icon?: string; children: ReactNode; tone?: 'plain' | 'good' | 'warn'; label?: string }) {
   const tones = { plain: 'bg-paper text-ink', good: 'bg-ok/15 text-ok', warn: 'bg-hot/12 text-hot' }
   return (
-    <span aria-label={label} className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold whitespace-nowrap ${tones[tone]}`}>
+    <span aria-label={label} className={`inline-flex h-6.5 items-center gap-1 rounded-full px-2 text-[12px] font-semibold whitespace-nowrap ${tones[tone]}`}>
       {icon && <Icon name={icon} size={14} />}
       {children}
     </span>
@@ -105,7 +105,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
   const site = siteOf(link)
   const [logo, setLogo] = useState(true)
   return (
-    <article aria-label={name} className={`shadow-card flex w-[84vw] max-w-[22rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[21rem] ${pick ? 'ring-2 ring-sun' : ''}`}>
+    <article aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] ${pick ? 'ring-2 ring-sun' : ''}`}>
       <div className="relative">
         <Gallery tripId={tripId} rowId={rowId} kind={kind} research={research} name={name} />
         <span className="absolute top-2 left-2 inline-flex h-7 items-center gap-1 rounded-full bg-card/90 px-2.5 text-[12px] font-bold text-ink backdrop-blur">
@@ -113,10 +113,10 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
         </span>
         {pick && <span className="absolute top-2 right-2 inline-flex h-7 items-center gap-1 rounded-full bg-sun px-2.5 text-[12px] font-bold text-on-teal"><Icon name="star" size={13} />Pick</span>}
       </div>
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      <div className="flex flex-1 flex-col gap-2 p-3.5">
         {status}
         <div className="flex items-start gap-2">
-          <h3 className="min-w-0 flex-1 text-lg leading-snug font-extrabold">{name}</h3>
+          <h3 className="min-w-0 flex-1 text-[17px] leading-snug font-extrabold">{name}</h3>
           {site && logo && (
             <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-white">
               <img src={`/api/logo/${site.host}`} alt="" width={18} height={18} onError={() => setLogo(false)} />
@@ -130,21 +130,21 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
           </div>
         )}
         {amenities.length > 0 && (
-          <p className="flex flex-wrap gap-2.5 text-muted" aria-label={`Has ${amenities.join(', ')}`}>
+          <p className="flex flex-wrap gap-2 text-muted" aria-label={`Has ${amenities.join(', ')}`}>
             {amenities.map((a) => <span key={a} title={a}><Icon name={AMENITY_ICON[a] ?? 'check'} size={17} /></span>)}
           </p>
         )}
-        {why && <p className="text-[15px] leading-snug font-medium">{pick && <span className="mr-1 font-bold text-sun">Why:</span>}{why}</p>}
+        {why && <p className="text-[14px] leading-snug font-medium">{pick && <span className="mr-1 font-bold text-sun">Why:</span>}{why}</p>}
         {(research.pros.length > 0 || research.cons.length > 0) && (
-          <ul className="grid gap-1 text-[14px] leading-snug">
+          <ul className="grid gap-0.5 text-[13.5px] leading-snug">
             {research.pros.map((p) => <li key={`p${p}`} className="flex gap-2"><span className="mt-[3px] text-ok"><Icon name="plusc" size={14} /></span><span className="sr-only">Pro: </span>{p}</li>)}
             {research.cons.map((c) => <li key={`c${c}`} className="flex gap-2"><span className="mt-[3px] text-hot"><Icon name="minus" size={14} /></span><span className="sr-only">Con: </span>{c}</li>)}
           </ul>
         )}
-        {research.reviews && <p className="flex gap-2 text-[13px] leading-snug text-muted"><span className="mt-0.5 shrink-0"><Icon name="quote" size={14} /></span>{research.reviews}</p>}
+        {research.reviews && <p className="line-clamp-3 flex gap-2 text-[12.5px] leading-snug text-muted"><span className="mt-0.5 shrink-0"><Icon name="quote" size={14} /></span>{research.reviews}</p>}
         {tip && <p className="flex flex-wrap items-center gap-x-1 text-[13px] font-semibold text-muted">Notes<Info label={`Notes on ${name}`}>{tip}</Info></p>}
         {children}
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">{actions}</div>
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1.5">{actions}</div>
       </div>
     </article>
   )

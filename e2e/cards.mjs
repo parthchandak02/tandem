@@ -51,7 +51,7 @@ await page.waitForTimeout(350)
 
 await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Lists`)
 await page.getByRole('heading', { name: 'To do' }).waitFor()
-await page.getByRole('button', { name: 'Like', exact: true }).first().click()
+await page.getByRole('button', { name: /^Like / }).first().click()
 await page.waitForTimeout(500)
 d = await doc()
 check('a like reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'))

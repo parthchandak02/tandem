@@ -5,6 +5,8 @@ import { registerSW } from 'virtual:pwa-register'
 
 const CHECK_MS = 30 * 60 * 1000
 const RELOAD_WAIT_MS = 1500
+/** Just opened and untouched: an update found now is applied at once, since nothing can be lost. */
+const FRESH_MS = 12_000
 
 export function useUpdate(): (() => void) | null {
   const [ready, setReady] = useState(false)
@@ -13,8 +15,16 @@ export function useUpdate(): (() => void) | null {
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined
     let check = () => {}
+    const opened = Date.now()
+    let touched = false
+    const touch = () => { touched = true }
+    window.addEventListener('pointerdown', touch, { once: true })
+    window.addEventListener('keydown', touch, { once: true })
     apply.current = registerSW({
-      onNeedRefresh: () => setReady(true),
+      onNeedRefresh: () => {
+        if (!touched && Date.now() - opened < FRESH_MS) return void reloadNow(apply.current)
+        setReady(true)
+      },
       onRegisteredSW: (_url, registration) => {
         if (!registration) return
         check = () => {
@@ -32,12 +42,13 @@ export function useUpdate(): (() => void) | null {
     }
   }, [])
 
-  const reload = () => {
-    // The new version takes over first, so the reload can't land back on the old one. The timer
-    // covers a phone where that takeover is never announced.
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
-    void apply.current(true)
-    setTimeout(() => location.reload(), RELOAD_WAIT_MS)
-  }
-  return ready ? reload : null
+  return ready ? () => reloadNow(apply.current) : null
+}
+
+function reloadNow(apply: (reload?: boolean) => Promise<void>) {
+  // The new version takes over first, so the reload can't land back on the old one. The timer
+  // covers a phone where that takeover is never announced.
+  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
+  void apply(true)
+  setTimeout(() => location.reload(), RELOAD_WAIT_MS)
 }
