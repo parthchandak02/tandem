@@ -59,17 +59,6 @@ function Legend({ bottom }: { bottom: number }) {
   )
 }
 
-function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
-  return (
-    <div role="group" aria-label="Mode" className="glass shadow-card flex rounded-full p-1 text-sm font-bold">
-      {(['plan', 'trip'] as const).map((m) => (
-        <button key={m} onClick={() => onMode(m)} aria-pressed={m === mode} className={`press min-h-8 rounded-full px-3.5 text-[13px] ${m === mode ? 'bg-teal text-on-teal' : 'text-muted'}`}>
-          {m === 'plan' ? 'Plan' : 'Trip'}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 
@@ -484,7 +473,6 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
 
       <div className="pt-safe pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[392px]">
         <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
-          <ModeSwitch mode={mode} onMode={onMode} />
           <BasemapMenu value={style} hasKey={!!linz} onPick={(b) => { setBasemap(b); setStyle(b) }} />
           {trips.length > 1 && (
             <div className="glass shadow-card w-56 rounded-2xl"><Choice label="Trip" hideLabel variant="list" value={trip.id} onChange={onTrip} options={trips.map((t) => ({ value: t.id, label: t.name }))} /></div>
