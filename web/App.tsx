@@ -471,7 +471,7 @@ export function App() {
       {walletOpen && (
         <div role="dialog" aria-modal="true" aria-label="Wallet" className="enter fixed inset-0 z-30 flex flex-col bg-paper">
           <button onClick={() => setWalletOpen(false)} className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-40 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</button>
-          <div className="min-h-0 flex-1"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-24"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
         </div>
       )}
       {mode === 'trip' && tab !== 'Map' && (

@@ -27,12 +27,14 @@ function RateLast({ items, onRate }: { items: Item[]; onRate: (item: Item, stars
   const last = [...items].reverse().find((i) => i.done && !i.rating && !skipped.includes(i.id))
   if (!last || VIEW) return null
   return (
-    <div className="mt-2 flex items-center gap-1 rounded-xl bg-card py-0.5 pl-3">
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold">How was {last.plan}?</p>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} onClick={() => onRate(last, n)} aria-label={`${n} star${n > 1 ? 's' : ''} for ${last.plan}`} className="press flex size-9 items-center justify-center text-sun"><Icon name="star" size={20} /></button>
-      ))}
-      <button onClick={() => setSkipped([...skipped, last.id])} aria-label="Not now" className="press flex size-9 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
+    <div className="mt-2 rounded-xl bg-card pt-2 pl-3">
+      <p className="truncate pr-3 text-sm font-semibold">How was {last.plan}?</p>
+      <div className="-ml-2 flex items-center">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} onClick={() => onRate(last, n)} aria-label={`${n} star${n > 1 ? 's' : ''} for ${last.plan}`} className="press flex size-11 items-center justify-center text-sun"><Icon name="star" size={22} /></button>
+        ))}
+        <button onClick={() => setSkipped([...skipped, last.id])} className="press ml-auto min-h-11 px-3 text-sm font-bold text-muted">Not now</button>
+      </div>
     </div>
   )
 }
@@ -64,7 +66,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
         <button onClick={() => prev && onDay(prev.day)} disabled={!prev} aria-label="Previous day" className="press -ml-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="rotate-90"><Icon name="chevron" size={20} /></span></button>
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-[15px] font-bold">Day {day.day} · {dayLabel(day.date)}</p>
-          <p className="flex items-center justify-center gap-1.5 truncate text-[13px] font-semibold text-muted">{day.title}<DayWeather date={day.date} note={day.weather} /></p>
+          <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-muted"><span className="min-w-0 truncate">{day.title}</span><span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span></div>
         </div>
         <button onClick={() => next && onDay(next.day)} disabled={!next} aria-label="Next day" className="press -mr-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="-rotate-90"><Icon name="chevron" size={20} /></span></button>
       </div>
@@ -74,7 +76,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
       {isToday && <RateLast items={items} onRate={actions.onRate} />}
       {hero && heroDay ? (
         <div className="mt-2">
-          <button onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
+          <button data-hero onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
             <span className="block text-sm font-bold text-hot">{label}</span>
             <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{hero.plan}</span>
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
