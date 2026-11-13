@@ -21,7 +21,7 @@ export interface ViewOptions {
 }
 
 /** Photos that are fine to show anyone: day pictures and option galleries, never uploads. */
-const PUBLIC_PHOTOS = /^\/photos\/(?!looks\/)[\w-]+\/[\w.-]+\.(jpe?g|png|webp)$/i
+const PUBLIC_PHOTOS = /^\/photos\/(?!looks\/)[\w-]+\/[\w.-]+\.(jpe?g|png|webp|avif)$/i
 const NOINDEX = 'noindex, nofollow, noarchive'
 
 export function createView({ store, lines, weather, dataDir, distDir = 'dist', logosDir }: ViewOptions) {
@@ -73,10 +73,19 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
 
   // The app's own files hold no trip data, so they can be cached anywhere.
   const data = path.relative(process.cwd(), dataDir)
-  app.use('/assets/*', async (c, next) => {
-    await next()
-    c.header('Cache-Control', 'public, max-age=31536000, immutable')
-  })
+  // These paths are shared with the travellers' own app, so they get the same long caching.
+  for (const prefix of ['/assets/*', '/photos/*']) {
+    app.use(prefix, async (c, next) => {
+      await next()
+      if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+    })
+  }
+  for (const prefix of ['/map/*', '/maps/*']) {
+    app.use(prefix, async (c, next) => {
+      await next()
+      if (c.res.ok || c.res.status === 206) c.header('Cache-Control', 'public, max-age=86400')
+    })
+  }
   app.use('/assets/*', serveStatic({ root: distDir }))
   app.use('/map/*', serveStatic({ root: distDir }))
   app.use('/maps/*', serveStatic({ root: data }))
