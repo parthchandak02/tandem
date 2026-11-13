@@ -2,6 +2,7 @@
 // written for. Same rules for the app and for Claude (via check_trip or the playbook).
 
 import { computeBudget } from './budget'
+import { hours, mixOf, tripBalance, type DayBalance } from './balance'
 import { clock, dayItems, itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
 import type { Item, Trip } from './trip'
 
@@ -230,33 +231,6 @@ const requiredColumns: Rule = (trip) => {
   return out
 }
 
-const hardStreak: Rule = (trip) => {
-  const hard = new Set(
-    trip.items.filter((i) => i.energy === 'Hard' && isActive(i)).map((i) => i.day),
-  )
-  const out: Problem[] = []
-  const days = trip.days.map((d) => d.day)
-  let run: number[] = []
-  const flush = () => {
-    if (run.length >= 3) {
-      out.push({
-        rule: 'hard-streak',
-        level: 'warning',
-        day: run[0],
-        ids: [],
-        message: `${run.length} Hard days in a row: Day ${run[0]} to Day ${run[run.length - 1]}`,
-      })
-    }
-    run = []
-  }
-  for (const d of days) {
-    if (hard.has(d)) run.push(d)
-    else flush()
-  }
-  flush()
-  return out
-}
-
 const longDriveHard: Rule = (trip) => {
   const out: Problem[] = []
   for (const [day, items] of byDay(trip)) {
@@ -321,10 +295,47 @@ const budgetDrift: Rule = (trip) => {
   }]
 }
 
+
+// Balance: long drives, hard runs, no rest, and meals still open close to leaving.
+const runs = (trip: Trip, hit: (b: DayBalance) => boolean, min: number) => {
+  const out: number[][] = []
+  let run: number[] = []
+  for (const b of tripBalance(trip)) {
+    if (hit(b)) run.push(b.day)
+    else { if (run.length >= min) out.push(run); run = [] }
+  }
+  if (run.length >= min) out.push(run)
+  return out
+}
+const longTravel: Rule = (trip) =>
+  trip.days.flatMap((d) => {
+    // Flights don't count: a long-haul day is long whatever you do.
+    const road = dayItems(trip, d.day).filter((i) => isActive(i) && i.kind !== 'Flight' && mixOf(i) === 'Travel')
+    const minutes = road.reduce((n, i) => {
+      const s = itemStart(trip, i)
+      const e = itemEnd(trip, i)
+      return n + (s !== null && e !== null && e > s ? (e - s) / 60_000 : 0)
+    }, 0)
+    return minutes > 300 ? [{ rule: 'long-travel', level: 'warning' as const, day: d.day, ids: road.map((i) => i.id), message: `Day ${d.day}: ${hours(minutes)} on the road` }] : []
+  })
+const adventureStreak: Rule = (trip) =>
+  runs(trip, (b) => b.minutes.Adventure >= 240, 3).map((run) => ({ rule: 'adventure-streak', level: 'warning' as const, day: run[0], ids: [], message: `${run.length} big adventure days in a row: Day ${run[0]} to Day ${run[run.length - 1]}` }))
+const noRest: Rule = (trip) =>
+  // A busy day is one with real plans in it; travel-only days don't break or extend a run.
+  runs(trip, (b) => b.minutes.Adventure + b.minutes.Explore >= 120 && b.minutes.Relax < 120, 4).map((run) => ({ rule: 'no-rest', level: 'warning' as const, day: run[0], ids: [], message: `No real rest for ${run.length} days: Day ${run[0]} to Day ${run[run.length - 1]}` }))
+const mealsOpen: Rule = (trip, today) => {
+  // Only in the last week before leaving, so it doesn't nag months ahead.
+  const week = new Date(Date.parse(`${trip.startDate}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)
+  if (!trip.startDate || today < week) return []
+  return tripBalance(trip)
+    .filter((b) => (b.lunch === 'open' || b.dinner === 'open') && (trip.days.find((d) => d.day === b.day)?.date ?? '') >= today)
+    .map((b) => ({ rule: 'meals-open', level: 'warning' as const, day: b.day, ids: [], message: `Day ${b.day}: ${[b.lunch === 'open' && 'lunch', b.dinner === 'open' && 'dinner'].filter(Boolean).join(' and ')} not sorted` }))
+}
+
 export const RULES: Rule[] = [
   overlaps, outOfOrder, missingStart, dateMismatch, costDisagrees, samePlaceTwice, toBookUnlinked,
-  deadlines, nightGaps, doublePicks, requiredColumns, hardStreak, longDriveHard, flightMismatch,
-  budgetDrift,
+  deadlines, nightGaps, doublePicks, requiredColumns, longDriveHard, flightMismatch,
+  budgetDrift, longTravel, adventureStreak, noRest, mealsOpen,
 ]
 
 export function validate(trip: Trip, today: string): Problem[] {

@@ -17,6 +17,9 @@ export interface Day extends Audit {
   weather: string
   photo: string
   photoCredit: string
+  /** A note when lunch or dinner is included somewhere, like "Included on the canyon trip". */
+  lunch: string
+  dinner: string
 }
 export interface Item extends Audit {
   id: string
@@ -43,6 +46,10 @@ export interface Item extends Audit {
   placeId: string
   /** Set once someone drags the day into an order of their own. */
   order: number | null
+  /** Travel, Adventure, Explore or Relax, as set; empty means work it out from the kind. */
+  mix: string
+  /** Lunch or Dinner on a meal plan; empty means work it out from the time. */
+  meal: string
 }
 export interface Booking extends Audit {
   id: string
@@ -254,6 +261,8 @@ export function parseTrip(doc: TripDoc): Trip {
       weather: r['Weather note'] ?? '',
       photo: r.Photo ?? '',
       photoCredit: r['Photo credit'] ?? '',
+      lunch: r.Lunch ?? '',
+      dinner: r.Dinner ?? '',
     })).sort((a, b) => a.day - b.day),
     items: t.Itinerary.filter(live).map((r) => ({
       ...audit(r),
@@ -280,6 +289,8 @@ export function parseTrip(doc: TripDoc): Trip {
       done: toBool(r.Done),
       placeId: r['Place ID'] ?? '',
       order: toNumber(r.Order),
+      mix: r.Mix ?? '',
+      meal: r.Meal ?? '',
     })),
     bookings: t.Bookings.filter(live).map((r) => ({
       ...audit(r),

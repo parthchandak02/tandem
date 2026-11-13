@@ -1,5 +1,5 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dayItems, dayLabel, isActive, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
@@ -7,6 +7,8 @@ import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
+import { DayBalanceBar, TripChart } from '../components/Balance'
+import { dayBalance, tripBalance } from '../../shared/balance'
 
 const RANK = ['Easy', 'Moderate', 'Hard']
 const RING: Record<string, string> = { Easy: '#3fb37f', Moderate: '#ffb020', Hard: '#e5482d' }
@@ -81,6 +83,7 @@ function DayPage({ trip, day, onOpen, onTick, onAdd, onOrder, onPlanIn }: {
           <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
         </div>
       </div>
+      <DayBalanceBar b={dayBalance(trip, day)} />
       {items.length > 0 ? (
         <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (
@@ -112,6 +115,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
 }) {
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
+  const balance = useMemo(() => tripBalance(trip), [trip])
   const [open, setOpen] = useState<{ id: string; day: number } | null>(null)
   // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
@@ -160,6 +164,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   return (
     <main className="pt-safe @container flex h-full flex-col">
       <p className="h-11 shrink-0 truncate pr-56 pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
+      <div className="shrink-0 px-3 pb-1 @min-[600px]:px-5"><TripChart days={balance} current={index} onDay={go} /></div>
       <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
         {trip.days.map((d, i) => {
           const energy = dayEnergy(trip, d.day)
@@ -176,12 +181,11 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
               <span className="absolute inset-0 bg-black/40" />
               <span className="relative block text-lg leading-5 font-extrabold">{d.day}</span>
               <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
-              {energy === 'Hard' && <span className="absolute top-1 right-1 size-2 rounded-full bg-hot ring-1 ring-white" />}
             </button>
           )
         })}
       </div>
-      <div className="shrink-0 px-3 pb-2 @min-[600px]:px-5"><TimelineKey bigDay /></div>
+      <div className="shrink-0 px-3 pb-2 @min-[600px]:px-5"><TimelineKey /></div>
       <div
         ref={pager}
         data-day-pager

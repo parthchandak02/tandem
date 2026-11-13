@@ -102,12 +102,26 @@ describe('health checks', () => {
     expect(rules((r) => addRow(r, 'Bookings', { Priority: 'Watch', What: 'NZTD' }))).toContain('required')
   })
 
-  it('hard-streak: 3 days in a row', () => {
+  it('adventure-streak: 3 big adventure days in a row', () => {
     expect(rules((r) => {
-      setCell(r, 'Itinerary', 'it-0003', 'Energy', 'Hard')
-      setCell(r, 'Itinerary', 'it-0004', 'Energy', 'Hard')
-      setCell(r, 'Itinerary', 'it-0008', 'Energy', 'Hard')
-    })).toContain('hard-streak')
+      for (const [id, end] of [['it-0002', '19:30'], ['it-0004', '13:00'], ['it-0007', '14:00']] as const) {
+        setCell(r, 'Itinerary', id, 'Mix', 'Adventure')
+        setCell(r, 'Itinerary', id, 'End', end)
+      }
+    })).toContain('adventure-streak')
+  })
+
+  it('long-travel: more than 5 hours on the road, but flights do not count', () => {
+    expect(rules((r) => {
+      setCell(r, 'Itinerary', 'it-0002', 'Start', '08:00')
+      setCell(r, 'Itinerary', 'it-0002', 'End', '14:00')
+    })).toContain('long-travel')
+    expect(rules()).not.toContain('long-travel')
+  })
+
+  it('meals-open: only in the week before leaving', () => {
+    expect(rules()).not.toContain('meals-open')
+    expect(rules(undefined, '2027-04-05')).toContain('meals-open')
   })
 
   it('drive-hard: long drive with a Hard activity', () => {

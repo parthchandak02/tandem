@@ -4,6 +4,7 @@ import { VIEW } from '../lib/view'
 import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
+import { mealOf, mixOf } from '../../shared/balance'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
@@ -109,6 +110,14 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
           <Text type="number" value={item.costTotal === null ? '' : String(item.costTotal)} onSave={(v) => onEdit(item, 'Cost total', v)} />
         </Field>
       </div>
+      <Field label="Counts as">
+        <Choice label="Counts as" hideLabel value={mixOf(item) ?? ''} onChange={(v) => onEdit(item, 'Mix', v)} options={ENUMS.mix.map((m) => ({ value: m, label: m }))} />
+      </Field>
+      {(item.kind === 'Meal' || mealOf(trip, item)) && (
+        <Field label="Meal">
+          <Choice label="Meal" hideLabel value={mealOf(trip, item) ?? ''} onChange={(v) => onEdit(item, 'Meal', v)} options={ENUMS.meal.map((m) => ({ value: m, label: m }))} />
+        </Field>
+      )}
       <Field label="Where"><Text value={item.where} onSave={(v) => onEdit(item, 'Where', v)} /></Field>
       <PlaceField trip={trip} item={item} places={places} />
       <Field label="Notes"><Text multiline value={item.notes} onSave={(v) => onEdit(item, 'Notes', v)} /></Field>

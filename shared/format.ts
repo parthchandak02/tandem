@@ -36,11 +36,11 @@ const AUDIT = ['Updated at', 'Updated by']
 const OPTION = ['Photos', 'Photo credit', 'Pros', 'Cons', 'Review count', 'Reviews']
 
 export const COLUMNS: Record<DataTab, string[]> = {
-  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Deleted', ...AUDIT],
+  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Lunch', 'Dinner', 'Deleted', ...AUDIT],
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
-    'Notes', 'Plan B', 'Done', 'Place ID', 'Order', 'Deleted', ...AUDIT,
+    'Notes', 'Plan B', 'Done', 'Place ID', 'Order', 'Mix', 'Meal', 'Deleted', ...AUDIT,
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
@@ -106,6 +106,9 @@ export const ENUMS = {
   wishPriority: ['Must', 'Maybe', 'Added', 'Considered', 'Plan cut', 'Skip'],
   inPlan: ['In plan', 'Skip'],
   expenseCategory: ['Food', 'Fuel', 'Activity', 'Stay', 'Transport', 'Fees', 'Shopping', 'Other'],
+  /** What a plan's time is spent on, for the balance of each day and the trip. */
+  mix: ['Travel', 'Adventure', 'Explore', 'Relax'],
+  meal: ['Lunch', 'Dinner'],
   stayKind: ['Hotel', 'Motel', 'Lodge', 'B&B', 'Apartment', 'Holiday home', 'Resort', 'Cruise', 'Glamping', 'Campervan', 'Hut', 'Hostel'],
   bookingKind: ['Flight', 'Stay', 'Car', 'Boat', 'Cruise', 'Adventure', 'Tour', 'Hot pools', 'Dining', 'Ticket', 'Bike', 'Visa', 'Insurance', 'Other'],
   amenity: ['Breakfast', 'Kitchen', 'Parking', 'Hot tub', 'Spa', 'View', 'Laundry', 'Wifi', 'Pool', 'Restaurant', 'Fireplace', 'EV charging'],
