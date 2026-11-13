@@ -2,6 +2,7 @@
 // plan it is, and the title. The circle says what the plan is; a small badge in its corner says
 // where it stands: a green tick is booked, an orange ring with ! is still to book, no badge needs
 // nothing, a dashed circle is optional, and a blue circle with a tick is done. The map uses the same.
+import { VIEW } from '../lib/view'
 import { useState, type ReactNode } from 'react'
 import { clock, zoneName } from '../../shared/time'
 import type { Day, Item, Trip } from '../../shared/trip'
@@ -42,6 +43,8 @@ export function StateCircle({ state, icon, size = 'size-9' }: { state: PlanState
 /** The circle on the line: tap it to mark the plan done. */
 export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: () => void }) {
   const state = planState(trip, item)
+  // The view-only copy shows where a plan stands but can't tick it.
+  if (VIEW) return <span className="relative z-[1] -m-1 rounded-full p-1"><StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} /></span>
   return (
     <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] -m-1 rounded-full p-1">
       <StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} />
@@ -51,6 +54,7 @@ export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: (
 
 /** Kept for lists that aren't timelines, like bookings and the checklist. */
 export function Tick({ done, label, onTick }: { done: boolean; label: string; onTick: () => void }) {
+  if (VIEW) return <span className="relative flex w-12 shrink-0 items-center justify-center"><span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${done ? 'border-done bg-done text-on-done' : 'border-line'}`}>{done && <Icon name="check" size={14} />}</span></span>
   return (
     <button onClick={onTick} aria-label={done ? `Mark not done: ${label}` : `Mark done: ${label}`} aria-pressed={done} className="press relative flex w-12 shrink-0 items-center justify-center">
       <span className="flex size-[26px] items-center justify-center rounded-full border-[2.5px] border-teal text-teal">{!done && <span className="opacity-30"><Icon name="check" size={14} /></span>}</span>

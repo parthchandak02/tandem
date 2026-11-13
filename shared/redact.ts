@@ -11,13 +11,17 @@ const ROUND = 50 // 1/50 of a degree: about 2 km.
 /** Shorter secrets would match ordinary words. */
 const MIN_SECRET = 4
 
-const MONEY = /(?:(?:NZ|US|AU|CA|HK|S)?\$|₹|€|£|¥|NZD|USD|INR|AUD|EUR|JPY)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:NZD|USD|INR|AUD|EUR|JPY))?/gi
+const CURRENCIES = 'NZD|USD|INR|AUD|EUR|JPY|HKD|SGD|GBP|CAD|CHF|THB|MYR|IDR|AED|QAR|CNY|KRW|TWD|FJD|Rs\\.?'
+const MONEY = new RegExp(`(?:(?:NZ|US|AU|CA|HK|S)?\\$|₹|€|£|¥|\\b(?:${CURRENCIES}))\\s?\\d[\\d,]*(?:\\.\\d+)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:${CURRENCIES})\\b`, 'gi')
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g
 const SEATS = /\b(seats?)\b[^.\n]*/gi
 
 /** Free text people or Claude wrote, where codes, prices, phone numbers and seats get copied. */
 const TEXT = new Set(['Plan', 'Where', 'Notes', 'Plan B', 'What', 'For', 'Terms', 'Why', 'Tip', 'Reviews', 'Pros', 'Cons', 'Task', 'Wish', 'Where and why', 'Title', 'Description', 'Weather'])
+
+/** A code has a digit in it or is all capitals, so a word like "Booking" next to it is left alone. */
+const looksLikeCode = (s: string) => s.length >= MIN_SECRET && (/\d/.test(s) || (/^[A-Z0-9-]+$/.test(s) && s.length >= 5))
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -45,7 +49,7 @@ export function redactDoc(doc: TripDoc, extraSecrets: string[] = []): TripDoc {
     ...t.Bookings.map((r) => r.Confirmation),
     ...t.Flights.map((r) => r.Confirmation),
     ...extraSecrets,
-  ].flatMap((s) => (s ?? '').split(/[\s,/]+/)).filter((s) => s.length >= MIN_SECRET)
+  ].flatMap((s) => (s ?? '').split(/[\s,/;:]+/)).filter(looksLikeCode)
   const secretPattern = secrets.length ? new RegExp([...new Set(secrets)].sort((a, b) => b.length - a.length).map(escape).join('|'), 'gi') : null
   const hideSecrets = (text: string) => (secretPattern ? text.replace(secretPattern, MASK) : text)
   const scrub = (text: string) => hideSecrets(text).replace(EMAIL, MASK).replace(SEATS, '$1 hidden').replace(MONEY, '$••').replace(PHONE, MASK)

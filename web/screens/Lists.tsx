@@ -1,4 +1,5 @@
 // Everything still to sort out, one list at a time: stays, bookings, checklist, ideas and flights.
+import { VIEW } from '../lib/view'
 import { useEffect, useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
@@ -98,10 +99,10 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
         {stay.votes.length > 0 && <Chip icon="heart" tone="warn" label={`Liked by ${stay.votes.join(' and ')}`}>{stay.votes.join(' and ')}</Chip>}
       </>}
       actions={<>
-        {isPlan && booking && !booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
-        {isPlan && booking?.booked && <button onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
-        {canChoose && <button onClick={() => actions.onChoose(stay)} className={primary}><Icon name="check" size={17} />Choose</button>}
-        <IconButton icon="heart" label={liked ? `Unlike ${stay.place}` : `Like ${stay.place}`} pressed={liked} onClick={() => actions.onLike(stay)} />
+        {isPlan && booking && !booking.booked && <button data-edit onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
+        {isPlan && booking?.booked && <button data-edit onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
+        {canChoose && <button data-edit onClick={() => actions.onChoose(stay)} className={primary}><Icon name="check" size={17} />Choose</button>}
+        {!VIEW && <IconButton icon="heart" label={liked ? `Unlike ${stay.place}` : `Like ${stay.place}`} pressed={liked} onClick={() => actions.onLike(stay)} />}
         {stay.placeId && <IconButton icon="pin" label={`Show ${stay.place} on the map`} onClick={() => actions.onShow(stay.placeId)} />}
       </>}
     />
@@ -164,8 +165,8 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
         {booking.forWhen && <Chip icon="calendar">{booking.forWhen}</Chip>}
       </>}
       actions={<>
-        {!booking.booked && <button onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
-        <button onClick={mark} aria-pressed={booking.booked} aria-label={booking.booked ? undefined : `Mark booked: ${booking.what}`} className={`${small} ${booking.booked ? '' : 'border-ok text-ok'}`}><Icon name={booking.booked ? 'undo' : 'check'} size={16} />{booking.booked ? 'Undo booking' : 'Mark booked'}</button>
+        {!booking.booked && <button data-edit onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
+        <button data-edit onClick={mark} aria-pressed={booking.booked} aria-label={booking.booked ? undefined : `Mark booked: ${booking.what}`} className={`${small} ${booking.booked ? '' : 'border-ok text-ok'}`}><Icon name={booking.booked ? 'undo' : 'check'} size={16} />{booking.booked ? 'Undo booking' : 'Mark booked'}</button>
         <IconButton icon="chevron" label={open ? 'Hide details' : 'Details'} expanded={open} onClick={() => setOpen(!open)} />
       </>}
     >
@@ -182,13 +183,13 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
       {open && (
         <div className="grid gap-2 border-t-2 border-dashed border-line pt-3">
           {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
-          <label className="text-sm text-muted">
+          <label data-edit className="text-sm text-muted">
             Confirmation number
             <input key={booking.confirmation} defaultValue={booking.confirmation} autoComplete="off" onBlur={(e) => e.target.value !== booking.confirmation && actions.onConfirm(booking, e.target.value.trim())} className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink" />
           </label>
           {search && <FlightLinks search={search} />}
           <DocLinks docs={docs} onOpen={actions.onDoc} />
-          <button onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 justify-self-start text-sm font-bold text-teal">Add a document</button>
+          <button data-edit onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 justify-self-start text-sm font-bold text-teal">Add a document</button>
           {codes.map(({ person, code }) => (
             <p key={code.id} className="rounded-xl bg-paper px-3 py-2 text-sm"><span className="font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}: </span><span className="font-mono font-bold select-text">{code.code}</span>{code.notes ? <span className="text-muted">. {code.notes}</span> : null}</p>
           ))}
@@ -216,7 +217,7 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} />
       {left > 0 && !only && (
-        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
+        <button data-edit onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
           <span>Book next, one at a time</span>
           <Icon name="arrow" size={22} />
         </button>
@@ -249,6 +250,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
       <form
         className="flex gap-2 lg:col-span-2"
+        data-edit
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -274,7 +276,7 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
                   {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
                 </div>
                 {c.link && <a href={c.link} target="_blank" rel="noreferrer" aria-label={`Open the link for ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={18} /></a>}
-                <button onClick={() => actions.onDeleteCheck(c)} aria-label={`Delete ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
+                <button data-edit onClick={() => actions.onDeleteCheck(c)} aria-label={`Delete ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
               </li>
             ))}
           </ul>
@@ -297,7 +299,7 @@ function Ideas({ trip, actions }: { trip: Trip; actions: ListActions }) {
               <li key={w.id} data-row={w.id} className={`px-3.5 py-2.5 ${row}`}>
                 <p className="text-[15px] leading-snug font-semibold">{w.wish}</p>
                 {w.whereWhy && <p className="mt-0.5 text-sm leading-snug text-muted">{w.whereWhy}</p>}
-                <div className="mt-2"><Choice label={`Add ${w.wish} to a day`} hideLabel value="" placeholder="Add to a day" onChange={(v) => actions.onIdeaToDay(w, Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
+                <div data-edit className="mt-2"><Choice label={`Add ${w.wish} to a day`} hideLabel value="" placeholder="Add to a day" onChange={(v) => actions.onIdeaToDay(w, Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
               </li>
             ))}
           </ul>
@@ -341,7 +343,7 @@ function Deleted({ trip, actions }: { trip: Trip; actions: ListActions }) {
       {trip.deleted.map((d) => (
         <li key={d.id} data-row={d.id} className={`flex items-center justify-between gap-3 px-3.5 py-2 ${row}`}>
           <div className="min-w-0"><p className="leading-snug font-semibold">{d.label}</p><p className="text-[13px] font-semibold text-muted">{d.from}</p></div>
-          <button onClick={() => actions.onRestore(d)} className={small}>Restore</button>
+          <button data-edit onClick={() => actions.onRestore(d)} className={small}>Restore</button>
         </li>
       ))}
     </ul>

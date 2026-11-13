@@ -53,7 +53,7 @@ export function Reorder<T extends { id: string }>({ items, label, onOrder, rende
   const handle = (item: T, index: number) => (
     <button
       aria-label={`Move ${label(item)}`}
-      className="drag-handle press flex w-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted"
+      data-edit className="drag-handle press flex w-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted"
       onPointerDown={(e) => {
         const els = rows()
         drag.current = { from: index, to: index, y: e.clientY, tops: els.map((el) => el.offsetTop), heights: els.map((el) => el.offsetHeight) }

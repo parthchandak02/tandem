@@ -126,7 +126,7 @@ function LegCard({ trip, lines, leg, onClose, onDay, onBooked }: { trip: Trip; l
           const search = booking ? flightSearch(trip, bookingFlights(trip, booking.id)) : flightSearch(trip, [f])
           return search && !booking?.booked ? <div className="mt-3"><FlightLinks search={search} /></div> : null
         })()}
-        {booking?.booked && <button onClick={() => onBooked(booking)} className={`${button} mt-3 w-full`}><Icon name="undo" size={18} />Undo booking</button>}
+        {booking?.booked && <button data-edit onClick={() => onBooked(booking)} className={`${button} mt-3 w-full`}><Icon name="undo" size={18} />Undo booking</button>}
         <div className="mt-4 grid grid-cols-2 gap-2 pb-5">
           <a href="#Lists/Bookings" onClick={onClose} className={button}>Booking</a>
           <a href="#Lists/Flights" onClick={onClose} className={button}>All flights</a>
@@ -152,10 +152,10 @@ function SpotCard({ trip, spot, onAdd, onClose }: { trip: Trip; spot: Spot; onAd
         <p className="text-sm font-semibold text-muted">New place</p>
         <h2 className="text-[26px] leading-[1.1] font-extrabold tracking-tight">{spot.name}</h2>
         {spot.detail && <p className="mt-1 font-medium text-muted">{spot.detail}</p>}
-        <div className="mt-4"><Choice label="Add to" value={String(day)} onChange={(v) => setDay(Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
+        <div data-edit className="mt-4"><Choice label="Add to" value={String(day)} onChange={(v) => setDay(Number(v))} options={dayOptions(trip.days, dayLabel)} /></div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button onClick={onClose} className="press min-h-12 rounded-2xl border-2 border-line font-bold">Not now</button>
-          <button onClick={() => onAdd(day)} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Add to the plan</button>
+          <button data-edit onClick={() => onAdd(day)} className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Add to the plan</button>
         </div>
       </div>
     </div>
@@ -213,12 +213,12 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
         {!place.checked && (
           <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-muted">
             <span>{place.source === 'Estimate' ? 'Spot is an estimate' : 'Spot from a map search'}</span>
-            <button onClick={onConfirm} className="press min-h-9 font-bold text-teal">Looks right</button>
+            <button data-edit onClick={onConfirm} className="press min-h-9 font-bold text-teal">Looks right</button>
           </p>
         )}
         <div className="mt-3 mb-5 grid grid-cols-2 gap-2">
           <a href={`https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}`} target="_blank" rel="noreferrer" className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="directions" size={18} />Directions</a>
-          <button onClick={onMove} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="pin" size={18} />Move pin</button>
+          <button data-edit onClick={onMove} className="press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold"><Icon name="pin" size={18} />Move pin</button>
         </div>
       </div>
     </div>
@@ -285,7 +285,7 @@ function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; on
       </button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
-        <button onClick={() => onTick(item)} className="press min-h-11 rounded-xl border-2 border-line text-sm font-bold">{item.done ? 'Not done' : 'Done'}</button>
+        <button data-edit onClick={() => onTick(item)} className="press min-h-11 rounded-xl border-2 border-line text-sm font-bold">{item.done ? 'Not done' : 'Done'}</button>
       </div>
     </div>
   )

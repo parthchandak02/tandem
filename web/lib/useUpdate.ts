@@ -1,5 +1,6 @@
 // Tells the app when a newer version is ready, and leaves the moment to reload to the person using
 // it, so an update never lands in the middle of typing or at a counter.
+import { VIEW } from './view'
 import { useEffect, useRef, useState } from 'react'
 import { registerSW } from 'virtual:pwa-register'
 
@@ -13,6 +14,8 @@ export function useUpdate(): (() => void) | null {
   const apply = useRef<(reload?: boolean) => Promise<void>>(async () => {})
 
   useEffect(() => {
+    // The view-only copy runs without the offline app, so there is nothing to update.
+    if (VIEW) return
     let timer: ReturnType<typeof setInterval> | undefined
     let check = () => {}
     const opened = Date.now()

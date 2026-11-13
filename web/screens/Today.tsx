@@ -1,3 +1,4 @@
+import { VIEW } from '../lib/view'
 import { useState } from 'react'
 import { computeBudget } from '../../shared/budget'
 import { directionsUrl } from '../../shared/map'
@@ -74,7 +75,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
         <section>
           <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-[24px] leading-none text-teal">Book next<a href="#Lists/Bookings" className="press -my-3 flex min-h-11 items-center">See all</a></h2>
           {next.length > 0 && actions.onBookFlow && (
-            <button onClick={() => actions.onBookFlow!()} className="press shadow-card mb-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
+            <button data-edit onClick={() => actions.onBookFlow!()} className="press shadow-card mb-2 flex min-h-12 w-full items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
               <span>Book next, one at a time</span>
               <Icon name="arrow" size={22} />
             </button>
@@ -95,7 +96,7 @@ export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions:
                 <li key={b.id} className="flex items-stretch border-b-2 border-dashed border-line last:border-b-0">
                   <Tick done={b.booked} label={b.what} onTick={() => actions.onBooked(b)} />
                   {actions.onBookFlow ? (
-                    <button onClick={() => actions.onBookFlow!(b.id)} className="press min-h-14 min-w-0 flex-1 py-2.5 pr-3 text-left">{body}</button>
+                    <button data-edit onClick={() => actions.onBookFlow!(b.id)} className="press min-h-14 min-w-0 flex-1 py-2.5 pr-3 text-left">{body}</button>
                   ) : (
                     <a href={b.link || undefined} target="_blank" rel="noreferrer" className="press min-h-14 min-w-0 flex-1 py-2.5 pr-3">{body}</a>
                   )}
@@ -299,12 +300,12 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
       <div className="enter mx-auto grid max-w-5xl items-start gap-3 px-3 pt-3 sm:px-4 md:px-5 md:pb-6 lg:grid-cols-2">
         <TodayCard trip={trip} day={day} docs={docsFor(trip, ...dayItems(trip, day.day).flatMap((i) => [i.id, i.bookingId]).filter(Boolean), ...trip.stays.filter((s) => s.id === day.nightAt).map((s) => s.bookingId))} onDoc={actions.onDoc} />
         {view.now && (
-          <SwipeCard key={view.now.id} can={(d) => d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.now!)}>
+          <SwipeCard key={view.now.id} can={(d) => !VIEW && d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.now!)}>
             <Ticket trip={trip} now label="Now" item={view.now} note={countdown(minsLeft).replace('in ', '') + ' left'} onOpen={() => setOpenId(view.now!.id)} />
           </SwipeCard>
         )}
         {view.next && (
-          <SwipeCard key={view.next.id} can={(d) => d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.next!)}>
+          <SwipeCard key={view.next.id} can={(d) => !VIEW && d === 'right'} rightLabel="Done" onSwipe={() => actions.onTick(view.next!)}>
             <Ticket trip={trip} now={!view.now} label="Next" item={view.next} note={view.nextAt ? countdown(view.nextAt - now) : ''} onOpen={() => setOpenId(view.next!.id)} />
           </SwipeCard>
         )}

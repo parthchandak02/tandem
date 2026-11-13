@@ -67,3 +67,15 @@ describe('view-only redaction', () => {
     expect(t.days.map((d) => d.date)).toEqual(parseTrip(before).days.map((d) => d.date))
   })
 })
+
+describe('view-only redaction keeps ordinary words', () => {
+  test('a word sitting next to a code is not masked, and other currencies are hidden', () => {
+    const r = sampleRaw()
+    const id = (tab: DataTab, rid: string, col: string, v: string) => { r[tab]!.find((x) => x[0] === rid)![COLUMNS[tab].indexOf(col)] = v }
+    id('Bookings', 'bk-0001', 'Confirmation', 'Booking 77ZXK4')
+    id('Itinerary', 'it-0001', 'Notes', 'Booking ref 77ZXK4. HKD 5,970 for both, or 400 SGD.')
+    const notes = parseTrip(redactDoc(doc(r))).items.find((i) => i.id === 'it-0001')!.notes
+    expect(notes).toContain(`Booking ref ${MASK}`)
+    expect(notes).not.toMatch(/5,970|400 SGD/)
+  })
+})

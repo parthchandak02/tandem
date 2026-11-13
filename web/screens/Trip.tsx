@@ -29,6 +29,7 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
         e.preventDefault()
         save(false)
       }}
+      data-edit
       className="mt-2 flex gap-2"
     >
       <input
