@@ -5,6 +5,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { createApi } from './app'
 import { createConnector } from './connector'
+import { createView } from './view'
 import { LineBuilder } from './lines'
 import { Store } from './store'
 import { PushService } from './push'
@@ -52,6 +53,14 @@ for (const t of store.listTrips()) lines.schedule(t.id)
 if (process.env.TANDEM_JOBS !== 'off') {
   weather.start()
   push.start()
+}
+
+// The view-only copy at /view has its own port too, so the tunnel can send it past the password
+// while the app and its API stay behind it. VIEW_PORT=off turns it off.
+if (process.env.VIEW_PORT !== 'off') {
+  const view = createView({ store, lines, weather, dataDir, logosDir: path.join(dataDir, 'photos', 'logos') })
+  const viewPort = Number(process.env.VIEW_PORT ?? 8792)
+  serve({ fetch: view.fetch, port: viewPort, hostname: '127.0.0.1' }, () => console.log(`view-only on 127.0.0.1:${viewPort}`))
 }
 
 // The Claude connector listens on its own port with its own sign-in, and the tunnel sends it only
