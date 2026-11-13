@@ -29,10 +29,14 @@ await page.getByRole('dialog').waitFor()
 await page.screenshot({ path: `${out}/sheet-light.png` })
 await page.getByRole('article', { name: /Fushimi Inari/ }).getByRole('button', { name: 'Mark done', exact: true }).click()
 await page.keyboard.press('Escape')
-await page.waitForTimeout(500)
 const api = async () => (await fetch(`${base}/api/trips/sample`)).json()
 const row = (d, id) => d.tabs.Itinerary.find((r) => r.ID === id)
+// The tick is sent in the background, so give it a few seconds to arrive.
 let d = await api()
+for (let i = 0; i < 25 && row(d, 'it-0004').Done !== 'TRUE'; i++) {
+  await page.waitForTimeout(200)
+  d = await api()
+}
 check('online tick reached the database', row(d, 'it-0004').Done === 'TRUE')
 check('edit is stamped with the name picked on this phone', row(d, 'it-0004')['Updated by'] === 'Alex')
 

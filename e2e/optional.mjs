@@ -39,6 +39,9 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   await page.keyboard.press('Escape'); await page.waitForTimeout(400)
 
   const typed = `Night market ${w}`
+  // Expanded days are tall, so the + has stepped aside while scrolling; scrolling back up brings it back.
+  await day.evaluate((el) => el.scrollTo(0, 0))
+  await page.waitForTimeout(400)
   await page.getByRole('button', { name: 'Add something' }).click()
   await page.getByLabel('What', { exact: true }).fill(typed)
   await page.getByRole('dialog', { name: 'Add' }).getByRole('radio', { name: 'Optional', exact: true }).click()
