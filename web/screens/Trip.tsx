@@ -7,7 +7,7 @@ import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
-import { DayBalanceBar, DayColumn, MealDots, MixKey } from '../components/Balance'
+import { DayBalanceBar, MixKey } from '../components/Balance'
 import { Icon } from '../components/Icon'
 import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
@@ -178,7 +178,6 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
           const hrs = ENUMS.mix.filter((m) => b.minutes[m]).map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ')
           return (
             <div key={d.id} className="flex shrink-0 flex-col items-center gap-1">
-              <DayColumn b={b} />
               <button
                 onClick={() => go(i)}
                 aria-current={i === index ? 'true' : undefined}
@@ -191,7 +190,6 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 <span className="relative block text-lg leading-5 font-extrabold">{d.day}</span>
                 <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
               </button>
-              <MealDots b={b} size={7} />
             </div>
           )
         })}

@@ -32,3 +32,20 @@ describe('trip balance', () => {
     expect(hours(60)).toBe('1h')
   })
 })
+
+describe('meal count', () => {
+  it('counts every meal plan, and included meals no plan covers', () => {
+    const t = trip((r) => {
+      setCell(r, 'Itinerary', 'it-0006', 'Kind', 'Meal')
+      setCell(r, 'Itinerary', 'it-0006', 'Status', 'No booking')
+      setCell(r, 'Itinerary', 'it-0006', 'Plan', 'Udon lunch')
+      setCell(r, 'Itinerary', 'it-0006', 'Start', '12:00')
+    })
+    const day = t.days.find((d) => d.day === 2)!
+    expect(dayBalance(t, day).meals).toBe(1)
+    const withNote = { ...day, dinner: 'Kaiseki at the ryokan' }
+    expect(dayBalance(t, withNote).meals).toBe(2)
+    // A lunch note doesn't count twice when a lunch is already planned.
+    expect(dayBalance(t, { ...withNote, lunch: 'Bento' }).meals).toBe(2)
+  })
+})
