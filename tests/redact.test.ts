@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'vitest'
+import { MASK, redactDoc } from '../shared/redact'
+import { parseTrip } from '../shared/trip'
+import { doc } from './helpers'
+import { sampleRaw } from '../sample/sample-trip'
+import { COLUMNS, type DataTab } from '../shared/format'
+
+const raw = () => {
+  const r = sampleRaw()
+  const set = (tab: DataTab, id: string, col: string, v: string) => { r[tab]!.find((x) => x[0] === id)![COLUMNS[tab].indexOf(col)] = v }
+  set('Bookings', 'bk-0001', 'Confirmation', '77ZXK4')
+  set('Bookings', 'bk-0001', 'Link', 'https://www.avis.com/en/reservation?awd_number=Z123456&pickup_day=3')
+  set('Flights', 'fl-0001', 'Seat', '42K')
+  set('Itinerary', 'it-0001', 'Notes', 'Booking ref 77ZXK4. Seats: Sam 19G, Parth 18G. Bags 2x23 kg. Call +64 3 123 4567 or a@b.co. NZ$345 each.')
+  set('Stays', 'st-0001', 'Address', '1 Secret Lane, Kyoto')
+  set('Stays', 'st-0001', 'Place ID', 'pl-gion')
+  return r
+}
+
+describe('view-only redaction', () => {
+  const before = doc(raw())
+  const after = redactDoc(before, ['AVIS-DISCOUNT-9'])
+  const t = parseTrip(after)
+  const all = JSON.stringify(after)
+
+  test('booking codes are masked everywhere, including inside notes', () => {
+    expect(all).not.toContain('77ZXK4')
+    expect(t.bookings.find((b) => b.id === 'bk-0001')!.confirmation).toBe(MASK)
+    expect(t.items.find((i) => i.id === 'it-0001')!.notes).toContain(`Booking ref ${MASK}`)
+  })
+
+  test('seats, phone numbers, emails and prices in notes are hidden', () => {
+    const notes = t.items.find((i) => i.id === 'it-0001')!.notes
+    expect(notes).not.toMatch(/19G|18G|123 4567|a@b\.co|345/)
+    expect(t.flights.find((f) => f.id === 'fl-0001')!.seat).toBe('••')
+  })
+
+  test('links lose their query strings, where discount codes live', () => {
+    expect(all).not.toContain('Z123456')
+    expect(t.bookings.find((b) => b.id === 'bk-0001')!.link).toBe('https://www.avis.com/en/reservation')
+  })
+
+  test('money, documents and addresses are gone, but the rows still show', () => {
+    expect(t.expenses).toEqual([])
+    expect(t.items.every((i) => i.costTotal === null && i.costPerPerson === null)).toBe(true)
+    expect(t.stays.every((s) => s.address === '' && s.total === null)).toBe(true)
+    expect(t.documents.length).toBe(parseTrip(before).documents.length)
+    expect(t.documents.every((d) => !d.link && !d.file && !d.notes)).toBe(true)
+    expect(all).not.toContain('Secret Lane')
+  })
+
+  test('where the travellers sleep moves to a point about 2 km away; other pins stay exact', () => {
+    const b = parseTrip(before)
+    const stayPlace = b.stays.find((s) => s.placeId)!.placeId
+    const exact = b.places.find((p) => p.id === stayPlace)!
+    const shown = t.places.find((p) => p.id === stayPlace)!
+    expect(shown.lat).not.toBe(exact.lat)
+    expect(Math.abs(shown.lat - exact.lat)).toBeLessThan(0.02)
+    const other = b.places.find((p) => p.id !== stayPlace && !b.stays.some((s) => s.placeId === p.id))!
+    expect(t.places.find((p) => p.id === other.id)!.lat).toBe(other.lat)
+  })
+
+  test('extra secrets such as discount codes are masked; dates and times stay intact', () => {
+    const withCode = redactDoc(doc((() => { const r = raw(); r.Itinerary!.find((x) => x[0] === 'it-0002')![COLUMNS.Itinerary.indexOf('Notes')] = 'Use AVIS-DISCOUNT-9'; return r })()), ['AVIS-DISCOUNT-9'])
+    expect(JSON.stringify(withCode)).not.toContain('AVIS-DISCOUNT-9')
+    expect(t.flights.find((f) => f.id === 'fl-0001')!.depart).toBe(parseTrip(before).flights.find((f) => f.id === 'fl-0001')!.depart)
+    expect(t.days.map((d) => d.date)).toEqual(parseTrip(before).days.map((d) => d.date))
+  })
+})
