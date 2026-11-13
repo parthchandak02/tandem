@@ -23,6 +23,7 @@ import { Lists, SEGMENTS, type ListActions, type Segment } from './screens/Lists
 import { Money } from './screens/Money'
 import { Trip } from './screens/Trip'
 import { Wallet } from './screens/Wallet'
+import { ModeSwitch } from './components/ModeSwitch'
 import type { Booking, TripDocument } from '../shared/trip'
 import { AlertsSheet, alertCount, alertOptions } from './components/Alerts'
 import { BookFlow, type BookActions } from './components/BookFlow'
@@ -50,7 +51,7 @@ const segmentFromHash = (): Segment => {
 }
 
 /** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */
-function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void }) {
+function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts, mode, onMode }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void }) {
   const net = useNet()
   const style = 'glass-crisp flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
@@ -63,6 +64,7 @@ function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts }: { queued: n
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-end px-(--gutter)">
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
         {note}
+        <ModeSwitch mode={mode} onMode={onMode} />
         <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={16} />
           {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
@@ -310,7 +312,8 @@ export function App() {
     const keep = m === auto ? null : m
     setChosen(keep)
     void setPref('mode', keep ?? '')
-    if (!MODE_TABS[m].includes(tab)) location.hash = 'Map'
+    // A tab the other mode doesn't have goes to that mode's first tab: Map for Plan, Today for Trip.
+    if (!MODE_TABS[m].includes(tab)) location.hash = MODE_TABS[m][0]
   }
   const actions: MapActions = {
     onTick: tick,
@@ -431,7 +434,7 @@ export function App() {
   return (
     <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
     <div className="relative flex h-full flex-col md:flex-row">
-      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
+      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} mode={mode} onMode={pickMode} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
       {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
