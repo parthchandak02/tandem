@@ -65,3 +65,10 @@ export function rememberSearch(query: string) {
   }
 }
 export const clearSearches = () => localStorage.removeItem('recentSearches')
+
+/** How the Plan tab draws a day: a list of cards, or a calendar sized by time. */
+export type PlanView = 'list' | 'calendar'
+export const planView = (): PlanView => (read<string>('planView', 'list') === 'calendar' ? 'calendar' : 'list')
+export const setPlanView = (v: PlanView) => {
+  try { write('planView', v) } catch { /* private mode: the choice lasts this visit only */ }
+}

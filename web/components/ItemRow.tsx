@@ -149,18 +149,33 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   if (!stay) return null
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
   const booked = !!booking?.booked
-  const total = nights(stay)
-  const nth = stay.checkIn ? daysUntil(day.date, stay.checkIn) + 1 : 0
-  const sub = stay.checkIn === day.date ? `Check in${total > 1 ? `, ${total} nights` : ''}` : nth > 0 && total > 1 ? `Night ${nth} of ${total}` : stay.base
+  // The nights in a row at this stay, from the days themselves, so a change of plan shows at once.
+  const order = trip.days.map((d) => d.day)
+  const at = order.indexOf(day.day)
+  let first = at
+  let last = at
+  while (first > 0 && trip.days[first - 1].nightAt === day.nightAt) first--
+  while (last < trip.days.length - 1 && trip.days[last + 1].nightAt === day.nightAt) last++
+  const total = last - first + 1
+  const nth = at - first + 1
+  const sub = total > 1 ? `Night ${nth} of ${total}` : stay.base
+  // A dashed line runs off each side that the stay carries on to: beside the next day on a wide
+  // screen the two lines meet in the gap, and on a phone they run off the edge.
+  const thread = 'pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-teal'
   return (
-    <li data-fixed="true" className="timeline-row relative flex items-stretch">
+    <li data-fixed="true" className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-teal/[0.07]' : ''}`}>
+      {nth > 1 && <span aria-hidden="true" className={`${thread} right-full`} />}
+      {nth < total && <span aria-hidden="true" className={`${thread} left-full`} />}
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />
       </div>
-      <button onClick={onOpen} aria-label={`Night at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
+      <button onClick={onOpen} aria-label={`Night ${nth} of ${total} at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
         <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>
-        <span className="block truncate text-[13px] font-medium text-muted">{sub}</span>
+        <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
+          <span className="truncate">{sub}</span>
+          {total > 1 && <span aria-hidden="true" className="flex gap-1">{Array.from({ length: total }, (_, k) => <span key={k} className={`size-1.5 rounded-full ${k < nth ? 'bg-teal' : 'bg-line'}`} />)}</span>}
+        </span>
       </button>
     </li>
   )
