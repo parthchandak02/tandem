@@ -14,6 +14,7 @@ import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
+import { TripBody, TripHeader, tripStartDay, type TripSheetActions } from '../components/TripSheet'
 import { OptionalList } from '../components/OptionalList'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
@@ -25,6 +26,10 @@ import { bookingFlights, flightSearch } from '../../shared/links'
 import { FlightLinks } from '../components/FlightLinks'
 
 export interface MapActions extends TodayActions {
+  /** Trip mode's two shortcuts, and rating a plan once it's done. */
+  onWallet: () => void
+  onSpend: () => void
+  onRate: (item: Item, stars: number) => void
   onPlace: (place: Place, cells: Record<string, string>) => void
   onNewPin: (item: Item, lat: number, lng: number) => void
   onAddSpot: (spot: Spot, day: number) => void
@@ -33,6 +38,8 @@ export interface MapActions extends TodayActions {
 const NO_LINES: Lines = {}
 const NAV = 54
 const NEW_PIN = 'new'
+/** How far a sideways swipe on the trip sheet must go to change the day. */
+const SWIPE = 60
 const SIDE = 404 // Room the docked panel takes on a wide screen.
 
 function useWide() {
@@ -273,26 +280,6 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
   )
 }
 
-function TripHeader({ trip, now, onOpen, onTick }: { trip: Trip; now: number; onOpen: (i: Item) => void; onTick: (i: Item) => void }) {
-  const view = todayView(trip, now)
-  const item = view.now ?? view.next
-  if (view.phase === 'before') return <div className="px-4"><p className="text-[22px] leading-tight font-extrabold">Trip starts {dayLabel(trip.startDate)}</p></div>
-  if (!item) return <div className="px-4"><p className="text-[22px] leading-tight font-extrabold">{view.phase === 'after' ? 'Trip finished' : 'Nothing else today'}</p></div>
-  const label = view.now ? 'Now' : `Next, ${view.nextAt ? countdown(view.nextAt - now) : ''}`
-  return (
-    <div className="px-4">
-      <button onClick={() => onOpen(item)} className="press block w-full text-left">
-        <span className="block text-sm font-bold text-hot">{label}</span>
-        <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{item.plan}</span>
-        <span className="block truncate text-sm font-medium text-muted">{whenLabel(item, trip.timeZone)}{item.where ? `, ${item.where}` : ''}</span>
-      </button>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
-        <button data-edit onClick={() => onTick(item)} className="press min-h-11 rounded-xl border-2 border-line text-sm font-bold">{item.done ? 'Not done' : 'Done'}</button>
-      </div>
-    </div>
-  )
-}
 
 
 export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
@@ -307,12 +294,14 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const [peek, setPeek] = useState(190)
   const [snap, setSnap] = useState<Snap>('peek')
   const today = mode === 'trip' ? (todayView(trip, now).day?.day ?? null) : null
+  // Trip mode always shows one day, starting with today.
+  const [tripDay, setTripDay] = useState(() => tripStartDay(trip, now))
   // Reopening where you left off includes the day you were looking at.
   const [picked, setPicked] = useState<number | null | undefined>(() => savedView()?.day ?? undefined)
   const [style, setStyle] = useState<Basemap>(savedBasemap)
   const [linz, setLinz] = useState(savedLinzKey)
   const [spotOpen, setSpotOpen] = useState(false)
-  const activeDay = picked === undefined ? today : picked
+  const activeDay = mode === 'trip' ? tripDay : picked === undefined ? today : picked
   const [open, setOpen] = useState<Item | null>(null)
   const [pin, setPin] = useState<Pin | null>(null)
   const [leg, setLeg] = useState<LegTap | null>(null)
@@ -345,7 +334,11 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       .catch((e: Error) => setSaveError(e.message))
       .finally(() => setShare(null))
   }
-  useEffect(() => setPicked(undefined), [mode])
+  useEffect(() => {
+    setPicked(undefined)
+    if (mode === 'trip') setTripDay(tripStartDay(trip, now))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode])
   useEffect(() => {
     const place = trip.places.find((p) => p.id === focus)
     if (!place || !visible) return
@@ -357,14 +350,15 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   useLayoutEffect(() => {
     const measure = () => {
       if (root.current?.clientHeight) setHeight(root.current.clientHeight)
-      if (header.current) setPeek(header.current.offsetHeight + (document.querySelector<HTMLElement>('nav[aria-label="Main"]')?.offsetHeight ?? NAV))
+      // Trip mode has no tab bar under the sheet.
+      if (header.current) setPeek(header.current.offsetHeight + (document.querySelector<HTMLElement>('nav[aria-label="Main"]')?.offsetHeight ?? 0))
     }
     measure()
     const seen = new ResizeObserver(measure)
     if (root.current) seen.observe(root.current)
     if (header.current) seen.observe(header.current)
     return () => seen.disconnect()
-  }, [])
+  }, [mode])
 
   const heights: Record<Snap, number> = { peek, half: Math.round(height * 0.56), tall: Math.max(height - 170, peek) }
   const offset = heights.tall - heights[snap]
@@ -412,7 +406,9 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   }
 
   const frame = useRef(0)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
   const onScroll = () => {
+    if (mode === 'trip') return
     cancelAnimationFrame(frame.current)
     frame.current = requestAnimationFrame(() => {
       const el = body.current
@@ -470,6 +466,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
   const days = current ? sheetItems(trip, current) : []
   const view = todayView(trip, now)
   const todayRow = trip.days.find((d) => d.day === today)
+  const tripDayRow = trip.days.find((d) => d.day === tripDay) ?? trip.days[0]
+  const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onWallet: actions.onWallet, onSpend: actions.onSpend, onRate: actions.onRate }
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">
@@ -491,7 +489,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       </div>
       {panel && offline && <OfflinePanel state={offline} basic={basic} share={share} error={saveError} onSave={save} onClose={() => setPanel(false)} />}
 
-      {!moving && (wide || snap === 'peek') && <Legend bottom={wide ? 16 : peek + 8} />}
+      {!moving && mode === 'plan' && (wide || snap === 'peek') && <Legend bottom={wide ? 16 : peek + 8} />}
 
       {moving ? (
         <>
@@ -509,23 +507,37 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
       ) : (
         <div
           ref={sheet}
+          onPointerDownCapture={(e) => { swipe.current = mode === 'trip' ? { x: e.clientX, y: e.clientY } : null }}
+          onPointerUpCapture={(e) => {
+            const s = swipe.current
+            swipe.current = null
+            if (!s) return
+            const dx = e.clientX - s.x
+            const dy = e.clientY - s.y
+            if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 2) return
+            const at = trip.days.findIndex((d) => d.day === tripDay)
+            const to = trip.days[at + (dx < 0 ? 1 : -1)]
+            if (to) setTripDay(to.day)
+          }}
           className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] md:top-3 md:right-auto md:bottom-3 md:left-3 md:mx-0 md:w-[380px] md:max-w-none md:rounded-sheet"
           style={wide ? undefined : { height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
         >
           <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2 md:pt-3">
             <div className="flex justify-center pt-2 pb-1.5 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
-            {mode === 'plan' ? <PlanHeader trip={trip} now={now} /> : <TripHeader trip={trip} now={now} onOpen={setOpen} onTick={actions.onTick} />}
-            <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4">
+            {mode === 'trip' && tripDayRow ? <TripHeader trip={trip} day={tripDayRow} now={now} actions={sheetActions} onDay={setTripDay} /> : <PlanHeader trip={trip} now={now} />}
+            {mode === 'plan' && <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4">
               <button onClick={() => showDay(null)} aria-pressed={activeDay === null && !world} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null && !world ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
               {arcs.length > 0 && <button onClick={() => showDay(null, true)} aria-pressed={world && activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${world && activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>Flights</button>}
               {trip.days.map((d) => (
                 <button key={d.id} onClick={() => showDay(d.day)} aria-pressed={activeDay === d.day} aria-label={`Day ${d.day}, ${d.title}`} className={`press min-h-9 min-w-9 shrink-0 rounded-full text-[13px] font-bold ${activeDay === d.day ? 'bg-hot text-white' : 'bg-card text-muted'}`}>{d.day}</button>
               ))}
-            </div>
+            </div>}
           </div>
           <div ref={body} onScroll={onScroll} data-sheet-body className="scroller min-h-0 flex-1 px-3 pt-1" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
             {/* An inner grid, because a height-limited grid would squash the cards instead of scrolling. */}
             <div className="grid gap-3">
+            {mode === 'trip' && tripDayRow ? <TripBody trip={trip} day={tripDayRow} actions={sheetActions} /> : (
+              <>
             {mode === 'plan' ? (
               <ToDo trip={trip} now={now} actions={actions} />
             ) : (
@@ -543,6 +555,8 @@ export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visib
             <h3 className="font-hand -mb-1.5 px-1 text-[24px] leading-none text-teal">The journey</h3>
             <TimelineKey />
             {trip.days.map((d) => <DayCard key={d.id} trip={trip} day={d} lines={lines} onOpen={setOpen} onTick={actions.onTick} onPlanIn={actions.onPlanIn} />)}
+              </>
+            )}
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 // Slides up from any item, with the day's items as a deck of cards. Swipe a card away to move on;
 // on the trip, a swipe right also finishes it. Swipe down on the handle, Escape or the backdrop closes.
+import { RateIt } from './Rating'
 import { VIEW } from '../lib/view'
 import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
@@ -153,6 +154,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
             <Chip label={item.status} />
             <Chip label={item.energy} />
           </div>
+          {item.done && <div className="mt-3"><RateIt item={item} onRate={(n) => onEdit(item, 'Rating', n ? String(n) : '')} onReview={(text) => onEdit(item, 'Review', text)} /></div>}
           {cost > 0 && (
             <p className="mt-3 text-[15px]">
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both

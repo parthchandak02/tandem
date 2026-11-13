@@ -2,6 +2,7 @@
 // plan it is, and the title. The circle says what the plan is; a small badge in its corner says
 // where it stands: a green tick is booked, an orange ring with ! is still to book, no badge needs
 // nothing, a dashed circle is optional, and a blue circle with a tick is done. The map uses the same.
+import { Stars } from './Rating'
 import { VIEW } from '../lib/view'
 import { useState, type ReactNode } from 'react'
 import { clock, zoneName } from '../../shared/time'
@@ -92,7 +93,7 @@ export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed }: { t
       </div>
       <button onClick={onOpen} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
         <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''}`}>{item.plan}</span>
-        {item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
+        {item.rating ? <span className="flex items-center gap-1.5"><Stars value={item.rating} />{item.review && <span className="truncate text-[13px] text-muted">{item.review}</span>}</span> : item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
       {handle}
     </li>

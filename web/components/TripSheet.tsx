@@ -1,0 +1,145 @@
+// Trip mode: the map, and one sheet that holds a day. Collapsed it says what's now or next, with
+// directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
+// another day. Everything you reach for on the road is one tap from here: Wallet and Spend.
+import { useState } from 'react'
+import { directionsUrl } from '../../shared/map'
+import { countdown, dayItems, dayLabel, optionalItems, todayView, whenLabel } from '../../shared/time'
+import type { Day, Item, Trip } from '../../shared/trip'
+import { WeatherWarning } from '../screens/Today'
+import { VIEW } from '../lib/view'
+import { Icon } from './Icon'
+import { DoneFold, ItemRow, NightRow } from './ItemRow'
+import { OptionalList } from './OptionalList'
+import { DayWeather } from './Weather'
+
+export interface TripSheetActions {
+  onOpen: (item: Item) => void
+  onTick: (item: Item) => void
+  onPlanIn: (item: Item) => void
+  onWallet: () => void
+  onSpend: () => void
+  onRate: (item: Item, stars: number) => void
+}
+
+/** Right after something is done, one tap to say how it was. It goes once rated or waved away. */
+function RateLast({ items, onRate }: { items: Item[]; onRate: (item: Item, stars: number) => void }) {
+  const [skipped, setSkipped] = useState<string[]>([])
+  const last = [...items].reverse().find((i) => i.done && !i.rating && !skipped.includes(i.id))
+  if (!last || VIEW) return null
+  return (
+    <div className="mt-2 flex items-center gap-1 rounded-xl bg-card py-0.5 pl-3">
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold">How was {last.plan}?</p>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} onClick={() => onRate(last, n)} aria-label={`${n} star${n > 1 ? 's' : ''} for ${last.plan}`} className="press flex size-9 items-center justify-center text-sun"><Icon name="star" size={20} /></button>
+      ))}
+      <button onClick={() => setSkipped([...skipped, last.id])} aria-label="Not now" className="press flex size-9 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
+    </div>
+  )
+}
+
+/** The day the sheet opens on: today during the trip, the first day before it, the last after. */
+export function tripStartDay(trip: Trip, now: number): number {
+  const view = todayView(trip, now)
+  if (view.day) return view.day.day
+  return (view.phase === 'after' ? trip.days.at(-1) : trip.days[0])?.day ?? 0
+}
+
+const pill = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+
+/** What the collapsed sheet shows: the day, and the one thing to do next. */
+export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day: Day; now: number; actions: TripSheetActions; onDay: (day: number) => void }) {
+  const view = todayView(trip, now)
+  const isToday = view.day?.day === day.day
+  const at = trip.days.findIndex((d) => d.day === day.day)
+  const prev = trip.days[at - 1]
+  const next = trip.days[at + 1]
+  const items = dayItems(trip, day.day).filter((i) => i.kind !== 'Alternative')
+  // Today it's what's on now or next; another day it's the first thing that day.
+  const hero = isToday ? (view.now ?? view.next) : items.find((i) => !i.done) ?? null
+  const heroDay = hero && hero.day === day.day
+  const label = !hero ? '' : isToday ? (view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`) : 'First up'
+  return (
+    <div className="px-4">
+      <div className="flex items-center gap-1">
+        <button onClick={() => prev && onDay(prev.day)} disabled={!prev} aria-label="Previous day" className="press -ml-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="rotate-90"><Icon name="chevron" size={20} /></span></button>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-[15px] font-bold">Day {day.day} · {dayLabel(day.date)}</p>
+          <p className="flex items-center justify-center gap-1.5 truncate text-[13px] font-semibold text-muted">{day.title}<DayWeather date={day.date} note={day.weather} /></p>
+        </div>
+        <button onClick={() => next && onDay(next.day)} disabled={!next} aria-label="Next day" className="press -mr-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="-rotate-90"><Icon name="chevron" size={20} /></span></button>
+      </div>
+      {!isToday && view.day && (
+        <div className="-mt-0.5 flex justify-center"><button onClick={() => onDay(view.day!.day)} className="press min-h-8 rounded-full bg-teal px-3 text-[12px] font-bold text-on-teal">Back to today</button></div>
+      )}
+      {isToday && <RateLast items={items} onRate={actions.onRate} />}
+      {hero && heroDay ? (
+        <div className="mt-2">
+          <button onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
+            <span className="block text-sm font-bold text-hot">{label}</span>
+            <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{hero.plan}</span>
+            <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
+          </button>
+          <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
+            <a href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
+            {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
+            <button onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
+            <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-[17px] font-bold">{items.length ? 'All done for the day' : 'Nothing planned'}</p>
+          <button onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
+          <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Where the night is: the place, its address, the code to give at the desk, and the way there. */
+function Tonight({ trip, day }: { trip: Trip; day: Day }) {
+  const [copied, setCopied] = useState(false)
+  const stay = trip.stays.find((s) => s.id === day.nightAt)
+  if (!stay) return null
+  const booking = trip.bookings.find((b) => b.id === stay.bookingId)
+  const place = trip.places.find((p) => p.id === stay.placeId)
+  const where = place ? `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(stay.place)}` : `https://maps.apple.com/?q=${encodeURIComponent(stay.address || `${stay.place} ${stay.base}`)}`
+  const code = booking?.confirmation
+  return (
+    <section aria-label="Tonight" className="shadow-card rounded-card bg-card px-4 py-3">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted"><Icon name="moon" size={15} />{stay.checkIn === day.date ? 'Check in tonight' : 'Tonight'}</p>
+      <p className="mt-0.5 text-[17px] leading-tight font-extrabold">{stay.place}</p>
+      {stay.address && <p className="text-sm font-medium text-muted">{stay.address}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <a href={where} target="_blank" rel="noreferrer" className={pill}><Icon name="directions" size={17} />Directions</a>
+        {code && (
+          <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
+            <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** The rest of the day, once the sheet is pulled up. */
+export function TripBody({ trip, day, actions }: { trip: Trip; day: Day; actions: TripSheetActions }) {
+  const items = dayItems(trip, day.day)
+  const done = items.filter((i) => i.done)
+  const left = items.filter((i) => !i.done)
+  return (
+    <div className="grid gap-3">
+      <WeatherWarning trip={trip} day={day} />
+      {items.length > 0 && (
+        <ul aria-label={`Day ${day.day} plan`} className="shadow-card rounded-card bg-card">
+          <DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={actions.onOpen} onTick={actions.onTick} />
+          {left.map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => actions.onOpen(i)} onTick={() => actions.onTick(i)} />)}
+          <NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />
+        </ul>
+      )}
+      <OptionalList items={optionalItems(trip, day.day)} onOpen={actions.onOpen} onPlanIn={actions.onPlanIn} />
+      <Tonight trip={trip} day={day} />
+    </div>
+  )
+}

@@ -134,7 +134,7 @@ const isBooked = (trip: Trip, i: Item) => i.status === 'Booked' || trip.bookings
 const confirmation = (trip: Trip, i: Item) => trip.bookings.find((b) => b.booked && (b.id === i.bookingId || b.itemIds.includes(i.id)))?.confirmation ?? ''
 
 /** Rough weather on a day with outdoor plans, with each plan's Plan B. */
-function WeatherWarning({ trip, day }: { trip: Trip; day: Day }) {
+export function WeatherWarning({ trip, day }: { trip: Trip; day: Day }) {
   const { weather } = useTripWeather()
   const worst = (weather?.days[day.date] ?? []).map((r) => ({ r, why: rough(r) })).find((x) => x.why)
   const outdoor = dayItems(trip, day.day).filter((i) => i.status !== 'Skip' && (i.energy === 'Hard' || i.kind === 'Hike' || i.planB))

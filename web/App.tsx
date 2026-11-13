@@ -16,6 +16,7 @@ import { AddSheet, type Kind as AddKind } from './components/AddSheet'
 import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
 import { Search } from './components/Search'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { reveal } from './lib/reveal'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
@@ -38,12 +39,15 @@ import { useWeather, WeatherContext } from './lib/weather'
 // Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
 const TABS = ['Map', 'Plan', 'Lists', 'Money', 'Today', 'Wallet']
 // On the trip, Today leads: it's what you open the app for.
-const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Money'], trip: ['Today', 'Map', 'Wallet', 'Money'] }
+// Plan mode has every screen. Trip mode is the map and its day sheet, with Wallet and spending on it.
+const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Wallet', 'Money'], trip: ['Map'] }
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet' }
 const LABELS: Record<string, string> = { Lists: 'To do' }
 const TOAST_MS = 5000
 const tabFromHash = (fallback = 'Map') => {
   const tab = location.hash.slice(1).split('/')[0]
+  // Today now lives in Trip mode's day sheet, so old links and reminders open the map.
+  if (tab === 'Today') return 'Map'
   return TABS.includes(tab) ? tab : fallback
 }
 const segmentFromHash = (): Segment => {
@@ -65,13 +69,12 @@ function Private({ title }: { title: string }) {
   )
 }
 
-function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts, mode, onMode }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void }) {
+function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onProfile }: { queued: number; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void; who: string; onProfile: () => void }) {
   const net = useNet()
   const style = 'glass-crisp flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
-  if (net === 'online' && onUpdate) note = <button onClick={onUpdate} className={`${style} press`}><span className="size-2 animate-pulse rounded-full bg-sun" />New version: Reload</button>
-  else if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
+  if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
   else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
@@ -85,6 +88,8 @@ function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts, mode, onMode 
           {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
         <button onClick={onSearch} aria-label="Search" className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
+        {/* Trip mode has no tab bar, so the profile sits up here. */}
+        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-[12px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
       </div>
     </div>
   )
@@ -148,6 +153,8 @@ export function App() {
   const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
   const [alertsOpen, setAlertsOpen] = useState(false)
+  const [walletOpen, setWalletOpen] = useState(false)
+  const [later, setLater] = useState(false)
   const [bookFlow, setBookFlow] = useState<{ start?: string } | null>(null)
   const [docOpen, setDocOpen] = useState<TripDocument | null>(null)
   const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
@@ -194,7 +201,7 @@ export function App() {
   // On the trip, opening the app lands on Today unless a link said otherwise.
   useEffect(() => {
     if (!trip || chosen === undefined || location.hash) return
-    if ((chosen ?? autoMode(trip, now)) === 'trip') setTab('Today')
+    if ((chosen ?? autoMode(trip, now)) === 'trip') setTab('Map')
   }, [trip?.id, chosen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The add button hides while you scroll down any list and returns when you scroll back up, so it
@@ -335,6 +342,9 @@ export function App() {
   const actions: MapActions = {
     onTick: tick,
     onPlanIn: planIn,
+    onWallet: () => setWalletOpen(true),
+    onSpend: () => setAdding('Spending'),
+    onRate: (item, stars) => change(`${item.plan}: ${stars} star${stars > 1 ? 's' : ''}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Rating', value: String(stars) }]),
     onEdit: edit,
     onSwap: swap,
     onBooked: (b) => change(b.booked ? `${b.what}: not booked` : `Booked ${b.what}`, [
@@ -451,12 +461,22 @@ export function App() {
   return (
     <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
     <div className="relative flex h-full flex-col md:flex-row">
-      <StatusBar queued={queued} onUpdate={update} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} mode={mode} onMode={pickMode} />
+      <StatusBar queued={queued} who={who} onProfile={() => setProfile(true)} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} mode={mode} onMode={pickMode} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
       {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
       {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
+      {update && !later && <UpdatePrompt onUpdate={update} onLater={() => setLater(true)} />}
+      {walletOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Wallet" className="enter fixed inset-0 z-30 flex flex-col bg-paper">
+          <button onClick={() => setWalletOpen(false)} className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-40 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</button>
+          <div className="min-h-0 flex-1"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
+        </div>
+      )}
+      {mode === 'trip' && tab !== 'Map' && (
+        <a href="#Map" className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</a>
+      )}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
@@ -501,7 +521,7 @@ export function App() {
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
-      <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
+      {mode === 'plan' && <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
         <ul className="flex md:h-full md:w-full md:flex-col md:pt-2">
           {MODE_TABS[mode].map((t) => (
             <li key={t} className="flex-1 md:flex-none">
@@ -522,7 +542,7 @@ export function App() {
             </button>
           </li>
         </ul>
-      </nav>
+      </nav>}
     </div>
     </WeatherContext.Provider>
   )
