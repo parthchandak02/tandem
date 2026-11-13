@@ -163,30 +163,28 @@ check('plan days show the weather', await page.locator('[data-day-pager]').getBy
 await page.screenshot({ path: `${out}/plan-weather.png` })
 await page.close()
 
-// On the trip: Today leads, with today's weather and tomorrow.
+// On the trip: the map's day sheet leads, with the weather warning, tonight's bed and tomorrow.
 const trip = await ctx.newPage()
 trip.on('pageerror', (e) => errors.push(String(e)))
 await trip.goto(`${base}/?now=2027-04-12T00:00:00Z`)
 await trip.waitForTimeout(1200)
-// The Today screen, not the Today card in the map's panel.
-check('on the trip the app opens on Today', await trip.getByRole('link', { name: 'Today' }).getAttribute('aria-current') === 'page')
-const today = trip.getByRole('region', { name: 'Today' }).first()
-check('Today shows the forecast', await today.getByText(/Rain, rain 90%/).isVisible())
-check('Today warns about rough weather with the Plan B', await today.getByText(/Plan B is Walk the Philosopher Path/).isVisible())
-const tomorrow = trip.getByRole('region', { name: 'Tomorrow' }).first()
-check('Tomorrow is there, marked typical', (await tomorrow.isVisible()) && (await tomorrow.getByText('Typical').isVisible()))
-check('Tomorrow says where you sleep next', await tomorrow.getByText(/Tomorrow night/).isVisible())
-const tabs = await trip.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
-check('Today is the first tab on the trip', tabs[0] === 'Today', tabs.join(','))
+const header = trip.locator('[data-sheet-header]')
+check('on the trip the app opens on the map, on today', await header.getByText(/^Day 2 · /).isVisible())
+check('Trip mode has no tab bar', !(await trip.getByRole('navigation', { name: 'Main' }).count()))
+const today = trip.locator('[data-sheet-body]')
+check('the day warns about rough weather with the Plan B', await today.getByText(/Plan B is Walk the Philosopher Path/).isVisible())
+check('the day says where you sleep', await today.getByRole('region', { name: 'Tonight' }).isVisible())
 await trip.screenshot({ path: `${out}/today.png`, fullPage: false })
-await tomorrow.scrollIntoViewIfNeeded()
+await header.getByRole('button', { name: 'Next day' }).click()
+check('the next day is one tap away, marked typical', (await header.getByText(/^Day 3 · /).isVisible()) && (await header.getByText('Typical').isVisible()))
 await trip.screenshot({ path: `${out}/tomorrow.png` })
+await header.getByRole('button', { name: 'Back to today' }).click()
 
 // Celsius, from the profile.
-await trip.getByRole('button', { name: 'Profile' }).click()
+await trip.getByRole('button', { name: 'Profile' }).first().click()
 await trip.getByRole('button', { name: '°C' }).click()
 await trip.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
-check('temperatures switch to Celsius', await today.getByText(/20° \/ 11°/).first().isVisible())
+check('temperatures switch to Celsius', await trip.getByText(/20° \/ 11°/).first().isVisible())
 
 // Wallet shows documents on their tickets.
 await trip.goto(`${base}/?now=2027-04-12T00:00:00Z#Wallet`)

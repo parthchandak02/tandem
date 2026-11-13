@@ -21,10 +21,10 @@ const fling = async (locator, dx) => {
   await page.waitForTimeout(650)
 }
 
-await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Today`)
+await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Map`)
 await page.getByRole('button', { name: 'Alex' }).click()
-await page.getByRole('link', { name: 'Wallet' }).waitFor()
-await page.locator('.ticket button').first().click()
+await page.locator('[data-hero]').waitFor()
+await page.locator('[data-hero]').click()
 const dialog = page.getByRole('dialog')
 await dialog.waitFor()
 await dialog.getByText('swipe right when done').waitFor()

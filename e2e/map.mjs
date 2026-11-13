@@ -34,7 +34,7 @@ await page.getByRole('button', { name: who }).click()
 await mapReady()
 await page.waitForTimeout(1200)
 check('opens in Plan mode before the trip', await page.getByRole('button', { name: 'Plan', exact: true }).first().getAttribute('aria-pressed') === 'true')
-check('Plan mode shows Map, Plan and Money', await page.getByRole('link', { name: 'Money' }).isVisible() && !(await page.getByRole('link', { name: 'Wallet' }).isVisible()))
+check('Plan mode shows every screen, Wallet too', await page.getByRole('link', { name: 'Money' }).isVisible() && await page.getByRole('link', { name: 'Wallet' }).isVisible())
 await page.screenshot({ path: `${out}/map-plan.png` })
 
 const peekTop = await sheetTop()
@@ -54,15 +54,15 @@ await page.waitForTimeout(1300)
 await page.screenshot({ path: `${out}/map-journey.png` })
 
 await page.getByRole('button', { name: 'Trip', exact: true }).click()
-await page.getByRole('link', { name: 'Wallet' }).waitFor()
-check('the switch flips to Trip mode', true)
+await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).waitFor()
+check('the switch flips to Trip mode, with no tab bar', !(await page.getByRole('navigation', { name: 'Main' }).count()))
 await page.getByRole('button', { name: 'Plan', exact: true }).first().click()
 await page.getByRole('link', { name: 'Money' }).waitFor()
 
 await page.goto(`${base}/?debug&now=${tripNow}#Map`)
 await mapReady()
 await page.waitForTimeout(1200)
-check('opens in Trip mode during the trip', await page.getByRole('link', { name: 'Today' }).isVisible())
+check('opens in Trip mode during the trip', await page.getByRole('button', { name: 'Trip', exact: true }).first().getAttribute('aria-pressed') === 'true')
 await page.screenshot({ path: `${out}/map-trip.png` })
 
 const projected = await page.evaluate(() => {
