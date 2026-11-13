@@ -54,7 +54,8 @@ function Legend({ bottom }: { bottom: number }) {
       <span className={item}><span className="w-4 border-t-[3px] border-dotted border-muted" />Flight</span>
       <span className={item}><span className="size-3 rounded-[3px] bg-ink" />Stay</span>
       <span className={item}><span className="size-3 rounded-full border-2 border-hot" />To book</span>
-      <span className={item}><span className="size-3 rounded-full bg-teal" />Sorted</span>
+      <span className={item}><span className="size-3 rounded-full bg-ok" />Booked</span>
+      <span className={item}><span className="size-3 rounded-full bg-teal" />No booking</span>
     </div>
   )
 }
