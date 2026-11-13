@@ -48,10 +48,15 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
 
 - Run `sh scripts/e2e.sh looks` and look at the screenshots in `local/shots/` on a phone
   and a wide screen, light and dark. Compare with the previous version.
-- Run the unit tests and the browser tests (`features`, `cards`, `trip`, `offline`, `search`, `optional`).
+- Run the unit tests and the browser tests (`features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`).
 - Ask: what can be removed? Could a sentence be an icon? Is there exactly one main action?
 
 ## Working rules
+
+- The view-only copy at /view (server/view.ts, shared/redact.ts, web/lib/view.ts) has no
+  password. Every control that changes the trip needs `data-edit`, every fetch goes through
+  `api()`, and any new private field must be redacted in shared/redact.ts. Run
+  `sh scripts/e2e.sh view` before deploying.
 
 - Deploy with `sh scripts/deploy.sh`; it tests, builds and restarts the system service.
 - The app database is the only source of truth. Back it up to `~/Backups/tandem` before any
