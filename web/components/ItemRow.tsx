@@ -104,13 +104,11 @@ export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed, scale
       {handle}
     </>
   )
-  // The same transition name in both card styles, so switching moves each plan to its new place.
-  const name = { viewTransitionName: `plan-${item.id}` }
   if (!scale) {
-    return <li data-fixed={fixed ? 'true' : undefined} style={name} className="drag-row timeline-row relative flex items-stretch">{body}</li>
+    return <li data-fixed={fixed ? 'true' : undefined} className="drag-row timeline-row relative flex items-stretch">{body}</li>
   }
   return (
-    <li data-fixed={fixed ? 'true' : undefined} style={name} className="drag-row timeline-row scaled relative">
+    <li data-fixed={fixed ? 'true' : undefined} className="drag-row timeline-row scaled relative">
       {scale.gapPx > 0 && (
         <div className={`timeline-gap relative flex items-center ${scale.folded ? 'folded' : ''}`} style={{ height: scale.gapPx }}>
           {scale.freeBefore >= LABEL_GAP && <span className="ml-[calc(4.375rem+3rem)] rounded-full border-[1.5px] border-dashed border-line bg-paper px-2.5 text-[12px] leading-[18px] font-bold text-muted">{span(scale.freeBefore)} free</span>}

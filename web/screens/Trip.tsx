@@ -11,7 +11,6 @@ import { DayBalanceBar, MixKey } from '../components/Balance'
 import { Icon } from '../components/Icon'
 import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
-import { flushSync } from 'react-dom'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
 
@@ -117,13 +116,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const [index, setIndex] = useState(startIndex)
   const balance = useMemo(() => tripBalance(trip), [trip])
   const [style, setStyle] = useState<CardStyle>(cardStyle)
-  // Each plan keeps its transition name in both styles, so the browser moves it to its new place.
-  useEffect(() => onCardStyle((next) => {
-    const swap = () => flushSync(() => setStyle(next))
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-    if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(swap)
-    else swap()
-  }), [])
+  // Changed from the profile, which sits on top, so it switches straight away with no animation.
+  useEffect(() => onCardStyle(setStyle), [])
   const [open, setOpen] = useState<{ id: string; day: number } | null>(null)
   // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined

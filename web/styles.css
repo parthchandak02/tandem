@@ -357,10 +357,6 @@ ul.shadow-card { border: var(--card-edge); }
    changes there anyway; this keeps viewers from seeing buttons that do nothing. */
 .view-only [data-edit] { display: none !important; }
 
-/* Plan: list and calendar swap with each plan moving to its new place, so the change is easy to follow. */
-::view-transition-group(*) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
-
 /* The expanded day: rows spaced by the clock. The line starts and ends at the circles, which sit
    at the top of a tall row, and runs through the gaps between plans (dashed where a gap is folded). */
 .timeline-row.scaled:first-child .timeline-node::before { top: 1.75rem; }
