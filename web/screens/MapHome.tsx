@@ -8,6 +8,8 @@ import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Booking, Day, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
+import { DayBalanceBar } from '../components/Balance'
+import { dayBalance } from '../../shared/balance'
 import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { DayWeather } from '../components/Weather'
 import { Choice, dayOptions } from '../components/Choice'
@@ -239,6 +241,7 @@ function DayCard({ trip, day, lines, onOpen, onTick, onPlanIn }: { trip: Trip; d
           <h3 className="text-[20px] leading-tight font-semibold">{day.title}</h3>
         </div>
       </div>
+      <div className="px-2.5 pt-2"><DayBalanceBar b={dayBalance(trip, day)} /></div>
       {drive > 0 && (
         <p className="px-3.5 pt-2 text-[13px] font-semibold text-muted">
           {drive > 0 ? `${countdown(drive * 60_000).replace('in ', '')} on the road` : ''}

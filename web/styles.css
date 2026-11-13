@@ -22,6 +22,10 @@
   --color-on-teal: var(--on-teal);
   --color-hot: var(--hot);
   --color-ok: var(--ok);
+  --color-travel: var(--travel);
+  --color-adventure: var(--adventure);
+  --color-explore: var(--explore);
+  --color-relax: var(--relax);
   --color-on-ok: var(--on-ok);
   --color-done: var(--done);
   --color-on-done: var(--on-done);
@@ -45,6 +49,11 @@
   --hot: #b5451b;
   /* Plan states: green tick = booked, blue = done. They differ from orange in shape too, not only colour. */
   --ok: #2b7a45;
+  /* How time is spent. Kept clear of orange (to book), green (booked) and blue (done). */
+  --travel: #8b8576;
+  --adventure: #b2366a;
+  --explore: #7a5bb5;
+  --relax: #2a8c8c;
   --on-ok: #ffffff;
   --done: #2c68b0;
   --on-done: #ffffff;
@@ -77,6 +86,10 @@
   --on-teal: #241a0e;
   --hot: #c25a2a;
   --ok: #8fcf7e;
+  --travel: #a59d8b;
+  --adventure: #e0679a;
+  --explore: #a98ee6;
+  --relax: #5cc2bd;
   --on-ok: #13200f;
   --done: #82b6ec;
   --on-done: #0f1a26;

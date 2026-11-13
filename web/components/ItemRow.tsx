@@ -119,7 +119,7 @@ export function DoneFold({ trip, items, zone, onOpen, onTick }: { trip: Trip; it
 }
 
 /** What the circles mean, once per list. */
-export function TimelineKey({ bigDay = false }: { bigDay?: boolean }) {
+export function TimelineKey() {
   const dot = 'relative inline-block size-3.5 rounded-full border-2'
   const corner = (bg: string) => <span className={`absolute -right-1 -bottom-1 size-2 rounded-full ${bg}`} />
   return (
@@ -128,7 +128,6 @@ export function TimelineKey({ bigDay = false }: { bigDay?: boolean }) {
       <span className="flex items-center gap-1.5"><span className={`${dot} border-hot`}>{corner('bg-hot')}</span>To book</span>
       <span className="flex items-center gap-1.5"><span className={`${dot} border-dashed border-muted`} />Optional</span>
       <span className="flex items-center gap-1.5"><span className={`${dot} border-done bg-done`} />Done</span>
-      {bigDay && <span className="flex items-center gap-1"><span className="inline-block size-2 rounded-full bg-hot" />Big day</span>}
     </p>
   )
 }

@@ -315,6 +315,18 @@ describe('tools', () => {
     expect(doc().tabs.Days.find((r) => r.ID === 'dy-0004')).toMatchObject({ Deleted: '', Title: 'Home' })
     expect(doc().tabs.Days.filter((r) => r.Date === '2027-04-14')).toHaveLength(1)
   })
+  it('keeps each day\'s balance: mix, meals and included meals', async () => {
+    const { access_token: t } = await signIn()
+    const said = (await call(t, 'add_item', { trip_id: 'sample', day: 2, optional: false, plan: 'Onsen soak', start: '16:00', end: '18:00', kind: 'Free time' })).result.content![0].text
+    expect(said).toContain('counts as Relax')
+    await call(t, 'add_item', { trip_id: 'sample', day: 2, optional: false, plan: 'Ramen', kind: 'Meal', meal: 'Lunch', start: '12:00' })
+    await call(t, 'update_day', { trip_id: 'sample', day: 2, dinner: 'Included at the ryokan' })
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    const day2 = trip.balance.find((b: { day: number }) => b.day === 2)
+    expect(day2).toMatchObject({ lunch: 'planned', dinner: 'included' })
+    expect(day2.hours.Relax).toBeGreaterThanOrEqual(2)
+    expect((await call(t, 'set_fields', { trip_id: 'sample', edits: [{ id: 'it-0004', fields: { Mix: 'Lazy' } }] })).result.isError).toBe(true)
+  })
   it('lists alerts and says when no weather is saved yet', async () => {
     const { access_token: t } = await signIn()
     const alerts = JSON.parse((await call(t, 'get_alerts', { trip_id: 'sample' })).result.content![0].text)

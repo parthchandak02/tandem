@@ -15,6 +15,7 @@ import type { Store } from './store'
 import type { PushService } from './push'
 import type { WeatherService } from './weather'
 import { listingPhotos, savePhotos } from './photos'
+import { mixOf, tripBalance } from '../shared/balance'
 import { bookingContext, bookingQueue, claimedBy } from '../shared/booking'
 import { dueAlerts, upcomingAlerts } from '../shared/alerts'
 import { weatherLine } from '../shared/weather'
@@ -41,6 +42,9 @@ const bookingLink = z.string().url().describe(LINK_RULES)
 
 const OPTIONAL = z.boolean().describe('Required. false puts it on the day\'s timeline. true puts it in the day\'s list of optional plans: things the travellers may or may not do, kept off the timeline. Ask the traveller which they want if they have not said.')
 
+// Every plan counts towards the balance of its day: hours of travel, adventure, exploring and rest.
+const MIX_RULES = 'What the time is spent on, for the balance of the day and the trip: Travel for drives, flights, layovers, ferries, car pickup and check-in; Adventure for anything strenuous or with an adrenaline part (hikes, canyoning, bungy, kayaking, rafting, via ferrata, sledging); Explore for tours and sightseeing without much effort (wildlife boats, caves, stargazing, gondolas, wineries, museums, scenic walks under an hour); Relax for real rest (hot pools, spa, free time, swims, sunsets, early nights). Set it on every new plan; meals need none.'
+
 const itemFields = {
   plan: z.string().min(1).max(60).describe('A short title, 2 to 5 words, like "Drive to Te Anau" or "Hooker Valley Track". Put durations, distances, tips and booking details in notes, which show when the plan is tapped.'),
   kind: z.enum(ENUMS.kind).optional(),
@@ -59,10 +63,12 @@ const itemFields = {
   link: bookingLink.optional(),
   notes: z.string().optional(),
   plan_b: z.string().optional().describe('What to do instead if this falls through'),
+  mix: z.enum(ENUMS.mix).optional().describe(MIX_RULES),
+  meal: z.enum(ENUMS.meal).optional().describe('On a meal plan: Lunch or Dinner, so the day shows its meal dots'),
 }
 type ItemInput = { [K in keyof typeof itemFields]?: z.infer<(typeof itemFields)[K]> }
 const itemCells = (a: ItemInput) =>
-  clean({ Plan: a.plan, Kind: a.kind, Start: a.start, End: a.end, Slot: a.slot, Where: a.where, 'Place ID': a.place_id, Status: a.status, Energy: a.energy, 'Time zone': a.time_zone, 'Cost total': a.cost_total, 'Cost per person': a.cost_per_person, Currency: a.currency, 'Booking ID': a.booking_id, Link: a.link, Notes: a.notes, 'Plan B': a.plan_b })
+  clean({ Plan: a.plan, Kind: a.kind, Start: a.start, End: a.end, Slot: a.slot, Where: a.where, 'Place ID': a.place_id, Status: a.status, Energy: a.energy, 'Time zone': a.time_zone, 'Cost total': a.cost_total, 'Cost per person': a.cost_per_person, Currency: a.currency, 'Booking ID': a.booking_id, Link: a.link, Notes: a.notes, 'Plan B': a.plan_b, Mix: a.mix, Meal: a.meal })
 
 // What helps the travellers choose: short, sourced, and written for a glance.
 const researchFields = {
@@ -118,6 +124,8 @@ const summary = (t: Trip) => ({
   places: t.places.map(({ updatedAt: _a, updatedBy: _b, ...p }) => p),
   documents: t.documents.map(({ updatedAt: _a, updatedBy: _b, ...d }) => d),
   deleted: t.deleted,
+  // Hours per mix and the meal dots for each day, so Claude can see heavy runs and missing meals.
+  balance: tripBalance(t).map((b) => ({ day: b.day, hours: Object.fromEntries(Object.entries(b.minutes).filter(([, m]) => m).map(([k, m]) => [k, Math.round(m / 30) / 2])), estimated: b.estimated, lunch: b.lunch, dinner: b.dinner })),
 })
 
 const INSTRUCTIONS = [
@@ -125,6 +133,7 @@ const INSTRUCTIONS = [
   'Each traveller has standing details (get_travellers): book rental cars with their rental car company, Avis unless they say otherwise, and point out their discount codes where they apply.',
   'Read a trip with get_trip before changing it. Build new trips in this order: new_trip, add_place for each location, add_stay, add_item for each day, update_day to set titles and where each night is spent, then check_trip. Items and stays only appear on the map when they have a place_id.',
   'Booking: next_bookings lists what to book, most pressing first, with links, codes and cautions. When a traveller wants to book something, call start_booking so the other traveller sees it is being booked, then help them on the booking site, with Claude in Chrome if they have it. Fill in dates, names and codes, but stop before any payment, and before accepting non-refundable terms, and let the traveller review and pay themselves. When they confirm it is booked, call log_booking with the confirmation, total, currency and free-cancellation date, then add_document with the confirmation link or email link if there is one. If they stop, call stop_booking.',
+  'Balance: every plan counts towards its day as Travel, Adventure, Explore or Relax (set mix on every new plan), and each day shows lunch and dinner as dots. Add meals as Meal plans with meal Lunch or Dinner, or use update_day lunch or dinner when a lodge or tour includes it. get_trip returns each day\'s balance; when planning, keep the trip varied: avoid more than 5 hours on the road in a day, 3 big adventure days in a row, or 4 busy days without real rest, and say so when a change would cause one.',
   'Choosing: every stay and booking can carry research so the travellers can make an informed choice: kind, a one-sentence why, up to 3 short pros and cons, rating with review count, a one-sentence summary of reviews, and for stays amenities and free cancellation. When you suggest or add an option, research it from the official site and review sites and fill these in, then add 3 to 6 photos with add_photos. Keep every phrase short and sourced.',
   'Documents: add_document stores a link, usually a Google Drive file shared with both travellers, and links it to the bookings, items or stays it belongs to, so it shows on those cards. Never store passport, licence or card numbers, or links to files of them.',
   'get_alerts lists what needs attention now and soon: bookings due, free cancellations ending, checklist dates and rough weather. get_weather has the forecast for the next 16 days and typical weather, from past years, after that: never present typical weather as a forecast.',
@@ -210,15 +219,19 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
   })
 
   server.registerTool('update_day', {
-    description: 'Set a day\'s title, where the night is spent, or its weather note.',
-    inputSchema: { trip_id: tripId, day: z.number().int().min(0), title: z.string().optional(), night_at: z.string().optional().describe('Stay ID, or Transit for a night in the air'), weather: z.string().optional() },
+    description: 'Set a day\'s title, where the night is spent, its weather note, or say that lunch or dinner is included somewhere (a lodge, a tour, a flight), so its meal dot shows as sorted. An empty string clears it.',
+    inputSchema: {
+      trip_id: tripId, day: z.number().int().min(0), title: z.string().optional(), night_at: z.string().optional().describe('Stay ID, or Transit for a night in the air'), weather: z.string().optional(),
+      lunch: z.string().max(80).optional().describe('Where lunch is included, like "Included on the canyon trip". Leave out when a meal plan covers it.'),
+      dinner: z.string().max(80).optional().describe('Where dinner is included, like "Included at Gibbston Valley Lodge"'),
+    },
     annotations: writes,
-  }, ({ trip_id, day, title, night_at, weather }) => {
+  }, ({ trip_id, day, title, night_at, weather, lunch, dinner }) => {
     const t = load(trip_id)
     if (!t) return noTrip(trip_id)
     const row = t.days.find((d) => d.day === day)
     if (!row) return fail(`Day ${day} is not in this trip.`)
-    return changed(row.id, update(trip_id, 'Days', row.id, clean({ Title: title, 'Night at': night_at, 'Weather note': weather })))
+    return changed(row.id, update(trip_id, 'Days', row.id, clean({ Title: title, 'Night at': night_at, 'Weather note': weather, Lunch: lunch, Dinner: dinner })))
   })
 
   server.registerTool('add_item', {
@@ -231,7 +244,11 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
     const row = t.days.find((d) => d.day === day)
     if (!row) return fail(`Day ${day} is not in this trip.`)
     if (!optional && a.status === 'Optional') return fail('status Optional puts it in the optional list. Set optional to true for that, or choose another status for the timeline.')
-    return text(add(trip_id, 'Itinerary', { Day: `Day ${day}`, Date: row.date, Kind: 'Activity', Status: 'No booking', Done: 'FALSE', ...itemCells(a), ...(optional ? { Status: 'Optional' } : {}) }))
+    const id = add(trip_id, 'Itinerary', { Day: `Day ${day}`, Date: row.date, Kind: 'Activity', Status: 'No booking', Done: 'FALSE', ...itemCells(a), ...(optional ? { Status: 'Optional' } : {}) })
+    // A plan without a mix still counts, by a guess from its kind; say so, so Claude can correct it.
+    const added = load(trip_id)?.items.find((i) => i.id === id)
+    const guess = added && !a.mix && a.kind !== 'Meal' ? mixOf(added) : null
+    return text(guess ? `${id}. No mix given, so it counts as ${guess}; set mix with update_item if that's wrong.` : id)
   })
 
   server.registerTool('update_item', {
@@ -547,7 +564,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
   // The escape hatch: any column of any row, checked against the format so the app can read it.
   const FIXED = new Set(['ID', 'Updated at', 'Updated by', 'Deleted', 'Photos'])
   const ENUM_FOR: Partial<Record<DataTab, Record<string, readonly string[]>>> = {
-    Itinerary: { Status: ENUMS.status, Energy: ENUMS.energy, Kind: ENUMS.kind, Slot: ENUMS.slot },
+    Itinerary: { Status: ENUMS.status, Energy: ENUMS.energy, Kind: ENUMS.kind, Slot: ENUMS.slot, Mix: ENUMS.mix, Meal: ENUMS.meal },
     Bookings: { Priority: ENUMS.priority, Kind: ENUMS.bookingKind },
     Stays: { Type: ENUMS.stayType, Pick: ENUMS.pick, Kind: ENUMS.stayKind },
     Wishlist: { Priority: ENUMS.wishPriority, 'In plan': ENUMS.inPlan },

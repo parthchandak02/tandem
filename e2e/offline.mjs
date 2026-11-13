@@ -36,6 +36,8 @@ let d = await api()
 check('online tick reached the database', row(d, 'it-0004').Done === 'TRUE')
 check('edit is stamped with the name picked on this phone', row(d, 'it-0004')['Updated by'] === 'Alex')
 
+// Let the first tick leave the phone's queue before cutting the network, so only the next one waits.
+await page.getByText(/to send/).waitFor({ state: 'hidden' })
 await ctx.setOffline(true)
 await page.reload()
 await page.getByRole('heading', { name: 'Temples and tofu' }).waitFor()
