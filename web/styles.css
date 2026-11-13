@@ -360,3 +360,18 @@ ul.shadow-card { border: var(--card-edge); }
 /* Plan: list and calendar swap with each plan moving to its new place, so the change is easy to follow. */
 ::view-transition-group(*) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* The expanded day: rows spaced by the clock. The line starts and ends at the circles, which sit
+   at the top of a tall row, and runs through the gaps between plans (dashed where a gap is folded). */
+.timeline-row.scaled:first-child .timeline-node::before { top: 1.75rem; }
+.timeline-row.scaled:last-child .timeline-node::before { bottom: calc(100% - 1.75rem); }
+.timeline-gap::before {
+  content: '';
+  position: absolute;
+  left: calc(4.375rem + 1.5rem - 1px);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.timeline-gap.folded::before { background: repeating-linear-gradient(var(--line) 0 4px, transparent 4px 8px); }

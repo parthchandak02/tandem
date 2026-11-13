@@ -66,9 +66,17 @@ export function rememberSearch(query: string) {
 }
 export const clearSearches = () => localStorage.removeItem('recentSearches')
 
-/** How the Plan tab draws a day: a list of cards, or a calendar sized by time. */
-export type PlanView = 'list' | 'calendar'
-export const planView = (): PlanView => (read<string>('planView', 'list') === 'calendar' ? 'calendar' : 'list')
-export const setPlanView = (v: PlanView) => {
-  try { write('planView', v) } catch { /* private mode: the choice lasts this visit only */ }
+/** How the Plan tab draws a day: expanded spaces plans by the clock, compact is the plain list. */
+export type CardStyle = 'expanded' | 'compact'
+const CARD_STYLE_EVENT = 'tandem:cardstyle'
+export const cardStyle = (): CardStyle => (read<string>('cardStyle', 'expanded') === 'compact' ? 'compact' : 'expanded')
+export const setCardStyle = (s: CardStyle) => {
+  try { write('cardStyle', s) } catch { /* private mode: the choice lasts this visit only */ }
+  window.dispatchEvent(new CustomEvent(CARD_STYLE_EVENT, { detail: s }))
+}
+/** Calls back when the card style is changed in the profile. */
+export const onCardStyle = (fn: (s: CardStyle) => void) => {
+  const listen = (e: Event) => fn((e as CustomEvent<CardStyle>).detail)
+  window.addEventListener(CARD_STYLE_EVENT, listen)
+  return () => window.removeEventListener(CARD_STYLE_EVENT, listen)
 }
