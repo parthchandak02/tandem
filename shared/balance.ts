@@ -18,6 +18,8 @@ export interface DayBalance {
   /** What each meal is: the meal plan's name, or the included note. */
   lunchNote: string
   dinnerNote: string
+  /** Meals sorted that day: every meal plan, plus meals the day notes say come with the stay. */
+  meals: number
 }
 
 const isMix = (v: string): v is Mix => (ENUMS.mix as readonly string[]).includes(v)
@@ -52,9 +54,11 @@ export function dayBalance(trip: Trip, day: Day): DayBalance {
   const minutes: Record<Mix, number> = { Travel: 0, Adventure: 0, Explore: 0, Relax: 0 }
   let estimated = false
   const meals: Record<'Lunch' | 'Dinner', string> = { Lunch: '', Dinner: '' }
+  let mealPlans = 0
   for (const item of dayItems(trip, day.day).filter(isActive)) {
     const meal = mealOf(trip, item)
     if (meal && !meals[meal]) meals[meal] = item.plan
+    if (meal || item.kind === 'Meal') mealPlans++
     const mix = mixOf(item)
     if (!mix) continue
     const s = itemStart(trip, item)
@@ -71,6 +75,8 @@ export function dayBalance(trip: Trip, day: Day): DayBalance {
     dinner: state(meals.Dinner, day.dinner),
     lunchNote: meals.Lunch || day.lunch,
     dinnerNote: meals.Dinner || day.dinner,
+    // An included meal counts once, and only when no plan already covers it.
+    meals: mealPlans + (!meals.Lunch && day.lunch ? 1 : 0) + (!meals.Dinner && day.dinner ? 1 : 0),
   }
 }
 
