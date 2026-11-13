@@ -1,5 +1,5 @@
 // Everything still to sort out, one list at a time: stays, bookings, checklist, ideas and flights.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
@@ -378,6 +378,10 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
     { label: 'Ideas', href: 'Ideas', count: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length, on: segment === 'Ideas' },
   ]
   const extra = { Docs: 'Documents', Checks: 'Plan checks', Deleted: 'Deleted' } as const
+  // The chosen chip may sit past the edge on a phone, so bring it into view.
+  useEffect(() => {
+    document.querySelector('nav[aria-label="Categories"] [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [segment])
   const pill = (on: boolean) => `press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`
   return (
     <main className="pt-safe scroller h-full">
