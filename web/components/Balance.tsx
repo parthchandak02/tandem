@@ -77,3 +77,24 @@ export function TripChart({ days, current, onDay }: { days: DayBalance[]; curren
     </div>
   )
 }
+
+/** One day's hours as a small column, sitting right above that day's button in the strip. */
+export function DayColumn({ b }: { b: DayBalance }) {
+  const max = 14 * 60
+  const total = ENUMS.mix.reduce((n, m) => n + b.minutes[m], 0)
+  return (
+    <span className="relative flex h-8 w-7 flex-col justify-end overflow-hidden rounded-[3px]" aria-hidden="true">
+      {total > 0 ? [...ENUMS.mix].reverse().filter((m) => b.minutes[m]).map((m) => <span key={m} className="block w-full shrink-0 first:rounded-t-[3px]" style={{ height: `${(100 * b.minutes[m]) / max}%`, background: MIX_COLOR[m] }} />) : <span className="block h-[2px] w-full bg-line" />}
+      {total > max && <span className="absolute inset-x-0 top-0 h-1.5 bg-[repeating-linear-gradient(135deg,var(--paper)_0_3px,transparent_3px_6px)]" />}
+    </span>
+  )
+}
+
+/** The four colours, once, under the day strip. */
+export function MixKey() {
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+      {ENUMS.mix.map((m) => <span key={m} className="inline-flex items-center gap-1"><span className="size-2.5 rounded-[2px]" style={{ background: MIX_COLOR[m] }} />{m}</span>)}
+    </span>
+  )
+}
