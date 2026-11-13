@@ -2,6 +2,9 @@
 // plan it is, and the title. The circle says what the plan is; a small badge in its corner says
 // where it stands: a green tick is booked, an orange ring with ! is still to book, no badge needs
 // nothing, a dashed circle is optional, and a blue circle with a tick is done. The map uses the same.
+import { LABEL_GAP, MIN_ROW, span, type RowScale } from '../../shared/scale'
+import { mixOf } from '../../shared/balance'
+import { MIX_COLOR } from './Balance'
 import { Stars } from './Rating'
 import { VIEW } from '../lib/view'
 import { useState, type ReactNode } from 'react'
@@ -81,21 +84,39 @@ function When({ item, zone }: { item: Item; zone?: string }) {
   )
 }
 
-export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed }: { trip: Trip; item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode; fixed?: boolean }) {
+export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed, scale }: { trip: Trip; item: Item; zone?: string; onOpen: () => void; onTick: () => void; showStatus?: boolean; handle?: ReactNode; fixed?: boolean; scale?: RowScale }) {
   const quiet = item.done || item.kind === 'Alternative'
-  return (
-    <li data-fixed={fixed ? 'true' : undefined} className="drag-row timeline-row relative flex items-stretch">
-      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 flex-col items-end justify-center py-2 pr-1 pl-1 text-right">
+  const mix = mixOf(item)
+  const body = (
+    <>
+      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className={`flex w-[4.375rem] shrink-0 flex-col items-end py-2 pr-1 pl-1 text-right ${scale ? 'justify-start pt-3' : 'justify-center'}`}>
         <When item={item} zone={zone} />
       </button>
-      <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
+      <div className={`timeline-node relative flex w-12 shrink-0 justify-center ${scale ? 'items-start pt-2' : 'items-center'}`}>
+        {/* While a plan lasts, a band in its colour runs down the line. */}
+        {scale && scale.height > MIN_ROW && <span aria-hidden="true" className="absolute top-8 bottom-2 left-1/2 w-2 -translate-x-1/2 rounded-full opacity-55" style={{ background: mix ? MIX_COLOR[mix] : 'var(--line)' }} />}
         <Node trip={trip} item={item} onTick={onTick} />
       </div>
-      <button onClick={onOpen} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
+      <button onClick={onOpen} className={`press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left ${scale ? 'self-start pt-2.5' : ''}`}>
         <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''}`}>{item.plan}</span>
         {item.rating ? <span className="flex items-center gap-1.5"><Stars value={item.rating} />{item.review && <span className="truncate text-[13px] text-muted">{item.review}</span>}</span> : item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
       {handle}
+    </>
+  )
+  // The same transition name in both card styles, so switching moves each plan to its new place.
+  const name = { viewTransitionName: `plan-${item.id}` }
+  if (!scale) {
+    return <li data-fixed={fixed ? 'true' : undefined} style={name} className="drag-row timeline-row relative flex items-stretch">{body}</li>
+  }
+  return (
+    <li data-fixed={fixed ? 'true' : undefined} style={name} className="drag-row timeline-row scaled relative">
+      {scale.gapPx > 0 && (
+        <div className={`timeline-gap relative flex items-center ${scale.folded ? 'folded' : ''}`} style={{ height: scale.gapPx }}>
+          {scale.freeBefore >= LABEL_GAP && <span className="ml-[calc(4.375rem+3rem)] rounded-full border-[1.5px] border-dashed border-line bg-paper px-2.5 text-[12px] leading-[18px] font-bold text-muted">{span(scale.freeBefore)} free</span>}
+        </div>
+      )}
+      <div className="flex items-stretch" style={{ minHeight: scale.height }}>{body}</div>
     </li>
   )
 }

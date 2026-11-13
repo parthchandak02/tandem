@@ -8,9 +8,9 @@ import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
 import { DayBalanceBar, DayColumn, MealDots, MixKey } from '../components/Balance'
-import { DayCalendar } from '../components/DayCalendar'
 import { Icon } from '../components/Icon'
-import { planView, setPlanView, type PlanView } from '../lib/prefs'
+import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
+import { scaleDay } from '../../shared/scale'
 import { flushSync } from 'react-dom'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
@@ -55,10 +55,10 @@ export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, view, onOpen, onTick, onAdd, onOrder, onPlanIn }: {
+function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn }: {
   trip: TripData
   day: Day
-  view: PlanView
+  style: CardStyle
   onOrder: (items: Item[]) => void
   onOpen: (id: string, day: number) => void
   onTick: (item: Item) => void
@@ -69,6 +69,7 @@ function DayPage({ trip, day, view, onOpen, onTick, onAdd, onOrder, onPlanIn }: 
   const done = items.filter((i) => i.done)
   const left = items.filter((i) => !i.done)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
+  const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       <div className="relative mb-2 flex h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
@@ -83,10 +84,8 @@ function DayPage({ trip, day, view, onOpen, onTick, onAdd, onOrder, onPlanIn }: 
         </div>
       </div>
       <DayBalanceBar b={dayBalance(trip, day)} />
-      {view === 'calendar' && items.length > 0 ? (
-        <DayCalendar trip={trip} day={day} items={items} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />
-      ) : items.length > 0 ? (
-        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
+      {items.length > 0 ? (
+        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (
         <>
           <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
@@ -117,16 +116,14 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
   const balance = useMemo(() => tripBalance(trip), [trip])
-  const [view, setView] = useState<PlanView>(planView)
-  // Each plan has the same transition name in both views, so the browser moves it to its new place.
-  const pickView = (v: PlanView) => {
-    if (v === view) return
-    setPlanView(v)
-    const swap = () => flushSync(() => setView(v))
+  const [style, setStyle] = useState<CardStyle>(cardStyle)
+  // Each plan keeps its transition name in both styles, so the browser moves it to its new place.
+  useEffect(() => onCardStyle((next) => {
+    const swap = () => flushSync(() => setStyle(next))
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
     if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(swap)
     else swap()
-  }
+  }), [])
   const [open, setOpen] = useState<{ id: string; day: number } | null>(null)
   // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
@@ -200,14 +197,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         })}
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2 @min-[600px]:px-5">
-        {view === 'calendar' ? <p className="text-[12px] font-semibold text-muted"><MixKey /></p> : <TimelineKey />}
-        <div role="group" aria-label="Show days as" className="flex rounded-full bg-card p-0.5 text-[12px] font-bold">
-          {(['list', 'calendar'] as const).map((v) => (
-            <button key={v} onClick={() => pickView(v)} aria-pressed={view === v} className={`press flex min-h-9 items-center gap-1 rounded-full px-3 ${view === v ? 'bg-teal text-on-teal' : 'text-muted'}`}>
-              <Icon name={v === 'list' ? 'todo' : 'calendar'} size={14} />{v === 'list' ? 'List' : 'Calendar'}
-            </button>
-          ))}
-        </div>
+        <TimelineKey />
+        {style === 'expanded' && <p className="text-[12px] font-semibold text-muted"><MixKey /></p>}
       </div>
       <div
         ref={pager}
@@ -219,7 +210,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d) => (
-          <DayPage key={d.id} trip={trip} day={d} view={view} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} />
         ))}
       </div>
       {open && (

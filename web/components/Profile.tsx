@@ -5,7 +5,7 @@ import type { Trip } from '../../shared/trip'
 import type { TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
-import { rememberMap, setRememberMap } from '../lib/prefs'
+import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
 import { usePeople } from '../lib/people'
 import { blankPerson, type Person } from '../../shared/people'
 import { Icon } from './Icon'
@@ -87,6 +87,7 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
   const [map, setMap] = useState<MapState | null>(null)
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
+  const [cards, setCards] = useState(cardStyle)
   const [people, savePerson] = usePeople()
   useEffect(() => void mapState().then(setMap), [])
   const go = (hash: string) => {
@@ -140,6 +141,11 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
             {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={`press min-h-10 rounded-lg text-sm font-bold ${value === getTheme() ? 'bg-teal text-on-teal' : 'text-muted'}`}>{name}</button>)}
           </div>
           <p className="mt-2 text-sm text-muted">Auto follows this device.</p>
+          <p className="mt-3 text-sm text-muted">Plan cards</p>
+          <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
+            {(['expanded', 'compact'] as const).map((s) => <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`press min-h-10 rounded-lg text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>{s === 'expanded' ? 'Expanded' : 'Compact'}</button>)}
+          </div>
+          <p className="mt-1 text-sm text-muted">Expanded spaces plans by the clock.</p>
           <p className="mt-3 text-sm text-muted">Temperature</p>
           <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
             {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-10 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}
