@@ -1,5 +1,6 @@
 // The trip's weather, as the Mac mini last fetched it. Kept on the phone for no signal. The phone
 // asks at most every few hours and the answer is usually "no change", so it costs next to nothing.
+import { api } from './view'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { TempUnit, TripWeather } from '../../shared/weather'
 
@@ -25,7 +26,7 @@ export function useWeather(tripId: string): { weather: TripWeather | null; loadi
       if (saved && Date.now() - last < ASK_EVERY_MS) return
       setLoading(!saved)
       try {
-        const res = await fetch(`/api/trips/${tripId}/weather`, { headers: saved ? { 'If-None-Match': `"${saved.fetchedAt}"` } : {}, credentials: 'same-origin' })
+        const res = await fetch(api(`/api/trips/${tripId}/weather`), { headers: saved ? { 'If-None-Match': `"${saved.fetchedAt}"` } : {}, credentials: 'same-origin' })
         localStorage.setItem(`${key(tripId)}:asked`, String(Date.now()))
         if (res.ok && !stop) {
           const w = (await res.json()) as TripWeather

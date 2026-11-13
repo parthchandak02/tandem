@@ -1,4 +1,5 @@
 // Everything to show at a counter, kept on the phone so it works with no signal.
+import { VIEW } from '../lib/view'
 import { useState } from 'react'
 import type { Booking, Trip, TripDocument } from '../../shared/trip'
 import { docsFor } from '../../shared/documents'
@@ -8,6 +9,8 @@ import { Icon } from '../components/Icon'
 
 function Code({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
+  // The view-only copy has the code masked, so there is nothing to copy.
+  if (VIEW) return <p className="mt-1 min-h-11 font-mono text-xl font-medium text-muted">{value}</p>
   return (
     <button
       onClick={() => {
@@ -32,6 +35,7 @@ function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pas
       <p className="mt-0.5 text-[15px] font-medium text-muted">{[pass.whenLabel, pass.detail].filter(Boolean).join(', ')}</p>
       {pass.confirmation ? <Code value={pass.confirmation} /> : (
         <input
+          data-edit
           aria-label={`Confirmation for ${pass.title}`}
           placeholder="Add confirmation"
           autoComplete="off"
@@ -41,7 +45,7 @@ function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pas
       )}
       {docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={onDoc} /></div>}
       {pass.link && <a href={pass.link} target="_blank" rel="noreferrer" className="press mt-2 flex min-h-9 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="link" size={18} />Open booking</a>}
-      {booking?.booked && <button onClick={() => onBooked(booking)} className="press mt-1 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="undo" size={18} />Undo booking</button>}
+      {booking?.booked && <button data-edit onClick={() => onBooked(booking)} className="press mt-1 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="undo" size={18} />Undo booking</button>}
     </article>
   )
 }
@@ -57,13 +61,13 @@ export function Wallet({ trip, onConfirm, onDoc, onAddDoc, onBooked }: { trip: T
       <div className="px-(--gutter) pb-28 md:pb-6">
         <header className="pt-3 pb-3">
           <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Wallet</h1>
-          <p className="font-hand mt-0.5 text-teal">{booked} of {all.length} booked, all saved for no signal</p>
+          <p className="font-hand mt-0.5 text-teal">{booked} of {all.length} booked{VIEW ? '' : ', all saved for no signal'}</p>
         </header>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} booking={trip.bookings.find((b) => b.id === p.bookingId)} onConfirm={onConfirm} onDoc={onDoc} onBooked={onBooked} />)}
         </div>
         <section aria-label="Documents" className="mt-5 max-w-3xl">
-          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button onClick={onAddDoc} className="press min-h-11 px-1 font-bold">Add</button></h2>
+          <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button data-edit onClick={onAddDoc} className="press min-h-11 px-1 font-bold">Add</button></h2>
           {others.length ? <div className="shadow-card rounded-card bg-card p-3"><DocLinks docs={others} onOpen={onDoc} /></div> : (
             <p className="rounded-card bg-card px-4 py-3 text-sm leading-snug text-muted">{trip.documents.length ? 'Every document is on its ticket above.' : 'Insurance, visas and anything else worth having at a counter. Add a Google Drive link or upload a PDF.'}</p>
           )}

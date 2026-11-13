@@ -1,4 +1,5 @@
 // The phone's own copy of a trip. Screens read from here, never from the network.
+import { VIEW } from './view'
 import Dexie, { type Table } from 'dexie'
 import type { Change } from '../../shared/changes'
 import type { TripDoc } from '../../shared/doc'
@@ -27,7 +28,9 @@ class TandemDb extends Dexie {
   lines!: Table<StoredLines, string>
 
   constructor() {
-    super('tandem')
+    // The view-only copy keeps its own store, so opening /view on a traveller's phone never
+    // replaces their full copy of the trip with the redacted one.
+    super(VIEW ? 'tandem-view' : 'tandem')
     this.version(1).stores({ docs: 'tripId', outbox: 'id, at', conflicts: 'id', prefs: 'key' })
     this.version(2).stores({ lines: 'tripId' })
   }

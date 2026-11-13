@@ -1,6 +1,7 @@
 // One option to choose: a stay or a booking, as a photo card. Photos swipe sideways; the icon says
 // what kind of thing it is, the small logo where it gets booked. Facts are chips, pros and cons are
 // short lines, and the reviews are one sentence, so two options can be compared at a glance.
+import { api, VIEW } from '../lib/view'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Research } from '../../shared/trip'
 import { Icon } from './Icon'
@@ -37,6 +38,8 @@ function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowI
   // Only asks Google when nothing is saved, and only once the card is on screen.
   useEffect(() => {
     if (saved.length || google || !box.current) return
+    // Live Google photos cost a paid lookup each time, so the view-only copy shows saved ones only.
+    if (VIEW) return setGoogle([])
     const seen = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return
       seen.disconnect()
@@ -119,7 +122,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
           <h3 className="min-w-0 flex-1 text-[17px] leading-snug font-extrabold">{name}</h3>
           {site && logo && (
             <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-white">
-              <img src={`/api/logo/${site.host}`} alt="" width={18} height={18} onError={() => setLogo(false)} />
+              <img src={api(`/api/logo/${site.host}`)} alt="" width={18} height={18} onError={() => setLogo(false)} />
             </a>
           )}
         </div>

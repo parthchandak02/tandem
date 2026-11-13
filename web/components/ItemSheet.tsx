@@ -1,5 +1,6 @@
 // Slides up from any item, with the day's items as a deck of cards. Swipe a card away to move on;
 // on the trip, a swipe right also finishes it. Swipe down on the handle, Escape or the backdrop closes.
+import { VIEW } from '../lib/view'
 import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
@@ -54,7 +55,7 @@ function PlaceField({ trip, item, places }: { trip: Trip; item: Item; places?: P
     if (!raw.trim()) return
     let link = raw.trim()
     try {
-      if (SHORT_LINK_HOSTS.includes(new URL(link).hostname)) {
+      if (!VIEW && SHORT_LINK_HOSTS.includes(new URL(link).hostname)) {
         const res = await fetch(`/api/resolve-link?url=${encodeURIComponent(link)}`)
         link = res.ok ? ((await res.json()) as { url: string }).url : ''
       }
@@ -128,7 +129,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
         <p className="text-sm font-semibold text-muted">
           {dayLabel(itemDate(trip, item))}, {whenLabel(item, trip.timeZone)}
         </p>
-        <button onClick={() => setEditing(!editing)} className="press -mt-2.5 min-h-11 px-1 text-sm font-bold text-teal">
+        <button data-edit onClick={() => setEditing(!editing)} className="press -mt-2.5 min-h-11 px-1 text-sm font-bold text-teal">
           {editing ? 'Done editing' : 'Edit'}
         </button>
       </div>
@@ -154,7 +155,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
             <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">
               <p className="font-hand text-xl leading-none text-teal">Plan B</p>
               <p className="mt-1 text-[15px] font-medium">{item.planB}</p>
-              <button onClick={() => onSwap(item)} className="press mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-teal">
+              <button data-edit onClick={() => onSwap(item)} className="press mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-teal">
                 <Icon name="swap" size={18} /> Swap to Plan B
               </button>
             </div>
@@ -166,7 +167,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
         </>
       )}
 
-      <button onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-hot font-bold text-white">
+      <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-hot font-bold text-white">
         {item.done ? 'Mark not done' : 'Mark done'}
       </button>
       {item.updatedBy && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
@@ -174,7 +175,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
   )
 }
 
-export function ItemSheet({ trip, items, startId, completes = false, onClose, onTick, onEdit, onSwap, places }: {
+export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places }: {
   trip: Trip
   items: Item[]
   startId: string
@@ -186,6 +187,8 @@ export function ItemSheet({ trip, items, startId, completes = false, onClose, on
   onSwap: (item: Item) => void
   places?: PlaceActions
 }) {
+  // Swiping a card done is an edit, so the view-only copy only browses.
+  const completes = canComplete && !VIEW
   const sheet = useRef<HTMLDivElement>(null)
   const swiper = useRef<SwipeHandle>(null)
   const startY = useRef(0)

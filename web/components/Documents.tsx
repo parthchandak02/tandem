@@ -26,7 +26,7 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
         <div className="flex flex-wrap gap-2">
           <a href={href} target="_blank" rel="noreferrer" className={`${small} border-teal bg-teal text-on-teal`}><Icon name="link" size={16} />Open</a>
           {doc.link && <button onClick={() => { void navigator.clipboard?.writeText(doc.link); setCopied(true) }} className={small}><Icon name="copy" size={16} />{copied ? 'Copied' : 'Copy link'}</button>}
-          {onDelete && <button onClick={() => { onDelete(doc); onClose() }} className={`${small} ml-auto text-muted`}>Delete</button>}
+          {onDelete && <button data-edit onClick={() => { onDelete(doc); onClose() }} className={`${small} ml-auto text-muted`}>Delete</button>}
         </div>
       }
     >
@@ -147,7 +147,7 @@ export function DocList({ trip, onOpen, onAdd }: { trip: Trip; onOpen: (d: TripD
   const owner = (d: TripDocument) => d.linkedTo.map((id) => trip.bookings.find((b) => b.id === id)?.what ?? trip.checklist.find((c) => c.id === id)?.task ?? trip.items.find((i) => i.id === id)?.plan).filter(Boolean).join(', ')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
-      <button onClick={onAdd} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
+      <button data-edit onClick={onAdd} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
       {!trip.documents.length && (
         <div className="rounded-card bg-card px-4 py-3 lg:col-span-2">
           <p className="text-lg font-extrabold">Confirmations, tickets, insurance</p>

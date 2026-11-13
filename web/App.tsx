@@ -1,3 +1,4 @@
+import { VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
@@ -51,6 +52,19 @@ const segmentFromHash = (): Segment => {
 }
 
 /** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */
+const VIEWER = 'Viewer'
+
+/** What the view-only copy shows in place of a private screen, so people know it exists. */
+function Private({ title }: { title: string }) {
+  return (
+    <main className="pt-safe flex h-full flex-col items-center justify-center gap-2 px-(--gutter) text-center">
+      <span className="flex size-14 items-center justify-center rounded-full border-2 border-dashed border-muted text-muted"><Icon name="money" size={26} /></span>
+      <h1 className="font-display text-2xl font-extrabold">{title}</h1>
+      <p className="font-medium text-muted">Private in the view-only copy</p>
+    </main>
+  )
+}
+
 function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts, mode, onMode }: { queued: number; onUpdate: (() => void) | null; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void }) {
   const net = useNet()
   const style = 'glass-crisp flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
@@ -65,7 +79,8 @@ function StatusBar({ queued, onUpdate, onSearch, alerts, onAlerts, mode, onMode 
       <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
         {note}
         <ModeSwitch mode={mode} onMode={onMode} />
-        <button onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
+        {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
+        <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={16} />
           {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
@@ -166,7 +181,9 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    void getPref('who').then(setWho)
+    // Viewers aren't one of the travellers, so they skip choosing a name.
+    if (VIEW) setWho(VIEWER)
+    else void getPref('who').then(setWho)
     void getPref('mode').then((m) => setChosen((m as Mode) || null))
     void pickTrip().then(setTripId)
     void listTrips().then(setTrips)
@@ -213,12 +230,12 @@ export function App() {
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
-    if (who) void refreshSubscription(who)
+    if (who && !VIEW) void refreshSubscription(who)
   }, [who])
 
   // Welcome, once per device, after choosing who's on this phone.
   useEffect(() => {
-    if (who && trip?.travellers.includes(who) && !seenIntro()) setIntro(true)
+    if (!VIEW && who && trip?.travellers.includes(who) && !seenIntro()) setIntro(true)
   }, [who, trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Uploaded documents are fetched once while there's signal, so they open with none.
@@ -248,7 +265,7 @@ export function App() {
       </main>
     )
   }
-  if (!who || !trip.travellers.includes(who)) {
+  if (!who || (!VIEW && !trip.travellers.includes(who))) {
     return (
       <WhoPicker
         names={trip.travellers}
@@ -444,7 +461,7 @@ export function App() {
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
-        <button onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
+        <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
@@ -478,7 +495,8 @@ export function App() {
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
-          {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
+          {t === 'Money' && VIEW && <Private title="Money" />}
+          {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}
@@ -498,7 +516,7 @@ export function App() {
             </li>
           ))}
           <li className="flex-1 md:mt-auto md:flex-none md:pb-2">
-            <button onClick={() => setProfile(true)} aria-label="Profile" className="press flex h-[54px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-muted md:h-14">
+            <button data-edit onClick={() => setProfile(true)} aria-label="Profile" className="press flex h-[54px] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-muted md:h-14">
               <span className="flex size-[23px] items-center justify-center rounded-full border-2 border-current text-[11px] font-extrabold">{who.slice(0, 1)}</span>
               {who}
             </button>

@@ -339,3 +339,7 @@ ul.shadow-card { border: var(--card-edge); }
   100% { box-shadow: 0 0 0 3px transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .found { animation: none; box-shadow: 0 0 0 3px var(--sun); } }
+
+/* The view-only copy at /view hides every control that changes the trip. The server refuses
+   changes there anyway; this keeps viewers from seeing buttons that do nothing. */
+.view-only [data-edit] { display: none !important; }

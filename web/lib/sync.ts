@@ -1,4 +1,5 @@
 // Moves changes between the phone and the server. Nothing here blocks the UI.
+import { api, VIEW } from './view'
 import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/changes'
 import type { Row } from '../../shared/doc'
 import type { DataTab } from '../../shared/format'
@@ -23,7 +24,7 @@ export const onNetState = (fn: () => void) => {
 
 async function call(path: string, init?: RequestInit): Promise<Response | null> {
   try {
-    const res = await fetch(path, { ...init, cache: 'no-store', credentials: 'same-origin' })
+    const res = await fetch(api(path), { ...init, cache: 'no-store', credentials: 'same-origin' })
     // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
     setState(res.status === 401 ? 'password' : 'online')
     return res.status === 401 ? null : res
@@ -130,6 +131,8 @@ export async function flush(tripId: string): Promise<void> {
 }
 
 async function queue(change: Change) {
+  // Nothing is ever changed from the view-only copy; the server would refuse it anyway.
+  if (VIEW) return
   await db.outbox.put(change)
   void flush(change.tripId)
 }
