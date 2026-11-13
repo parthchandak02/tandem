@@ -47,15 +47,17 @@ export function DayBalanceBar({ b }: { b: DayBalance }) {
 
 /** Every day as a column of hours, with its meal dots under it. Tap a column to go to that day. */
 export function TripChart({ days, current, onDay }: { days: DayBalance[]; current?: number; onDay: (i: number) => void }) {
-  const max = Math.max(12 * 60, ...days.map((b) => ENUMS.mix.reduce((n, m) => n + b.minutes[m], 0)))
+  // Capped at 14 hours, so one long-haul flying day doesn't flatten every other day. Taller days run off the top.
+  const max = 14 * 60
   return (
     <div className="grid gap-1">
       <div className="flex items-end gap-[3px]" style={{ height: 64 }} role="list" aria-label="Hours each day">
         {days.map((b, i) => {
           const total = ENUMS.mix.reduce((n, m) => n + b.minutes[m], 0)
           return (
-            <button key={b.day} role="listitem" onClick={() => onDay(i)} aria-label={`Day ${b.day}: ${ENUMS.mix.filter((m) => b.minutes[m]).map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ') || 'nothing timed'}`} className={`press flex h-full min-w-0 flex-1 flex-col justify-end rounded-[3px] ${i === current ? 'bg-sun/20' : ''}`}>
-              {total > 0 ? [...ENUMS.mix].reverse().filter((m) => b.minutes[m]).map((m) => <span key={m} className="block w-full first:rounded-t-[3px]" style={{ height: `${(100 * b.minutes[m]) / max}%`, background: MIX_COLOR[m] }} />) : <span className="block h-[2px] w-full bg-line" />}
+            <button key={b.day} role="listitem" onClick={() => onDay(i)} aria-current={i === current ? 'true' : undefined} aria-label={`Day ${b.day}: ${ENUMS.mix.filter((m) => b.minutes[m]).map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ') || 'nothing timed'}`} className="press relative flex h-full min-w-0 flex-1 flex-col justify-end overflow-hidden rounded-[3px]">
+              {total > 0 ? [...ENUMS.mix].reverse().filter((m) => b.minutes[m]).map((m) => <span key={m} className="block w-full shrink-0 first:rounded-t-[3px]" style={{ height: `${(100 * b.minutes[m]) / max}%`, background: MIX_COLOR[m] }} />) : <span className="block h-[2px] w-full bg-line" />}
+              {total > max && <span className="absolute inset-x-0 top-0 h-1.5 bg-[repeating-linear-gradient(135deg,var(--paper)_0_3px,transparent_3px_6px)]" aria-hidden="true" />}
             </button>
           )
         })}
@@ -63,7 +65,7 @@ export function TripChart({ days, current, onDay }: { days: DayBalance[]; curren
       <div className="flex gap-[3px]">
         {days.map((b, i) => (
           <span key={b.day} className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 text-[10px] font-bold tabular-nums ${i === current ? 'text-ink' : 'text-muted'}`}>
-            {b.day}
+            <span className={i === current ? 'rounded-full bg-sun px-1 text-on-teal' : ''}>{b.day}</span>
             <MealDots b={b} size={6} />
           </span>
         ))}
