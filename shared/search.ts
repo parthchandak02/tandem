@@ -1,6 +1,7 @@
 // Finds anything in a trip. Every word typed must appear somewhere in a row. Accents don't matter
 // ("kaikoura" finds Kaikōura), a small typo still matches ("kaikora"), and rows whose title
 // matches come before rows that only mention the words in their notes.
+import { bookingTarget } from './booking'
 import { dayLabel } from './time'
 import type { Item, Trip, TripDocument } from './trip'
 
@@ -149,7 +150,7 @@ function rows(trip: Trip): Row[] {
   }
   for (const b of trip.bookings) {
     const r = b.research
-    out.push({ key: b.id, group: 'Bookings', title: b.what, kind: b.kind, note: b.booked ? 'Booked' : 'Not booked yet', more: [b.terms, b.confirmation, b.kind, b.why, b.forWhen, b.bookedBy, r.reviews], pros: r.pros, cons: r.cons, target: { to: 'row', hash: 'Lists/Bookings', rowId: b.id } })
+    out.push({ key: b.id, group: 'Bookings', title: b.what, kind: b.kind, note: b.booked ? 'Booked' : 'Not booked yet', more: [b.terms, b.confirmation, b.kind, b.why, b.forWhen, b.bookedBy, r.reviews], pros: r.pros, cons: r.cons, target: { to: 'row', ...bookingTarget(trip, b) } })
   }
   for (const f of trip.flights) {
     const ref = f.confirmation || booking(f.bookingId)?.confirmation

@@ -106,6 +106,19 @@ export function bookingGroup(trip: Trip, b: Booking): BookingGroup {
   return 'Activities'
 }
 
+/** The short name of each group, used for the category chips on To book and in page addresses. */
+export const GROUP_CHIP = { 'Visas and insurance': 'Visas', Flights: 'Flights', Stays: 'Stays', Car: 'Car', Activities: 'Activities', Dining: 'Dining' } as const satisfies Record<BookingGroup, string>
+export type Category = (typeof GROUP_CHIP)[BookingGroup]
+export const CATEGORIES = BOOKING_GROUPS.map((g) => GROUP_CHIP[g])
+export const groupOfChip = (c: Category) => BOOKING_GROUPS.find((g) => GROUP_CHIP[g] === c)!
+
+/** Where a booking shows: a booking for a stay lives on that stay's card, the rest in their category. */
+export function bookingTarget(trip: Trip, b: Booking): { hash: string; rowId: string } {
+  const stay = trip.stays.find((s) => s.bookingId === b.id)
+  if (stay) return { hash: 'Lists/Stays', rowId: stay.id }
+  return { hash: `Lists/${GROUP_CHIP[bookingGroup(trip, b)]}`, rowId: b.id }
+}
+
 /** Bookings by group, each still to book first by deadline, then the booked ones. Empty groups are left out. */
 export function groupedBookings(trip: Trip): { group: BookingGroup; bookings: Booking[]; booked: number }[] {
   const by = (a: Booking, b: Booking) => Number(a.booked) - Number(b.booked) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')

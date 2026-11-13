@@ -6,6 +6,7 @@ import { ALERT_KINDS, type AlertKind } from '../../shared/notify'
 import { blankPerson, type Person } from '../../shared/people'
 import { clock, dayLabel, localDate } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
+import { validate } from '../../shared/validate'
 import { pushState, sendTest, turnOff, turnOn, type PushState } from '../lib/push'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
@@ -107,6 +108,7 @@ export function AlertsSheet({ trip, who, people, onSave, opts, onClose }: { trip
     location.hash = a.url.slice(1)
     onClose()
   }
+  const checks = validate(trip, localDate(opts.now, trip.timeZone)).length
   const z = zone()
   const when = (a: Alert) => {
     const d = localDate(a.at, z)
@@ -127,6 +129,12 @@ export function AlertsSheet({ trip, who, people, onSave, opts, onClose }: { trip
             <h3 className="font-hand mb-1 px-1 text-teal">Coming up this week</h3>
             <ul className="shadow-card rounded-card bg-card">{soon.map((a) => <Row key={a.key} alert={a} when={when(a)} onGo={go} />)}</ul>
           </section>
+        )}
+        {checks > 0 && (
+          <button onClick={() => { location.hash = 'Lists/Checks'; onClose() }} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-card px-4 text-left">
+            <span><span className="block font-bold">{checks} plan check{checks === 1 ? '' : 's'}</span><span className="block text-sm text-muted">Clashes, gaps and missing details</span></span>
+            <Icon name="arrow" size={20} />
+          </button>
         )}
         <section aria-label="This phone">
           <h3 className="font-hand mb-1 px-1 text-teal">This phone</h3>
