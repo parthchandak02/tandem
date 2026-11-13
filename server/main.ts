@@ -59,7 +59,7 @@ if (process.env.TANDEM_JOBS !== 'off') {
 // while the app and its API stay behind it. VIEW_PORT=off turns it off.
 if (process.env.VIEW_PORT !== 'off') {
   const view = createView({ store, lines, weather, dataDir, logosDir: path.join(dataDir, 'photos', 'logos') })
-  const viewPort = Number(process.env.VIEW_PORT ?? 8792)
+  const viewPort = Number(process.env.VIEW_PORT ?? 8799)
   serve({ fetch: view.fetch, port: viewPort, hostname: '127.0.0.1' }, () => console.log(`view-only on 127.0.0.1:${viewPort}`))
 }
 
