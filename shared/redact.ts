@@ -59,7 +59,7 @@ export function redactDoc(doc: TripDoc, extraSecrets: string[] = []): TripDoc {
   const sleepPlaces = new Set(t.Stays.map((r) => r['Place ID']).filter(Boolean))
   const tabs = {
     ...t,
-    Itinerary: t.Itinerary.map((r) => ({ ...r, 'Cost per person': '', 'Cost total': '', Link: bareLink(r.Link ?? '') })),
+    Itinerary: t.Itinerary.map((r) => ({ ...r, 'Cost per person': '', 'Cost total': '', Link: bareLink(r.Link ?? ''), Review: '' })),
     Bookings: t.Bookings.map((r) => ({ ...r, Confirmation: masked(r.Confirmation), 'Cost total': '', Link: bareLink(r.Link ?? '') })),
     Stays: t.Stays.map((r) => ({ ...r, Address: '', 'Price per night': '', Total: '', Link: bareLink(r.Link ?? '') })),
     Flights: t.Flights.map((r) => ({ ...r, Confirmation: masked(r.Confirmation), Seat: masked(r.Seat, SEAT_MASK) })),

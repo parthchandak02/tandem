@@ -50,6 +50,10 @@ export interface Item extends Audit {
   mix: string
   /** Lunch or Dinner on a meal plan; empty means work it out from the time. */
   meal: string
+  /** How it was, 1 to 5, once done; null until someone rates it. */
+  rating: number | null
+  /** A line about how it was, in the travellers' words. */
+  review: string
 }
 export interface Booking extends Audit {
   id: string
@@ -210,6 +214,11 @@ export interface Trip {
 }
 
 const gone = (r: Row) => toBool(r.Deleted)
+/** A rating from 1 to 5, or null for anything else. */
+const stars = (s: string | undefined) => {
+  const n = toNumber(s ?? '')
+  return n !== null && n >= 1 && n <= 5 ? Math.round(n) : null
+}
 const live = (r: Row) => !gone(r)
 const phrases = (s: string | undefined) => (s ?? '').split('|').map((x) => x.trim()).filter(Boolean)
 const research = (r: Row): Research => ({
@@ -291,6 +300,8 @@ export function parseTrip(doc: TripDoc): Trip {
       order: toNumber(r.Order),
       mix: r.Mix ?? '',
       meal: r.Meal ?? '',
+      rating: stars(r.Rating),
+      review: r.Review ?? '',
     })),
     bookings: t.Bookings.filter(live).map((r) => ({
       ...audit(r),
