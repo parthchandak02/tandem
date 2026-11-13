@@ -184,7 +184,9 @@ await header.getByRole('button', { name: 'Back to today' }).click()
 await trip.getByRole('button', { name: 'Profile' }).first().click()
 await trip.getByRole('button', { name: '°C' }).click()
 await trip.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
-check('temperatures switch to Celsius', await trip.getByText(/20° \/ 11°/).first().isVisible())
+await trip.waitForTimeout(400)
+const temps = (await header.textContent()) ?? ''
+check('temperatures switch to Celsius', /20°\s*\/\s*11°/.test(temps), temps)
 
 // Wallet shows documents on their tickets.
 await trip.goto(`${base}/?now=2027-04-12T00:00:00Z#Wallet`)
