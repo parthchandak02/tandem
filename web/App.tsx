@@ -46,7 +46,7 @@ const tabFromHash = (fallback = 'Map') => {
 }
 const segmentFromHash = (): Segment => {
   const part = location.hash.split('/')[1] as Segment
-  return SEGMENTS.includes(part) ? part : 'Stays'
+  return SEGMENTS.includes(part) ? part : 'Bookings'
 }
 
 /** Says nothing while all is well. It speaks up when offline, holding edits, signed out or out of date. */

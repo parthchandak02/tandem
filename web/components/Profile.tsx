@@ -150,7 +150,7 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
           <h3 className={label}>This trip</h3>
           <div className="grid gap-2">
             <button onClick={() => go('Lists/Checklist')} className={link}>Checklist</button>
-            <button onClick={() => go('Lists/Bookings')} className={link}>Bookings</button>
+            <button onClick={() => go('Lists/Bookings')} className={link}>To book</button>
             <button onClick={() => go('Lists/Ideas')} className={link}>Ideas</button>
           </div>
         </section>

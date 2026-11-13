@@ -13,7 +13,7 @@ import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
 import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
-import { bookingGroup, bookingQueue, deadlineTag, groupedBookings } from '../../shared/booking'
+import { bookingGroup, bookingQueue, CATEGORIES, deadlineTag, GROUP_CHIP, groupedBookings, groupOfChip, type Category } from '../../shared/booking'
 import { driveTime, optionLegs, type Lines } from '../../shared/map'
 import { Chip, OptionCard, OptionRow } from '../components/OptionCard'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -26,7 +26,9 @@ import { docsFor } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
 
-export const SEGMENTS = ['Stays', 'Bookings', 'Docs', 'Checklist', 'Ideas', 'Flights', 'Checks', 'Deleted'] as const
+// To book is one tab with a chip per category; All is the Bookings page. Docs, Checks and Deleted are
+// still pages of their own, reached from links, the bell and search rather than tabs.
+export const SEGMENTS = ['Bookings', 'Flights', 'Stays', 'Car', 'Activities', 'Dining', 'Visas', 'Checklist', 'Ideas', 'Docs', 'Checks', 'Deleted'] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export interface ListActions {
@@ -60,6 +62,8 @@ function IconButton({ icon, label, onClick, pressed, expanded }: { icon: string;
     </button>
   )
 }
+
+const CHIP_ICON: Record<Category, string> = { Visas: 'passport', Flights: 'plane', Stays: 'stays', Car: 'car', Activities: 'adventure', Dining: 'meal' }
 
 const daysWord = (n: number) => `${n} night${n === 1 ? '' : 's'}`
 
@@ -116,17 +120,11 @@ function Stop({ trip, choice, who, lines, actions }: { trip: Trip; choice: StayC
   )
 }
 
-function Stays({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
-  const stops = stayChoices(trip)
-  const booked = stops.filter((c) => c.booked).length
+/** One row per town, each with its options to choose from. */
+function StayRows({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? {}
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Progress done={booked} total={stops.length} label={`${booked} of ${stops.length} stays booked`} />
-      {stops.map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} />)}
-    </div>
-  )
+  return <>{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} />)}</>
 }
 
 /** A booking for a stay borrows that stay's photos and research. */
@@ -145,6 +143,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
   const docs = docsFor(trip, booking.id)
   const tag = deadlineTag(booking, today, now)
   const view = bookingView(trip, booking)
+  const legs = bookingFlights(trip, booking.id)
   // Marking it booked opens the details, so the confirmation number can go straight in.
   const mark = () => {
     if (!booking.booked) {
@@ -170,6 +169,16 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
         <IconButton icon="chevron" label={open ? 'Hide details' : 'Details'} expanded={open} onClick={() => setOpen(!open)} />
       </>}
     >
+      {legs.length > 0 && (
+        <ul className="grid gap-1">
+          {legs.map((f) => (
+            <li key={f.id} data-row={f.id} className="ticket rounded-xl bg-paper px-3 py-2 text-[13px] leading-snug">
+              <p className="flex justify-between gap-2 font-bold"><span>{f.flightNumber} · {f.from} to {f.to}</span>{f.seat && <span className="font-semibold text-muted">{f.seat}</span>}</p>
+              <p className="font-medium text-muted">{flightTime(f.depart, f.from)}, lands {flightTime(f.arrive, f.to)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       {open && (
         <div className="grid gap-2 border-t-2 border-dashed border-line pt-3">
           {booking.terms && <p className="text-sm leading-snug text-muted">{booking.terms}</p>}
@@ -189,27 +198,46 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
   )
 }
 
-function Bookings({ trip, now, actions }: { trip: Trip; now: number; actions: ListActions }) {
-  const left = bookingQueue(trip).length
+function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; now: number; only?: Category; actions: ListActions }) {
   const today = localDate(now, trip.timeZone)
   // A booking stays where it is until you leave this list, so its confirmation can be typed in.
   const [justBooked, setJustBooked] = useState<string[]>([])
   const settled = (b: Booking) => b.booked && !justBooked.includes(b.id)
-  const groups = groupedBookings(trip).map((g) => ({ ...g, bookings: [...g.bookings].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')) }))
+  const onStay = (b: Booking) => trip.stays.some((s) => s.bookingId === b.id)
+  const groups = groupedBookings(trip)
+    .filter((g) => !only || g.group === groupOfChip(only))
+    .map((g) => ({ ...g, bookings: [...g.bookings].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (a.bookBy || '9999').localeCompare(b.bookBy || '9999')) }))
+  const inView = only ? trip.bookings.filter((b) => bookingGroup(trip, b) === groupOfChip(only)) : trip.bookings
+  const left = inView.filter((b) => !b.booked).length
+  const stays = stayChoices(trip)
+  const showStays = !only || only === 'Stays'
+  const loose = trip.flights.filter((f) => !f.bookingId || !trip.bookings.some((b) => b.id === f.bookingId))
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Progress done={trip.bookings.length - left} total={trip.bookings.length} label={`${trip.bookings.length - left} of ${trip.bookings.length} booked`} />
-      {left > 0 && (
-        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-14 items-center justify-between gap-3 rounded-card bg-hot px-5 text-left font-bold text-white">
+      <Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} />
+      {left > 0 && !only && (
+        <button onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
           <span>Book next, one at a time</span>
           <Icon name="arrow" size={22} />
         </button>
       )}
-      {groups.map(({ group, bookings, booked }) => (
-        <OptionRow key={group} label={group} title={group} note={booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}>
-          {bookings.map((b) => <BookingCard key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}
-        </OptionRow>
-      ))}
+      {groups.map(({ group, bookings, booked }) => {
+        // Bookings for a stay show on the stay's own card, in its town's row.
+        const cards = group === 'Stays' ? bookings.filter((b) => !onStay(b)) : bookings
+        return (
+          <section key={group} aria-label={group} className="grid grid-cols-[minmax(0,1fr)] gap-5">
+            {group === 'Stays' && showStays && !only && <h2 className={`${heading} -mb-3 text-[24px]`}>Stays</h2>}
+            {group === 'Stays' && showStays && <StayRows trip={trip} who={who} actions={actions} />}
+            {cards.length > 0 && (
+              <OptionRow label={group === 'Stays' ? 'Other stay bookings' : group} title={group === 'Stays' ? 'Other stay bookings' : group} note={only ? undefined : booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}>
+                {cards.map((b) => <BookingCard key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}
+              </OptionRow>
+            )}
+          </section>
+        )
+      })}
+      {only === 'Stays' && !groups.length && stays.length > 0 && <StayRows trip={trip} who={who} actions={actions} />}
+      {only === 'Flights' && loose.length > 0 && <Flights trip={{ ...trip, flights: loose }} />}
     </div>
   )
 }
@@ -336,41 +364,57 @@ function Flights({ trip }: { trip: Trip }) {
   )
 }
 
+const BOOK = new Set<Segment>(['Bookings', ...CATEGORIES])
+const chipOf = (s: Segment): Category | undefined => (s === 'Bookings' ? undefined : (CATEGORIES as readonly string[]).includes(s) ? (s as Category) : undefined)
+
 export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: string; now: number; segment: Segment; actions: ListActions }) {
-  const left = trip.bookings.filter((b) => !b.booked).length
   const problems = validate(trip, localDate(now, trip.timeZone))
-  const counts: Record<Segment, number> = {
-    Stays: stayChoices(trip).filter((c) => !c.booked).length,
-    Bookings: left,
-    Docs: trip.documents.length,
-    Checklist: trip.checklist.filter((c) => !c.done).length,
-    Ideas: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length,
-    Flights: trip.flights.length,
-    Checks: problems.length,
-    Deleted: trip.deleted.length,
-  }
-  const shown = SEGMENTS.filter((s) => s !== 'Deleted' || trip.deleted.length > 0 || segment === 'Deleted')
+  const leftIn = (c?: Category) => trip.bookings.filter((b) => !b.booked && (!c || bookingGroup(trip, b) === groupOfChip(c))).length
+  const stayLeft = stayChoices(trip).filter((c) => !c.booked).length
+  const chips = CATEGORIES.filter((c) => c === 'Stays' ? stayChoices(trip).length > 0 : trip.bookings.some((b) => bookingGroup(trip, b) === groupOfChip(c)))
+  const tabs: { label: string; href: Segment; count: number; on: boolean }[] = [
+    { label: 'To book', href: 'Bookings', count: leftIn(), on: BOOK.has(segment) },
+    { label: 'Checklist', href: 'Checklist', count: trip.checklist.filter((c) => !c.done).length, on: segment === 'Checklist' },
+    { label: 'Ideas', href: 'Ideas', count: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length, on: segment === 'Ideas' },
+  ]
+  const extra = { Docs: 'Documents', Checks: 'Plan checks', Deleted: 'Deleted' } as const
+  const pill = (on: boolean) => `press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`
   return (
     <main className="pt-safe scroller h-full">
       <div className="px-(--gutter) pb-28 md:pb-6">
-        <h1 className="pt-3 text-[30px] leading-tight font-extrabold tracking-tight">To do</h1>
-        <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-(--gutter) mb-1 flex gap-1.5 overflow-x-auto bg-paper px-(--gutter) py-1.5">
-          {shown.map((s) => (
-            <a key={s} href={`#Lists/${s}`} aria-current={s === segment ? 'page' : undefined} className={`press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold ${s === segment ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
-              {s}<span className="opacity-70">{counts[s]}</span>
+        <h1 className="pt-3 text-[30px] leading-tight font-extrabold tracking-tight">{segment in extra ? extra[segment as keyof typeof extra] : 'To do'}</h1>
+        <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-(--gutter) flex gap-1.5 overflow-x-auto bg-paper px-(--gutter) pt-1.5 pb-1">
+          {tabs.map((t) => (
+            <a key={t.label} href={`#Lists/${t.href}`} aria-current={t.on ? 'page' : undefined} className={pill(t.on)}>
+              {t.label}<span className="opacity-70">{t.count}</span>
             </a>
           ))}
         </nav>
-        {segment === 'Stays' && <Stays trip={trip} who={who} actions={actions} />}
-        {segment === 'Bookings' && <Bookings trip={trip} now={now} actions={actions} />}
+        {BOOK.has(segment) && (
+          <nav aria-label="Categories" className="pager -mx-(--gutter) mb-1 flex gap-1.5 overflow-x-auto px-(--gutter) py-1.5">
+            {[undefined, ...chips].map((c) => {
+              const on = chipOf(segment) === c
+              const n = c === 'Stays' ? stayLeft : leftIn(c)
+              return (
+                <a key={c ?? 'All'} href={`#Lists/${c ?? 'Bookings'}`} aria-current={on ? 'page' : undefined} className={`press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border-2 px-3 text-[13px] font-bold ${on ? 'border-ink bg-ink text-paper' : 'border-line text-muted'}`}>
+                  {c ? <Icon name={CHIP_ICON[c]} size={15} /> : null}{c ?? 'All'}{n > 0 && <span className="opacity-70">{n}</span>}
+                </a>
+              )
+            })}
+          </nav>
+        )}
+        {BOOK.has(segment) && <Bookings trip={trip} who={who} now={now} only={chipOf(segment)} actions={actions} />}
         {segment === 'Docs' && <DocList trip={trip} onOpen={actions.onDoc} onAdd={() => actions.onAddDoc()} />}
         {segment === 'Checklist' && <Checklist trip={trip} actions={actions} />}
         {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
-        {segment === 'Flights' && <Flights trip={trip} />}
         {segment === 'Checks' && <Checks problems={problems} actions={actions} />}
         {segment === 'Deleted' && <Deleted trip={trip} actions={actions} />}
+        <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 px-1 text-sm font-semibold text-muted">
+          <a href="#Lists/Docs" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="doc" size={16} />Documents {trip.documents.length}</a>
+          {problems.length > 0 && <a href="#Lists/Checks" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="info" size={16} />Plan checks {problems.length}</a>}
+          {trip.deleted.length > 0 && <a href="#Lists/Deleted" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="undo" size={16} />Deleted {trip.deleted.length}</a>}
+        </p>
       </div>
     </main>
   )
 }
-
