@@ -131,6 +131,12 @@ describe('map links', () => {
     expect(parseMapLink('https://www.google.com/maps/search/coffee')).toBeNull()
     expect(parseMapLink('not a link')).toBeNull()
   })
+  it('still reads the spot when the link has a stray or non-UTF-8 percent sign', () => {
+    // decodeURIComponent throws on these, which left the paste box silent with no pin and no error.
+    expect(parseMapLink('https://www.google.com/maps/place/Caf%E9+Bonjour/@-43.53,172.63,17z')).toEqual({ lat: -43.53, lng: 172.63, name: 'Caf%E9 Bonjour' })
+    expect(parseMapLink('https://maps.google.com/?q=-44.69,169.13&hl=100%')).toMatchObject({ lat: -44.69, lng: 169.13 })
+    expect(parseMapLink('https://www.google.com/maps/search/50%off')).toBeNull()
+  })
 })
 
 describe('drive times', () => {
