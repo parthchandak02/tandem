@@ -7,6 +7,7 @@ import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
+import { NightThreads } from '../components/NightThreads'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { Icon } from '../components/Icon'
 import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
@@ -192,6 +193,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         <TimelineKey />
         {style === 'expanded' && <p className="text-[12px] font-semibold text-muted"><MixKey /></p>}
       </div>
+      <div className="relative flex min-h-0 flex-1">
       <div
         ref={pager}
         data-day-pager
@@ -199,11 +201,13 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
           const el = e.currentTarget
           if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / pageWidth(el)))
         }}
-        className="pager flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
+        className="pager flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d) => (
           <DayPage key={d.id} trip={trip} day={d} style={style} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} />
         ))}
+      </div>
+      <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
       {open && (
         <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} />

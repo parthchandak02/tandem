@@ -179,13 +179,9 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   const total = last - first + 1
   const nth = at - first + 1
   const sub = total > 1 ? `Night ${nth} of ${total}` : stay.base
-  // A dashed line runs off each side that the stay carries on to: beside the next day on a wide
-  // screen the two lines meet in the gap, and on a phone they run off the edge.
-  const thread = 'pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-teal'
+  // Rows of a stay over several nights are joined by a dashed line drawn over the days (NightThreads).
   return (
-    <li data-fixed="true" className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-teal/[0.07]' : ''}`}>
-      {nth > 1 && <span aria-hidden="true" className={`${thread} right-full`} />}
-      {nth < total && <span aria-hidden="true" className={`${thread} left-full`} />}
+    <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-teal/[0.07]' : ''}`}>
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />
