@@ -124,6 +124,16 @@ describe('health checks', () => {
     expect(rules(undefined, '2027-04-05')).toContain('meals-open')
   })
 
+  it('a trip with no start date yet is still checked', () => {
+    const noStart = (r: RawValues) => {
+      r.Trip = r.Trip!.map((row) => (row[0] === 'Start date' ? [row[0], ''] : row))
+    }
+    expect(() => run(noStart)).not.toThrow()
+    expect(rules(noStart)).not.toContain('meals-open')
+    // The other checks still report, so a new trip can be fixed up before it has dates.
+    expect(rules(noStart)).toContain('budget-drift')
+  })
+
   it('drive-hard: long drive with a Hard activity', () => {
     expect(rules((r) => {
       setCell(r, 'Itinerary', 'it-0007', 'End', '14:00')
