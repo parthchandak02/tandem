@@ -3,7 +3,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dayItems, dayLabel, countdown, daysUntil, localDate, todayView, whenLabel, optionalItems, sheetItems } from '../../shared/time'
-import { dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
+import { dayStops, driveTime, flightArcs, tripLegs, tripPins, type Lines, type Mode, type Pin } from '../../shared/map'
 import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, linzKey as savedLinzKey, loadLinzKey, savedView, setBasemap, type Basemap } from '../lib/prefs'
 import type { Booking, Day, Item, Place, Trip } from '../../shared/trip'
@@ -236,7 +236,6 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
 
 function DayCard({ trip, day, lines, onOpen, onTick, onPlanIn }: { trip: Trip; day: Day; lines: Lines; onOpen: (i: Item) => void; onTick: (i: Item) => void; onPlanIn: (i: Item) => void }) {
   const items = dayItems(trip, day.day)
-  const stay = trip.stays.find((s) => s.id === day.nightAt)
   const drive = useMemo(() => tripLegs(trip).filter((l) => l.day === day.day).reduce((sum, l) => sum + (lines[l.key]?.minutes ?? 0), 0), [trip, lines, day.day])
   return (
     <section data-day={day.day} aria-label={`Day ${day.day}`} className="shadow-card overflow-hidden rounded-card bg-card">
@@ -282,7 +281,7 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
 
 
 
-export function MapHome({ trip, trips, onTrip, now, mode, onMode, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; onMode: (m: Mode) => void; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
+export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; mode: Mode; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
