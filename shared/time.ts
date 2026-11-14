@@ -122,7 +122,6 @@ export function todayView(trip: Trip, at: number): TodayView {
   const nextEntry = timed.find((x) => x.start > at && !x.item.done) ?? null
   const nowEntry = [...timed].reverse().find((x) => x.start <= at && at < x.end && !x.item.done) ?? null
 
-  const first = trip.days[0]
   const last = trip.days[trip.days.length - 1]
   const date = localDate(at, trip.timeZone)
   const calendarDay = trip.days.find((d) => d.date === date)

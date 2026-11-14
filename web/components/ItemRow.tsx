@@ -10,8 +10,6 @@ import { VIEW } from '../lib/view'
 import { useState, type ReactNode } from 'react'
 import { clock, zoneName } from '../../shared/time'
 import type { Day, Item, Trip } from '../../shared/trip'
-import { nights } from '../../shared/budget'
-import { daysUntil } from '../../shared/time'
 import { planState, type PlanState } from '../../shared/status'
 import { Icon } from './Icon'
 

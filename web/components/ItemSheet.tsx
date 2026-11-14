@@ -114,9 +114,9 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
       <Field label="Counts as">
         <Choice label="Counts as" hideLabel value={mixOf(item) ?? ''} onChange={(v) => onEdit(item, 'Mix', v)} options={ENUMS.mix.map((m) => ({ value: m, label: m }))} />
       </Field>
-      {(item.kind === 'Meal' || mealOf(trip, item)) && (
+      {(item.kind === 'Meal' || mealOf(item)) && (
         <Field label="Meal">
-          <Choice label="Meal" hideLabel value={mealOf(trip, item) ?? ''} onChange={(v) => onEdit(item, 'Meal', v)} options={ENUMS.meal.map((m) => ({ value: m, label: m }))} />
+          <Choice label="Meal" hideLabel value={mealOf(item) ?? ''} onChange={(v) => onEdit(item, 'Meal', v)} options={ENUMS.meal.map((m) => ({ value: m, label: m }))} />
         </Field>
       )}
       <Field label="Where"><Text value={item.where} onSave={(v) => onEdit(item, 'Where', v)} /></Field>

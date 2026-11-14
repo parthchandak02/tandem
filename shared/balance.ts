@@ -39,7 +39,7 @@ export function mixOf(item: Item): Mix | null {
 }
 
 /** A meal plan's slot: as set, or from its name, or from when it starts. */
-export function mealOf(trip: Trip, item: Item): 'Lunch' | 'Dinner' | null {
+export function mealOf(item: Item): 'Lunch' | 'Dinner' | null {
   if (item.meal === 'Lunch' || item.meal === 'Dinner') return item.meal
   const named = /\blunch\b/i.test(item.plan) ? 'Lunch' : /\b(dinner|supper|tasting menu)\b/i.test(item.plan) ? 'Dinner' : null
   if (named) return named
@@ -56,7 +56,7 @@ export function dayBalance(trip: Trip, day: Day): DayBalance {
   const meals: Record<'Lunch' | 'Dinner', string> = { Lunch: '', Dinner: '' }
   let mealPlans = 0
   for (const item of dayItems(trip, day.day).filter(isActive)) {
-    const meal = mealOf(trip, item)
+    const meal = mealOf(item)
     if (meal && !meals[meal]) meals[meal] = item.plan
     if (meal || item.kind === 'Meal') mealPlans++
     const mix = mixOf(item)

@@ -1,6 +1,5 @@
 // Small choices kept on this device. They live in localStorage because the map reads them before
 // anything else has loaded.
-import { VIEW } from './view'
 
 export type Basemap = 'map' | 'aerial' | 'topo'
 export interface MapView {
