@@ -153,7 +153,7 @@ export function TimelineKey() {
 }
 
 /** Where you sleep, as the last stop of the day. Its ring shows whether the stay is booked. */
-export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: () => void }) {
+export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day: Day; onOpen: () => void; stubs?: boolean }) {
   if (day.nightAt === 'Transit') {
     return (
       <li data-fixed="true" className="timeline-row relative flex items-stretch">
@@ -179,9 +179,14 @@ export function NightRow({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   const total = last - first + 1
   const nth = at - first + 1
   const sub = total > 1 ? `Night ${nth} of ${total}` : stay.base
-  // Rows of a stay over several nights are joined by a dashed line drawn over the days (NightThreads).
+  // A stay over several nights is joined across the days. With columns side by side, NightThreads
+  // draws the line between rows; with one day on screen, a stub off the row's edge (plain CSS, so it
+  // scrolls with the row) shows the stay carries on.
+  const stub = 'night-stub pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-teal'
   return (
     <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-teal/[0.07]' : ''}`}>
+      {stubs && nth > 1 && <span aria-hidden="true" className={`${stub} right-full`} />}
+      {stubs && nth < total && <span aria-hidden="true" className={`${stub} left-full`} />}
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />

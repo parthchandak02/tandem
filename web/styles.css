@@ -371,3 +371,6 @@ ul.shadow-card { border: var(--card-edge); }
   background: var(--line);
 }
 .timeline-gap.folded::before { background: repeating-linear-gradient(var(--line) 0 4px, transparent 4px 8px); }
+
+/* Night stubs are for one day on screen; with columns side by side the line is drawn between rows. */
+@container (min-width: 600px) { .night-stub { display: none; } }
