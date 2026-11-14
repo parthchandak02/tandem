@@ -1,66 +1,97 @@
-// One stay over several nights: a dashed line joins each night's row to the next night's, across
-// the gap between day columns. The rows sit at different heights (the expanded day is spaced by the
-// clock), so the line is drawn over the pager and redrawn whenever anything moves: swiping the days,
-// scrolling a day, resizing. On a phone the next night is off screen, so the line runs off the edge.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+// One stay over several nights, on a wide screen with day columns side by side: a dashed line joins
+// each night's row to the next night's across the gap. The rows sit at different heights and each
+// column scrolls on its own, so the line is drawn over the pager and moved as things scroll.
+// On a phone there is one column, and the night row's own stub (pure CSS, so it scrolls with the
+// row at full speed) shows the stay carries on; this overlay stays switched off there.
+import { useEffect, useRef, type RefObject } from 'react'
 
-interface Thread { key: string; d: string }
+const SVG = 'http://www.w3.org/2000/svg'
 
-/** Night rows mark themselves with data-night (the stay) and data-night-at (the day's position). */
-function measure(pager: HTMLElement, box: HTMLElement): Thread[] {
-  const origin = box.getBoundingClientRect()
-  const rows = [...pager.querySelectorAll<HTMLElement>('[data-night]')]
-    .filter((el) => el.getClientRects().length)
-    .map((el) => ({ stay: el.dataset.night!, at: Number(el.dataset.nightAt), r: el.getBoundingClientRect() }))
-    .sort((a, b) => a.at - b.at)
-  const out: Thread[] = []
-  for (let i = 0; i < rows.length - 1; i++) {
-    const a = rows[i]
-    const b = rows[i + 1]
-    if (a.stay !== b.stay || b.at !== a.at + 1) continue
-    const x1 = a.r.right - origin.left
-    const y1 = a.r.top + a.r.height / 2 - origin.top
-    const x2 = b.r.left - origin.left
-    const y2 = b.r.top + b.r.height / 2 - origin.top
-    // A gentle S between the two rows; flat when they line up.
-    const pull = Math.max(16, (x2 - x1) / 2)
-    out.push({ key: `${a.stay}-${a.at}`, d: `M${x1},${y1} C${x1 + pull},${y1} ${x2 - pull},${y2} ${x2},${y2}` })
-  }
-  return out
+/** Two or more day columns are showing. */
+const columns = (pager: HTMLElement) => {
+  const page = pager.firstElementChild as HTMLElement | null
+  return !!page && page.offsetWidth > 0 && page.offsetWidth < pager.clientWidth - 1
 }
 
 export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement | null>; version: unknown }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [threads, setThreads] = useState<Thread[]>([])
+  const svg = useRef<SVGSVGElement>(null)
   useEffect(() => {
     const el = pager.current
-    if (!el || !box.current) return
+    const canvas = svg.current
+    if (!el || !canvas) return
+    let rows: HTMLElement[] = []
+    const paths = new Map<string, SVGPathElement>()
     let frame = 0
-    const draw = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => box.current && setThreads(measure(el, box.current)))
+    let on = false
+
+    const collect = () => {
+      rows = [...el.querySelectorAll<HTMLElement>('[data-night]')].sort((a, b) => Number(a.dataset.nightAt) - Number(b.dataset.nightAt))
     }
-    draw()
-    // Scroll doesn't bubble, so listening while capturing catches every day's own scrolling too.
-    el.addEventListener('scroll', draw, { capture: true, passive: true })
-    const seen = new ResizeObserver(draw)
-    seen.observe(el)
-    for (const page of el.children) seen.observe(page)
-    // Rows grow and move as plans change or load, and while a plan is dragged into a new order.
-    const changes = new MutationObserver(draw)
-    changes.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] })
+    // Reads a handful of rows and writes path data straight to the SVG: no React, no re-render.
+    const draw = () => {
+      frame = 0
+      const used = new Set<string>()
+      if (on) {
+        const origin = canvas.getBoundingClientRect()
+        for (let i = 0; i < rows.length - 1; i++) {
+          const a = rows[i]
+          const b = rows[i + 1]
+          if (a.dataset.night !== b.dataset.night || Number(b.dataset.nightAt) !== Number(a.dataset.nightAt) + 1) continue
+          const ra = a.getBoundingClientRect()
+          const rb = b.getBoundingClientRect()
+          const x1 = ra.right - origin.left
+          const y1 = ra.top + ra.height / 2 - origin.top
+          const x2 = rb.left - origin.left
+          const y2 = rb.top + rb.height / 2 - origin.top
+          const pull = Math.max(16, (x2 - x1) / 2)
+          const key = `${a.dataset.night}-${a.dataset.nightAt}`
+          let path = paths.get(key)
+          if (!path) {
+            path = document.createElementNS(SVG, 'path')
+            path.setAttribute('fill', 'none')
+            path.setAttribute('stroke', 'var(--teal)')
+            path.setAttribute('stroke-width', '2')
+            path.setAttribute('stroke-dasharray', '5 5')
+            path.setAttribute('stroke-linecap', 'round')
+            canvas.appendChild(path)
+            paths.set(key, path)
+          }
+          path.setAttribute('d', `M${x1},${y1} C${x1 + pull},${y1} ${x2 - pull},${y2} ${x2},${y2}`)
+          used.add(key)
+        }
+      }
+      for (const [key, path] of paths) {
+        if (!used.has(key)) {
+          path.remove()
+          paths.delete(key)
+        }
+      }
+    }
+    const schedule = () => {
+      if (on && !frame) frame = requestAnimationFrame(draw)
+    }
+    // Switches on and off with the layout, and re-reads the rows when the days change.
+    const refresh = () => {
+      on = columns(el)
+      collect()
+      cancelAnimationFrame(frame)
+      draw()
+    }
+
+    refresh()
+    el.addEventListener('scroll', schedule, { capture: true, passive: true })
+    const resized = new ResizeObserver(refresh)
+    resized.observe(el)
+    for (const page of el.children) resized.observe(page)
+    const changed = new MutationObserver(refresh)
+    changed.observe(el, { childList: true, subtree: true })
     return () => {
       cancelAnimationFrame(frame)
-      el.removeEventListener('scroll', draw, { capture: true })
-      seen.disconnect()
-      changes.disconnect()
+      el.removeEventListener('scroll', schedule, { capture: true })
+      resized.disconnect()
+      changed.disconnect()
+      for (const path of paths.values()) path.remove()
     }
   }, [pager, version])
-  return (
-    <div ref={box} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
-      <svg className="size-full">
-        {threads.map((t) => <path key={t.key} d={t.d} fill="none" stroke="var(--teal)" strokeWidth={2} strokeDasharray="5 5" strokeLinecap="round" />)}
-      </svg>
-    </div>
-  )
+  return <svg ref={svg} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] size-full overflow-hidden" />
 }
