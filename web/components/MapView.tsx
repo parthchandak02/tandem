@@ -6,6 +6,7 @@ import type { GeoJSONSource, Map as MlMap, Marker } from 'maplibre-gl'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { dayStops, driveTime, flightArcs, tripLegs, tripPins, type FlightArc, type Lines, type Pin } from '../../shared/map'
 import type { Place, Trip } from '../../shared/trip'
+import { PMTiles, Protocol } from 'pmtiles'
 import { journalStyle, pinColours } from '../lib/mapStyle'
 import { tiles } from '../lib/offlineMap'
 import { getTheme, isDark } from '../lib/theme'
@@ -176,7 +177,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
     if (started.current || !box.current) return
     started.current = true
     void (async () => {
-      const [{ Map, addProtocol, setWorkerUrl, AttributionControl, GeolocateControl }, { PMTiles, Protocol }] = await Promise.all([import('maplibre-gl'), import('pmtiles')])
+      const { Map, addProtocol, setWorkerUrl, AttributionControl, GeolocateControl } = await import('maplibre-gl')
       setWorkerUrl(workerUrl)
       const protocol = new Protocol({ metadata: true })
       protocol.add(new PMTiles(tiles))

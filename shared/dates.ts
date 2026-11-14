@@ -29,7 +29,6 @@ const isDate = (d: string | undefined): d is string => !!d && /^\d{4}-\d{2}-\d{2
 
 export function planDates(doc: TripDoc, start: string, end: string, mode: DateMode): DatePlan {
   const oldStart = doc.settings['start date'] ?? ''
-  const oldEnd = doc.settings['end date'] ?? ''
   const problems: string[] = []
   const notes: string[] = []
   const summary = { added: 0, removed: 0, restored: 0, renumbered: 0, moved: 0 }

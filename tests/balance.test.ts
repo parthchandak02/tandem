@@ -19,13 +19,25 @@ describe('trip balance', () => {
   })
   it('finds lunch and dinner from meal plans, and included meals from the day', () => {
     const t = trip((r) => setCell(r, 'Days', 'dy-0002', 'Lunch', 'Included on the temple tour'))
-    expect(mealOf(t, t.items.find((i) => i.id === 'it-0003')!)).toBe('Dinner')
+    expect(mealOf(t.items.find((i) => i.id === 'it-0003')!)).toBe('Dinner')
     const day1 = dayBalance(t, t.days.find((d) => d.day === 1)!)
     expect(day1.dinner).toBe('planned')
     expect(day1.lunch).toBe('open')
     const day2 = dayBalance(t, t.days.find((d) => d.day === 2)!)
     expect(day2.lunch).toBe('included')
     expect(day2.lunchNote).toBe('Included on the temple tour')
+  })
+  it('reads the slot from the plan alone: its name, then its start, then its slot', () => {
+    const meal = (cells: Record<string, string>) =>
+      trip((r) => {
+        setCell(r, 'Itinerary', 'it-0006', 'Kind', 'Meal')
+        for (const [column, value] of Object.entries(cells)) setCell(r, 'Itinerary', 'it-0006', column, value)
+      }).items.find((i) => i.id === 'it-0006')!
+    expect(mealOf(meal({ Plan: 'Soba supper', Start: '12:00' }))).toBe('Dinner')
+    expect(mealOf(meal({ Plan: 'Riverside stroll', Start: '12:00' }))).toBe('Lunch')
+    expect(mealOf(meal({ Plan: 'Riverside stroll', Start: '18:30' }))).toBe('Dinner')
+    expect(mealOf(meal({ Plan: 'Riverside stroll' }))).toBe('Dinner')
+    expect(mealOf(meal({ Plan: 'Riverside stroll', Kind: 'Free time' }))).toBeNull()
   })
   it('rounds hours to the nearest half', () => {
     expect(hours(135)).toBe('2.5h')
