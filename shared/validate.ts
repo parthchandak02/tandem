@@ -325,8 +325,9 @@ const noRest: Rule = (trip) =>
   runs(trip, (b) => b.minutes.Adventure + b.minutes.Explore >= 120 && b.minutes.Relax < 120, 4).map((run) => ({ rule: 'no-rest', level: 'warning' as const, day: run[0], ids: [], message: `No real rest for ${run.length} days: Day ${run[0]} to Day ${run[run.length - 1]}` }))
 const mealsOpen: Rule = (trip, today) => {
   // Only in the last week before leaving, so it doesn't nag months ahead.
+  if (!trip.startDate) return []
   const week = new Date(Date.parse(`${trip.startDate}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10)
-  if (!trip.startDate || today < week) return []
+  if (today < week) return []
   return tripBalance(trip)
     .filter((b) => (b.lunch === 'open' || b.dinner === 'open') && (trip.days.find((d) => d.day === b.day)?.date ?? '') >= today)
     .map((b) => ({ rule: 'meals-open', level: 'warning' as const, day: b.day, ids: [], message: `Day ${b.day}: ${[b.lunch === 'open' && 'lunch', b.dinner === 'open' && 'dinner'].filter(Boolean).join(' and ')} not sorted` }))
