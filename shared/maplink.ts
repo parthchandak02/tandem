@@ -13,6 +13,15 @@ export const MAP_HOSTS = [...SHORT_LINK_HOSTS, 'google.com', 'www.google.com', '
 
 const valid = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
 
+/** A stray "%" or an old non-UTF-8 code like %E9 makes decodeURIComponent throw; keep the text as it was. */
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
 export function parseMapLink(raw: string): LinkedPlace | null {
   let url: URL
   try {
@@ -21,8 +30,8 @@ export function parseMapLink(raw: string): LinkedPlace | null {
     return null
   }
   if (!MAP_HOSTS.includes(url.hostname)) return null
-  const text = decodeURIComponent(url.href)
-  const name = decodeURIComponent(url.pathname.match(/\/place\/([^/@]+)/)?.[1] ?? '').replace(/\+/g, ' ') || url.searchParams.get('q')?.replace(/^-?[\d.]+,\s*-?[\d.]+$/, '') || ''
+  const text = decode(url.href)
+  const name = decode(url.pathname.match(/\/place\/([^/@]+)/)?.[1] ?? '').replace(/\+/g, ' ') || url.searchParams.get('q')?.replace(/^-?[\d.]+,\s*-?[\d.]+$/, '') || ''
   // A place's own spot comes first: the @ part of a Google link is only where the view was centred.
   const tries = [/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/, /[?&](?:ll|q|query|daddr|sll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /@(-?\d+\.\d+),(-?\d+\.\d+)/]
   for (const pattern of tries) {
