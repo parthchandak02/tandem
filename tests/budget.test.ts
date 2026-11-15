@@ -28,6 +28,20 @@ describe('budget', () => {
     expect(computeBudget(t).committed.local).toBe(12000)
   })
 
+  it('includes bookings linked to unpriced items and excludes optional items from total', () => {
+    const t = trip((r) => {
+      // Price entered on the booking row only, not duplicated on the itinerary row.
+      setCell(r, 'Itinerary', 'it-0005', 'Cost total', '')
+      setCell(r, 'Itinerary', 'it-0005', 'Cost per person', '')
+      // An optional plan should not inflate the planned budget total.
+      setCell(r, 'Itinerary', 'it-0006', 'Cost total', '5000')
+    })
+    const b = computeBudget(t)
+    expect(b.lines.find((x) => x.label === 'Other bookings')?.local).toBe(42000)
+    expect(b.optional.local).toBe(5000)
+    expect(b.total.local).toBe(392000)
+  })
+
   it('totals expenses in both currencies', () => {
     const s = spent(trip())
     expect(s.total.local).toBe(3000)
