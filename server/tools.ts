@@ -6,7 +6,6 @@ import { newRowId, type Change } from '../shared/changes'
 import type { Row } from '../shared/doc'
 import { COLUMNS, COLUMN_TYPES, DATA_TABS, ENUMS, ID_PREFIX, type DataTab } from '../shared/format'
 import { describeDates, planDates } from '../shared/dates'
-import { dayStops } from '../shared/map'
 import { isOptional, localDate, plannedStatus } from '../shared/time'
 import { parseTrip, type Trip } from '../shared/trip'
 import { validate } from '../shared/validate'
@@ -15,16 +14,18 @@ import type { Store } from './store'
 import type { PushService } from './push'
 import type { WeatherService } from './weather'
 import { listingPhotos, savePhotos } from './photos'
-import { mixOf, tripBalance } from '../shared/balance'
+import { mixOf } from '../shared/balance'
 import { bookingContext, bookingQueue, claimedBy } from '../shared/booking'
 import { dueAlerts, upcomingAlerts } from '../shared/alerts'
 import { weatherLine } from '../shared/weather'
+import { capped, dayDetail, firstOf, fitJson, rowsById, sectionRows, SECTIONS, tripOverview } from './tripView'
 
 const WHO = 'Claude'
 /** Edits show who Claude was helping, like "Claude for Sam", on both phones. */
 const asWho = (traveller?: string) => (traveller ? `Claude for ${traveller}` : WHO)
 const traveller = z.string().optional().describe('The traveller you are helping, by name as in get_travellers. Ask if you are not sure.')
-const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] })
+// Every result is capped, so no client ever gets one too large to read.
+const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: capped(typeof value === 'string' ? value : JSON.stringify(value), 'Ask for less: get_trip with day, ids or one section.') }] })
 const fail = (message: string) => ({ ...text(message), isError: true })
 const clean = (cells: Record<string, string | number | boolean | undefined>): Row =>
   Object.fromEntries(Object.entries(cells).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))
@@ -110,28 +111,10 @@ const stayCells = (a: StayInput) => ({
   ...researchCells(a),
 })
 
-const summary = (t: Trip) => ({
-  id: t.id, name: t.name, travellers: t.travellers, startDate: t.startDate, endDate: t.endDate, timeZone: t.timeZone,
-  localCurrency: t.localCurrency, homeCurrency: t.homeCurrency,
-  days: t.days.map(({ updatedAt: _a, updatedBy: _b, photo: _c, photoCredit: _d, ...d }) => ({ ...d, route: dayStops(t, d.day).map((p) => p.name) })),
-  items: t.items.map(({ updatedAt: _a, updatedBy: _b, ...i }) => i),
-  bookings: t.bookings.map(({ updatedAt: _a, updatedBy: _b, ...b }) => b),
-  stays: t.stays.map(({ updatedAt: _a, updatedBy: _b, ...s }) => s),
-  flights: t.flights.map(({ updatedAt: _a, updatedBy: _b, ...f }) => f),
-  expenses: t.expenses.map(({ updatedAt: _a, updatedBy: _b, ...e }) => e),
-  checklist: t.checklist.map(({ updatedAt: _a, updatedBy: _b, ...c }) => c),
-  wishlist: t.wishlist.map(({ updatedAt: _a, updatedBy: _b, ...w }) => w),
-  places: t.places.map(({ updatedAt: _a, updatedBy: _b, ...p }) => p),
-  documents: t.documents.map(({ updatedAt: _a, updatedBy: _b, ...d }) => d),
-  deleted: t.deleted,
-  // Hours per mix and the meal dots for each day, so Claude can see heavy runs and missing meals.
-  balance: tripBalance(t).map((b) => ({ day: b.day, hours: Object.fromEntries(Object.entries(b.minutes).filter(([, m]) => m).map(([k, m]) => [k, Math.round(m / 30) / 2])), estimated: b.estimated, lunch: b.lunch, dinner: b.dinner })),
-})
-
 const INSTRUCTIONS = [
   'Tandem holds trips for two travellers, and either traveller may be talking to you. If you do not know which one, ask, then pass their name as traveller so the app shows who acted.',
   'Each traveller has standing details (get_travellers): book rental cars with their rental car company, Avis unless they say otherwise, and point out their discount codes where they apply.',
-  'Read a trip with get_trip before changing it. Build new trips in this order: new_trip, add_place for each location, add_stay, add_item for each day, update_day to set titles and where each night is spent, then check_trip. Items and stays only appear on the map when they have a place_id.',
+  'Read a trip with get_trip before changing it. It returns a short overview with every ID, time, status and booking state; to see notes, links, research or terms, call get_trip again with day, ids or sections. Build new trips in this order: new_trip, add_place for each location, add_stay, add_item for each day, update_day to set titles and where each night is spent, then check_trip. Items and stays only appear on the map when they have a place_id.',
   'Booking: next_bookings lists what to book, most pressing first, with links, codes and cautions. When a traveller wants to book something, call start_booking so the other traveller sees it is being booked, then help them on the booking site, with Claude in Chrome if they have it. Fill in dates, names and codes, but stop before any payment, and before accepting non-refundable terms, and let the traveller review and pay themselves. When they confirm it is booked, call log_booking with the confirmation, total, currency and free-cancellation date, then add_document with the confirmation link or email link if there is one. If they stop, call stop_booking.',
   'Balance: every plan counts towards its day as Travel, Adventure, Explore or Relax (set mix on every new plan), and each day shows lunch and dinner as dots. Add meals as Meal plans with meal Lunch or Dinner, or use update_day lunch or dinner when a lodge or tour includes it. get_trip returns each day\'s balance; when planning, keep the trip varied: avoid more than 5 hours on the road in a day, 3 big adventure days in a row, or 4 busy days without real rest, and say so when a change would cause one.',
   'Choosing: every stay and booking can carry research so the travellers can make an informed choice: kind, a one-sentence why, up to 3 short pros and cons, rating with review count, a one-sentence summary of reviews, and for stays amenities and free cancellation. When you suggest or add an option, research it from the official site and review sites and fill these in, then add 3 to 6 photos with add_photos. Keep every phrase short and sourced.',
@@ -175,16 +158,40 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
   const changed = (rowId: string, conflicts: number | null) =>
     conflicts === null ? fail(`Nothing found with ID ${rowId}.`) : text(conflicts ? `${rowId}: someone changed this at the same moment, so ${conflicts} field(s) were not saved. Read it again.` : `${rowId} updated.`)
 
+  const people = (t: Trip) => t.travellers.map((n) => store.person(n))
+  const today = (t: Trip) => localDate(Date.now(), t.timeZone)
+
   server.registerTool('list_trips', { description: 'List the trips in Tandem.', annotations: reads }, () => text(store.listTrips()))
 
-  server.registerTool('get_trip', { description: 'Read a whole trip: days, items, stays, bookings, flights, expenses, checklist, wishlist, places, documents, and rows that were removed (deleted).', inputSchema: { trip_id: tripId }, annotations: reads }, ({ trip_id }) => {
+  server.registerTool('get_trip', {
+    description: 'Read a trip. With only trip_id it returns a short overview: one line per day, plan, stay, booking, flight, checklist task, idea, document and place, with every ID, time, status, mix, place_id and booking state, plus each day\'s balance and a count of checks and alerts. Notes, links, research and terms are left out ("+notes" marks a plan that has them). For full rows, add day (one day: its plans, that night\'s stays and their bookings), ids (any rows by ID, like ["it-0012","st-0003"]) or sections (whole sections, like ["stays"]). Removed rows are listed by ID.',
+    inputSchema: {
+      trip_id: tripId,
+      day: z.number().int().optional().describe('A day number: its plans, stays and bookings in full'),
+      ids: z.array(z.string()).max(50).optional().describe('Row IDs to read in full, from any section'),
+      sections: z.array(z.enum(SECTIONS)).optional().describe('Whole sections to read in full. Large trips: ask for one or two at a time.'),
+    },
+    annotations: reads,
+  }, ({ trip_id, day, ids, sections }) => {
     const t = load(trip_id)
-    return t ? text({ ...summary(t), travellerDetails: t.travellers.map((n) => store.person(n)) }) : noTrip(trip_id)
+    if (!t) return noTrip(trip_id)
+    if (day === undefined && !ids?.length && !sections?.length) {
+      const zone = t.timeZone
+      return text(tripOverview(t, { people: people(t), problems: validate(t, today(t)), alerts: dueAlerts(t, { now: Date.now(), zone, weather: services.weather?.read(t.id), unit: 'F' }) }))
+    }
+    return text(fitJson({
+      ...(day !== undefined ? { day: dayDetail(t, day) } : {}),
+      ...(ids?.length ? rowsById(t, ids) : {}),
+      ...(sections?.length ? sectionRows(t, sections) : {}),
+    }))
   })
 
-  server.registerTool('check_trip', { description: 'Run the planning rules on a trip and report clashes, gaps and missed deadlines.', inputSchema: { trip_id: tripId }, annotations: reads }, ({ trip_id }) => {
+  server.registerTool('check_trip', { description: 'Run the planning rules on a trip and report clashes, gaps and missed deadlines, errors first. Shows up to 60.', inputSchema: { trip_id: tripId }, annotations: reads }, ({ trip_id }) => {
     const t = load(trip_id)
-    return t ? text(validate(t, localDate(Date.now(), t.timeZone))) : noTrip(trip_id)
+    if (!t) return noTrip(trip_id)
+    const all = validate(t, localDate(Date.now(), t.timeZone))
+    const { shown, more } = firstOf(all, 60)
+    return text(more ? { problems: shown, more: `${more} more; fix these and run check_trip again` } : shown)
   })
 
   server.registerTool('new_trip', {
@@ -323,8 +330,6 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
   }, ({ trip_id, booking_id, traveller: by, ...a }) =>
     changed(booking_id, update(trip_id, 'Bookings', booking_id, clean({ Booked: 'TRUE', Confirmation: a.confirmation, 'Cost total': a.cost_total, Currency: a.currency, Terms: a.terms, 'Cancel by': a.cancel_by, 'Booked by': by, 'Started by': '', 'Started at': '' }), asWho(by))))
 
-  const people = (t: Trip) => t.travellers.map((n) => store.person(n))
-  const today = (t: Trip) => localDate(Date.now(), t.timeZone)
   const bookingView = (t: Trip, b: Trip['bookings'][number]) => {
     const ctx = bookingContext(t, b, people(t), today(t))
     return {
@@ -340,7 +345,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
 
   server.registerTool('next_bookings', {
     description: 'What is still to book, most pressing first, with everything needed to book each one: link, dates, linked plans and stays, discount codes, and cautions such as choosing refundable rates.',
-    inputSchema: { trip_id: tripId, limit: z.number().int().min(1).max(50).optional() },
+    inputSchema: { trip_id: tripId, limit: z.number().int().min(1).max(30).optional().describe('How many to show, 5 by default') },
     annotations: reads,
   }, ({ trip_id, limit }) => {
     const t = load(trip_id)
@@ -399,7 +404,8 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'https:/
     if (!t) return noTrip(trip_id)
     const opts = { now: Date.now(), zone: time_zone || t.timeZone, weather: services.weather?.read(t.id), unit: 'F' as const }
     const view = (a: ReturnType<typeof dueAlerts>[number]) => ({ title: a.title, body: a.body, when: new Date(a.at).toISOString(), urgent: a.urgent })
-    return text({ now: dueAlerts(t, opts).map(view), comingUp: upcomingAlerts(t, opts).map(view) })
+    const now = firstOf(dueAlerts(t, opts), 30), soon = firstOf(upcomingAlerts(t, opts), 30)
+    return text({ now: now.shown.map(view), comingUp: soon.shown.map(view), ...(now.more || soon.more ? { more: `${now.more + soon.more} more not shown` } : {}) })
   })
 
   server.registerTool('get_weather', {

@@ -123,7 +123,7 @@ Yes, this makes sense, and the sheet-as-backend choice is exactly what keeps it 
 | Tool | What it does |
 | --- | --- |
 | `list_trips` | Trips registered in the app, with sheet IDs |
-| `get_trip` | One trip as clean JSON (days, items, bookings, stays, costs) |
+| `get_trip` | One trip as a short overview, one line per row with every ID; `day`, `ids` or `sections` return full rows |
 | `check_trip` | Runs the validation rules and returns problems |
 | `add_item` / `update_item` | Writes a plan item with a proper ID and audit stamp |
 | `log_booking` | Marks a booking done with confirmation and cost |
