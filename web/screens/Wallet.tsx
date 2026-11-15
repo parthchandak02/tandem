@@ -44,7 +44,7 @@ function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pas
         />
       )}
       {docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={onDoc} /></div>}
-      {pass.link && <a href={pass.link} target="_blank" rel="noreferrer" className="press mt-2 flex min-h-9 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="link" size={18} />Open booking</a>}
+      {pass.link && <a href={pass.link} target="_blank" rel="noreferrer" className="press mt-2 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="link" size={18} />Open booking</a>}
       {booking?.booked && <button data-edit onClick={() => onBooked(booking)} className="press mt-1 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="undo" size={18} />Undo booking</button>}
     </article>
   )

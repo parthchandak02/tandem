@@ -28,10 +28,10 @@ export function DayBalanceBar({ b }: { b: DayBalance }) {
   const total = parts.reduce((n, m) => n + b.minutes[m], 0)
   return (
     <div className="grid gap-1.5 px-1 pb-2">
-      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
+      <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
         <span className="flex min-w-0 flex-wrap gap-x-2 tabular-nums">
+          {b.estimated && total > 0 && <span className="text-muted">About</span>}
           {parts.length ? parts.map((m) => <span key={m} style={{ color: MIX_COLOR[m] }}>{hours(b.minutes[m])} {m.toLowerCase()}</span>) : <span className="text-muted">Nothing timed yet</span>}
-          {b.estimated && total > 0 && <span className="text-muted">about</span>}
         </span>
         <MealCount n={b.meals} />
       </div>

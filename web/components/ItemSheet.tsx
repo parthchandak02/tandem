@@ -284,7 +284,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
                 onTick({ ...undo, done: true })
                 setUndo(null)
               }}
-              className="press mt-1 min-h-8 text-xs font-bold text-teal"
+              className="press mt-1 min-h-11 text-sm font-bold text-teal"
             >
               Done. Undo
             </button>

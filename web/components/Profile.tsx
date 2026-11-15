@@ -49,7 +49,7 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
               <p className="font-mono font-medium select-text">{c.code}</p>
               {c.notes && <p className="text-[13px] text-muted">{c.notes}</p>}
             </div>
-            <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-10 px-1 text-sm font-bold text-teal">{copied === c.id ? 'Copied' : 'Copy'}</button>
+            <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-11 px-1 text-sm font-bold text-teal">{copied === c.id ? 'Copied' : 'Copy'}</button>
             <button onClick={() => void save({ ...person, codes: person.codes.filter((x) => x.id !== c.id) })} aria-label={`Remove ${c.label}`} className="press flex size-10 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
           </li>
         ))}
@@ -100,7 +100,7 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
         <div className="flex items-center justify-between pb-2">
           <div>
             <h2 className="text-xl font-extrabold tracking-tight">{who}</h2>
-            <button onClick={onSwitch} className="press min-h-8 text-sm font-bold text-teal">Not you? Switch</button>
+            <button onClick={onSwitch} className="press min-h-11 text-sm font-bold text-teal">Not you? Switch</button>
           </div>
           <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
         </div>
@@ -138,17 +138,17 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
         <section aria-label="Appearance" className={section}>
           <h3 className={label}>Appearance</h3>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
-            {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={`press min-h-10 rounded-lg text-sm font-bold ${value === getTheme() ? 'bg-teal text-on-teal' : 'text-muted'}`}>{name}</button>)}
+            {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={`press min-h-11 rounded-lg text-sm font-bold ${value === getTheme() ? 'bg-teal text-on-teal' : 'text-muted'}`}>{name}</button>)}
           </div>
           <p className="mt-2 text-sm text-muted">Auto follows this device.</p>
           <p className="mt-3 text-sm text-muted">Plan cards</p>
           <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
-            {(['expanded', 'compact'] as const).map((s) => <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`press min-h-10 rounded-lg text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>{s === 'expanded' ? 'Expanded' : 'Compact'}</button>)}
+            {(['expanded', 'compact'] as const).map((s) => <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`press min-h-11 rounded-lg text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>{s === 'expanded' ? 'Expanded' : 'Compact'}</button>)}
           </div>
           <p className="mt-1 text-sm text-muted">Expanded spaces plans by the clock.</p>
           <p className="mt-3 text-sm text-muted">Temperature</p>
           <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
-            {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-10 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}
+            {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-11 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}
           </div>
         </section>
 

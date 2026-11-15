@@ -12,6 +12,12 @@ local/*
 
 data/
 
+# Cook working stills and third-party refs stay local
+cook/refs/
+cook/stills/
+cook/compare/
+
+
 # Databases, uploads, logs and session files stay local
 *.sqlite
 *.sqlite-*

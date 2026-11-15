@@ -71,7 +71,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
         <button onClick={() => next && onDay(next.day)} disabled={!next} aria-label="Next day" className="press -mr-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="-rotate-90"><Icon name="chevron" size={20} /></span></button>
       </div>
       {!isToday && view.day && (
-        <div className="-mt-0.5 flex justify-center"><button onClick={() => onDay(view.day!.day)} className="press min-h-8 rounded-full bg-teal px-3 text-[12px] font-bold text-on-teal">Back to today</button></div>
+        <div className="-mt-0.5 flex justify-center"><button onClick={() => onDay(view.day!.day)} className="press min-h-11 rounded-full bg-teal px-3.5 text-[13px] font-bold text-on-teal">Back to today</button></div>
       )}
       {isToday && <RateLast items={items} onRate={actions.onRate} />}
       {hero && heroDay ? (

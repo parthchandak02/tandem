@@ -188,7 +188,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
           </label>
           {search && <FlightLinks search={search} />}
           <DocLinks docs={docs} onOpen={actions.onDoc} />
-          <button data-edit onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 justify-self-start text-sm font-bold text-teal">Add a document</button>
+          <button data-edit onClick={() => actions.onAddDoc(booking.id)} className="press min-h-11 justify-self-start text-sm font-bold text-teal">Add a document</button>
           {codes.map(({ person, code }) => (
             <p key={code.id} className="rounded-xl bg-paper px-3 py-2 text-sm"><span className="font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}: </span><span className="font-mono font-bold select-text">{code.code}</span>{code.notes ? <span className="text-muted">. {code.notes}</span> : null}</p>
           ))}
@@ -213,21 +213,25 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
   const showStays = !only || only === 'Stays'
   const loose = trip.flights.filter((f) => !f.bookingId || !trip.bookings.some((b) => b.id === f.bookingId))
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} />
-      {left > 0 && !only && (
-        <button data-edit onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white">
-          <span>Book next, one at a time</span>
-          <Icon name="arrow" size={22} />
-        </button>
-      )}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:gap-6">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} />
+        {left > 0 && !only && (
+          <button data-edit onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white md:min-w-56">
+            <span>Book next, one at a time</span>
+            <Icon name="arrow" size={22} />
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-2 xl:gap-6">
       {groups.map(({ group, bookings, booked }) => {
         // Bookings for a stay show on the stay's own card, in its town's row.
         const cards = group === 'Stays' ? bookings.filter((b) => !onStay(b)) : bookings
+        const staysBlock = group === 'Stays' && showStays
         return (
-          <section key={group} aria-label={group} className="grid grid-cols-[minmax(0,1fr)] gap-5">
-            {group === 'Stays' && showStays && !only && <h2 className={`${heading} -mb-3 text-[24px]`}>Stays</h2>}
-            {group === 'Stays' && showStays && <StayRows trip={trip} who={who} actions={actions} />}
+          <section key={group} aria-label={group} className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${staysBlock ? 'xl:col-span-2' : ''}`}>
+            {staysBlock && !only && <h2 className={`${heading} -mb-3 text-[24px]`}>Stays</h2>}
+            {staysBlock && <StayRows trip={trip} who={who} actions={actions} />}
             {cards.length > 0 && (
               <OptionRow label={group === 'Stays' ? 'Other stay bookings' : group} title={group === 'Stays' ? 'Other stay bookings' : group} note={only ? undefined : booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}>
                 {cards.map((b) => <BookingCard key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}
@@ -236,6 +240,7 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
           </section>
         )
       })}
+      </div>
       {only === 'Stays' && !groups.length && stays.length > 0 && <StayRows trip={trip} who={who} actions={actions} />}
       {only === 'Flights' && loose.length > 0 && <Flights trip={{ ...trip, flights: loose }} />}
     </div>
