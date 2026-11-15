@@ -66,6 +66,17 @@ describe('view-only redaction', () => {
     expect(t.flights.find((f) => f.id === 'fl-0001')!.depart).toBe(parseTrip(before).flights.find((f) => f.id === 'fl-0001')!.depart)
     expect(t.days.map((d) => d.date)).toEqual(parseTrip(before).days.map((d) => d.date))
   })
+
+  test('a date written in notes is not wiped as if it were a phone number', () => {
+    const r = sampleRaw()
+    r.Itinerary!.find((x) => x[0] === 'it-0001')![COLUMNS.Itinerary.indexOf('Notes')] = 'Meet on 2027-04-10 at 09:30, backup 04-10-2027, or 10/04/2027. Call +64 3 123 4567 or (555) 123-4567.'
+    const notes = parseTrip(redactDoc(doc(r))).items.find((i) => i.id === 'it-0001')!.notes
+    expect(notes).toContain('2027-04-10')
+    expect(notes).toContain('09:30')
+    expect(notes).toContain('04-10-2027')
+    expect(notes).toContain('10/04/2027')
+    expect(notes).not.toMatch(/123 4567|123-4567/)
+  })
 })
 
 describe('view-only redaction keeps ordinary words', () => {
