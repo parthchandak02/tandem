@@ -3,7 +3,7 @@ import type { FlightSearch } from '../../shared/links'
 import { Icon } from './Icon'
 
 export function FlightLinks({ search }: { search: FlightSearch }) {
-  const link = 'press flex min-h-10 items-center justify-center gap-1 rounded-xl border-2 border-line px-2 text-sm font-bold'
+  const link = 'press flex min-h-11 items-center justify-center gap-1 rounded-xl border-2 border-line px-2 text-sm font-bold'
   return (
     <div>
       <p className="text-sm text-muted">Compare prices</p>

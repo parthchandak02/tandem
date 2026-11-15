@@ -81,13 +81,13 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
         <div className="rounded-card bg-card p-4 text-sm leading-snug">
           <p className="flex items-center justify-between font-bold">Paste this into Claude<Info label="How booking with Claude works">Claude needs the Tandem connector, and Claude in Chrome to click through the site. It fills in the booking, stops before payment so you can check the total and terms, then records it here.</Info></p>
           <button onClick={() => copy(claudePrompt(trip, booking, who), 'prompt')} className={`${btn} mt-2 w-full bg-teal text-sm text-on-teal`}><Icon name="copy" size={16} />{copied === 'prompt' ? 'Copied. Paste it into Claude' : 'Copy the message for Claude'}</button>
-          <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="press mt-1 flex min-h-10 items-center justify-center text-sm font-bold text-teal">Open Claude</a>
+          <a href="https://claude.ai/new" target="_blank" rel="noreferrer" className="press mt-1 flex min-h-11 items-center justify-center text-sm font-bold text-teal">Open Claude</a>
         </div>
       )}
 
       {details && (
         <>
-          <button onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} className="press flex min-h-10 items-center gap-1 justify-self-start px-1 text-sm font-bold text-teal">{showDetails ? 'Hide details' : 'Dates, plans and terms'}</button>
+          <button onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails} className="press flex min-h-11 items-center gap-1 justify-self-start px-1 text-sm font-bold text-teal">{showDetails ? 'Hide details' : 'Dates, plans and terms'}</button>
           {showDetails && (
             <div className="enter grid gap-1 rounded-card bg-card px-4 py-3 text-[15px] leading-snug">
               {ctx.stays.map((s) => <p key={s.id}><span className="font-bold">{s.place}</span>, {dayLabel(s.checkIn)} to {dayLabel(s.checkOut)}{s.address ? `, ${s.address}` : ''}</p>)}
@@ -137,7 +137,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
             <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />
           </label>
           <button className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Mark booked</button>
-          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className="press min-h-10 text-sm font-bold text-teal">Add the confirmation as a document</button>
+          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className="press min-h-11 text-sm font-bold text-teal">Add the confirmation as a document</button>
         </form>
       )}
     </article>

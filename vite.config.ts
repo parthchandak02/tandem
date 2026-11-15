@@ -60,7 +60,11 @@ export default defineConfig({
     }),
   ],
   worker: { format: 'es' },
-  server: { proxy: { '/api': 'http://127.0.0.1:8793' } },
+  server: {
+    host: '127.0.0.1',
+    port: Number(process.env.VITE_PORT ?? 5173),
+    proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 8793}` },
+  },
   // maplibre-gl is already its own chunk at about 1.1 MB, and the app shell is about 660 kB.
   // Both are expected, so the limit sits above them instead of the 500 kB default.
   build: { chunkSizeWarningLimit: 1200 },

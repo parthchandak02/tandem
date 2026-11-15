@@ -21,7 +21,7 @@ export function Screen({ title, hero, children }: { title: string; hero: ReactNo
         aria-hidden={!compact}
         className={`glass pt-safe absolute inset-x-0 top-0 z-10 border-b border-line transition-opacity duration-200 ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
-        <p className="h-11 truncate pr-52 pl-4 text-[15px] leading-[44px] font-bold md:pl-5">{title}</p>
+        <p className="h-11 truncate pr-64 pl-4 text-[15px] leading-[44px] font-bold md:pl-5">{title}</p>
       </div>
       <div
         className="scroller h-full pb-28 md:pb-0"

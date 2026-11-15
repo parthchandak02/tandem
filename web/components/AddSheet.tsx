@@ -44,7 +44,7 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
           <button type="button" onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
-          {KINDS.map((k) => <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={k === kind} className={`press min-h-10 rounded-lg text-sm font-bold ${k === kind ? 'bg-teal text-on-teal' : 'text-muted'}`}>{k}</button>)}
+          {KINDS.map((k) => <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={k === kind} className={`press min-h-11 rounded-lg text-sm font-bold ${k === kind ? 'bg-teal text-on-teal' : 'text-muted'}`}>{k}</button>)}
         </div>
         {kind === 'Activity' && (
           <>

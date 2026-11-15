@@ -71,7 +71,7 @@ function Private({ title }: { title: string }) {
 
 function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onProfile }: { queued: number; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void; who: string; onProfile: () => void }) {
   const net = useNet()
-  const style = 'glass-crisp flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-ink'
+  const style = 'glass-crisp flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
   if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
@@ -79,17 +79,17 @@ function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onPr
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-end px-(--gutter)">
-      <div className="pointer-events-auto mt-2 flex items-center gap-1.5">
+      <div className="pointer-events-auto mt-1.5 flex items-center gap-1.5">
         {note}
         <ModeSwitch mode={mode} onMode={onMode} />
         {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
-        <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink">
-          <Icon name="bell" size={16} />
-          {alerts > 0 && <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
+        <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-ink">
+          <Icon name="bell" size={18} />
+          {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
-        <button onClick={onSearch} aria-label="Search" className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-ink"><Icon name="search" size={16} /></button>
+        <button onClick={onSearch} aria-label="Search" className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
         {/* Trip mode has no tab bar, so the profile sits up here. */}
-        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press glass-crisp shadow-card flex size-8 items-center justify-center rounded-full text-[12px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
+        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-[13px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
       </div>
     </div>
   )
@@ -486,7 +486,7 @@ export function App() {
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
           <p className="min-w-0 truncate text-sm font-semibold">{toast.text}</p>
-          {toast.undo && <button onClick={() => { toast.undo!(); setToast(null) }} className="press min-h-9 shrink-0 text-sm font-bold text-teal">Undo</button>}
+          {toast.undo && <button onClick={() => { toast.undo!(); setToast(null) }} className="press min-h-11 shrink-0 px-1 text-sm font-bold text-teal">Undo</button>}
         </div>
       )}
       {profile && (

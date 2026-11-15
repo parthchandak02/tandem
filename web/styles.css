@@ -203,8 +203,13 @@ a {
 
 .pt-safe { padding-top: calc(env(safe-area-inset-top) + var(--edge)); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
-.maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top) + var(--edge) + 44px); }
+.maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top) + var(--edge) + 52px); }
 .maplibregl-ctrl-group { border-radius: 999px; overflow: hidden; }
+/* Map chrome matches the 44 pt tap floor used everywhere else. */
+.maplibregl-ctrl-group button {
+  width: 44px !important;
+  height: 44px !important;
+}
 .glass {
   background: var(--glass);
   -webkit-backdrop-filter: saturate(170%) blur(18px);

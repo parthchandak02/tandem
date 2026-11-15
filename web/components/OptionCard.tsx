@@ -108,7 +108,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
   const site = siteOf(link)
   const [logo, setLogo] = useState(true)
   return (
-    <article data-row={rowId} aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] ${pick ? 'ring-2 ring-sun' : ''}`}>
+    <article data-row={rowId} aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] md:w-auto md:max-w-none md:shrink ${pick ? 'ring-2 ring-sun' : ''}`}>
       <div className="relative">
         <Gallery tripId={tripId} rowId={rowId} kind={kind} research={research} name={name} />
         <span className="absolute top-2 left-2 inline-flex h-7 items-center gap-1 rounded-full bg-card/90 px-2.5 text-[12px] font-bold text-ink backdrop-blur">
@@ -121,7 +121,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
         <div className="flex items-start gap-2">
           <h3 className="min-w-0 flex-1 text-[17px] leading-snug font-extrabold">{name}</h3>
           {site && logo && (
-            <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-white">
+            <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-white">
               <img src={api(`/api/logo/${site.host}`)} alt="" width={18} height={18} onError={() => setLogo(false)} />
             </a>
           )}
@@ -161,7 +161,7 @@ export function OptionRow({ title, note, children, label }: { title: ReactNode; 
         <h2 className="text-xl font-extrabold tracking-tight">{title}</h2>
         {note && <p className="text-sm font-semibold text-muted">{note}</p>}
       </div>
-      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 items-stretch gap-3 overflow-x-auto px-4 pt-0.5 pb-2 md:-mx-6 md:scroll-px-6 md:px-6">{children}</div>
+      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 items-stretch gap-3 overflow-x-auto px-4 pt-0.5 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-3">{children}</div>
     </section>
   )
 }
