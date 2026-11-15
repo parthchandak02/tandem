@@ -44,9 +44,13 @@ export function computeBudget(trip: Trip): Budget {
   const picks = trip.stays.filter((s) => s.pick === 'Pick')
 
   const carried = new Set<string>()
-  for (const i of trip.items) if (i.bookingId && itemCost(trip, i) > 0) carried.add(i.bookingId)
-  for (const s of trip.stays) if (s.bookingId) carried.add(s.bookingId)
-  const standalone = (b: Booking) => !carried.has(b.id) && b.itemIds.length === 0 && b.costTotal !== null
+  for (const i of [...planned, ...optional]) {
+    if (i.status !== 'Optional' && itemCost(trip, i) <= 0) continue
+    if (i.bookingId) carried.add(i.bookingId)
+    for (const b of trip.bookings) if (b.itemIds.includes(i.id)) carried.add(b.id)
+  }
+  for (const s of picks) if (s.bookingId) carried.add(s.bookingId)
+  const standalone = (b: Booking) => !carried.has(b.id) && b.costTotal !== null
 
   const lines = [
     sum(planned.map(costed), 'Flights, activities and car'),
@@ -66,7 +70,7 @@ export function computeBudget(trip: Trip): Budget {
   return {
     lines,
     optional: optionalLine,
-    total: add('Total', [...lines, optionalLine]),
+    total: add('Total', lines),
     committed: sum(
       trip.bookings.filter((b) => b.booked && b.costTotal !== null).map((b) => ({ amount: b.costTotal as number, currency: b.currency })),
       'Committed',

@@ -12,6 +12,17 @@ describe('where the money goes', () => {
     expect(s.perPerson).toBe(Math.round(s.total / 2))
   })
 
+  it('matches the budget when a booking carries the price for an item or an optional plan has a cost', () => {
+    const t = trip((raw) => {
+      setCell(raw, 'Itinerary', 'it-0005', 'Cost total', '')
+      setCell(raw, 'Itinerary', 'it-0005', 'Cost per person', '')
+      setCell(raw, 'Itinerary', 'it-0006', 'Cost total', '5000')
+    })
+    const { lines } = costLines(t)
+    const s = summarise(t, lines, '2027-03-01')
+    expect(s.total).toBe(computeBudget(t).total.home)
+  })
+
   it('groups by kind, splitting booked from still to book', () => {
     const t = trip((raw) => {
       setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
