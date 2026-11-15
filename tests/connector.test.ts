@@ -134,7 +134,7 @@ describe('tools', () => {
     const stay = (await call(t, 'add_stay', { trip_id: 'japan', base: 'Kyoto', place: 'Hotel Gion', check_in: '2028-03-01', check_out: '2028-03-03', pick: 'Pick', place_id: place })).result.content![0].text
     await call(t, 'update_day', { trip_id: 'japan', day: 1, title: 'Temples', night_at: stay })
     await call(t, 'add_item', { trip_id: 'japan', day: 1, optional: false, plan: 'Walk Gion', start: '10:00', place_id: place })
-    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'japan' })).result.content![0].text)
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'japan', sections: ['days', 'items'] })).result.content![0].text)
     expect(trip.days).toHaveLength(3)
     expect(trip.days[1].title).toBe('Temples')
     expect(trip.days[1].route).toEqual(['Gion'])
@@ -219,7 +219,7 @@ describe('tools', () => {
     expect(docRow()).toMatchObject({ Title: 'Tea ceremony ticket', 'Linked to': 'bk-0002', Kind: 'Ticket' })
     await call(t, 'update_document', { trip_id: 'sample', document_id: id, remove: true })
     expect(docRow().Deleted).toBe('TRUE')
-    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample', sections: ['documents'] })).result.content![0].text)
     expect(trip.documents.map((d: { id: string }) => d.id)).toEqual(['dc-0001'])
   })
   it('fixes a changed flight booking end to end, like a reroute', async () => {
@@ -234,7 +234,7 @@ describe('tools', () => {
     // A plan on the wrong day moves, with its own time zone and a fixed per-person cost.
     await call(t, 'update_item', { trip_id: 'sample', item_id: 'it-0003', day: 0, time_zone: 'Asia/Hong_Kong', cost_per_person: 2985 })
     expect(doc().tabs.Itinerary.find((r) => r.ID === 'it-0003')).toMatchObject({ Day: 'Day 0', Date: '2027-04-10', 'Time zone': 'Asia/Hong_Kong', 'Cost per person': '2985' })
-    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample', sections: ['flights', 'deleted'] })).result.content![0].text)
     expect(read.flights.map((f: { id: string }) => f.id)).not.toContain('fl-0001')
     expect(read.deleted).toContainEqual(expect.objectContaining({ tab: 'Flights', id: 'fl-0001' }))
     await call(t, 'restore', { trip_id: 'sample', ids: ['fl-0001'] })
@@ -247,7 +247,7 @@ describe('tools', () => {
     expect(out).toContain('bk-0002: removed')
     expect(out).toContain('dy-0001: not a row')
     expect(out).toContain('it-9999: not found')
-    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    const read = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample', sections: ['stays', 'places'] })).result.content![0].text)
     expect(read.stays.map((x: { id: string }) => x.id)).not.toContain('st-0001')
     expect(read.places.map((x: { id: string }) => x.id)).not.toContain('pl-gion')
   })
@@ -295,7 +295,7 @@ describe('tools', () => {
   })
   it('adds a day at the start and keeps plans on their dates', async () => {
     const { access_token: t } = await signIn()
-    const read = async () => JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
+    const read = async () => JSON.parse((await call(t, 'get_trip', { trip_id: 'sample', sections: ['days', 'items'] })).result.content![0].text)
     await call(t, 'change_trip_dates', { trip_id: 'sample', start_date: '2027-04-09', end_date: '2027-04-14', mode: 'keep', confirm: true })
     const trip = await read()
     expect(trip.days.map((d: { day: number; date: string }) => `${d.day} ${d.date}`)).toEqual(['0 2027-04-09', '1 2027-04-10', '2 2027-04-11', '3 2027-04-12', '4 2027-04-13', '5 2027-04-14'])
@@ -321,8 +321,8 @@ describe('tools', () => {
     expect(said).toContain('counts as Relax')
     await call(t, 'add_item', { trip_id: 'sample', day: 2, optional: false, plan: 'Ramen', kind: 'Meal', meal: 'Lunch', start: '12:00' })
     await call(t, 'update_day', { trip_id: 'sample', day: 2, dinner: 'Included at the ryokan' })
-    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample' })).result.content![0].text)
-    const day2 = trip.balance.find((b: { day: number }) => b.day === 2)
+    const trip = JSON.parse((await call(t, 'get_trip', { trip_id: 'sample', day: 2 })).result.content![0].text)
+    const day2 = trip.day.balance
     expect(day2).toMatchObject({ lunch: 'planned', dinner: 'included' })
     expect(day2.hours.Relax).toBeGreaterThanOrEqual(2)
     expect((await call(t, 'set_fields', { trip_id: 'sample', edits: [{ id: 'it-0004', fields: { Mix: 'Lazy' } }] })).result.isError).toBe(true)
