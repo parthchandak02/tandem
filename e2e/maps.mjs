@@ -18,7 +18,7 @@ await page.getByRole('button', { name: 'Alex' }).click()
 await ready()
 await page.getByRole('button', { name: /^Day 2,/ }).click()
 await page.waitForTimeout(2000)
-const times = await page.evaluate(() => tandemMap.queryRenderedFeatures({ layers: ['route-times'] }).map((f) => f.properties.time))
+const times = await page.evaluate(() => window.tandemMap.queryRenderedFeatures({ layers: ['route-times'] }).map((f) => f.properties.time))
 // A fresh test server may not have fetched any road shapes yet, and without them there are no times.
 const roads = Object.keys(await (await fetch(`${base}/api/trips/sample/lines`)).json()).length
 if (roads) check('the day shows drive times on its route', times.length > 0, times.join(', '))
@@ -27,26 +27,26 @@ check('the key shows while planning', await page.getByRole('region', { name: 'Ma
 
 await page.getByRole('button', { name: 'Map style' }).click()
 await page.getByRole('menuitemradio', { name: /Topo/ }).click()
-await page.waitForFunction(() => tandemMap.getLayer('hillshade') && tandemMap.getLayer('contour-lines'), null, { timeout: 20000 }).then(() => check('Topo adds hill shading and contours', true)).catch(() => check('Topo adds hill shading and contours', false))
+await page.waitForFunction(() => window.tandemMap.getLayer('hillshade') && window.tandemMap.getLayer('contour-lines'), null, { timeout: 20000 }).then(() => check('Topo adds hill shading and contours', true)).catch(() => check('Topo adds hill shading and contours', false))
 await page.waitForTimeout(2500)
 await page.screenshot({ path: 'local/shots/topo.png' })
 const hasKey = !!(await (await fetch(`${base}/api/map-config`)).json()).linzKey
 await page.getByRole('button', { name: 'Map style' }).click()
 if (hasKey) {
   await page.getByRole('menuitemradio', { name: /Aerial/ }).click()
-  check('Aerial adds the photo layer', await page.waitForFunction(() => tandemMap.getLayer('aerial'), null, { timeout: 10000 }).then(() => true).catch(() => false))
+  check('Aerial adds the photo layer', await page.waitForFunction(() => window.tandemMap.getLayer('aerial'), null, { timeout: 10000 }).then(() => true).catch(() => false))
   await page.getByRole('button', { name: 'Map style' }).click()
 } else check('Aerial waits for a LINZ key', await page.getByRole('menuitemradio', { name: /Aerial/ }).isDisabled())
 await page.getByRole('menuitemradio', { name: /^Map/ }).click().catch(() => {})
 
-const before = await page.evaluate(() => ({ z: tandemMap.getZoom(), c: tandemMap.getCenter() }))
+const before = await page.evaluate(() => ({ z: window.tandemMap.getZoom(), c: window.tandemMap.getCenter() }))
 await page.reload()
 await ready()
 await page.waitForTimeout(800)
-const after = await page.evaluate(() => ({ z: tandemMap.getZoom(), c: tandemMap.getCenter() }))
+const after = await page.evaluate(() => ({ z: window.tandemMap.getZoom(), c: window.tandemMap.getCenter() }))
 check('the map reopens where it was left', Math.abs(after.z - before.z) < 0.3 && Math.abs(after.c.lng - before.c.lng) < 0.05, `${before.z.toFixed(2)} then ${after.z.toFixed(2)}`)
 
-const pin = await page.evaluate(() => { const f = tandemMap.queryRenderedFeatures({ layers: ['stays'] })[0]; if (!f) return null; const q = tandemMap.project(f.geometry.coordinates); return { x: q.x, y: q.y } })
+const pin = await page.evaluate(() => { const f = window.tandemMap.queryRenderedFeatures({ layers: ['stays'] })[0]; if (!f) return null; const q = window.tandemMap.project(f.geometry.coordinates); return { x: q.x, y: q.y } })
 if (pin) {
   await page.mouse.click(pin.x, pin.y)
   await page.waitForTimeout(500)

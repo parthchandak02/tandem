@@ -32,6 +32,7 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
     await next()
     c.header('X-Robots-Tag', NOINDEX)
     if (!c.res.headers.get('Cache-Control')) c.header('Cache-Control', 'no-store')
+    return
   })
 
   const api = new Hono()

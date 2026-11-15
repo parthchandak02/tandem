@@ -60,4 +60,26 @@ describe('build and test warnings', () => {
   it('chooses a fresh worker per test file', () => {
     expect(config.test?.isolate).toBe(true)
   })
+
+  it('keeps strict return and override checks turned on in tsconfig', () => {
+    const tsconfig = JSON.parse(fs.readFileSync('tsconfig.json', 'utf8'))
+    expect(tsconfig.compilerOptions.noImplicitReturns).toBe(true)
+    expect(tsconfig.compilerOptions.noImplicitOverride).toBe(true)
+  })
+
+  it('approves esbuild install scripts and keeps @hono/node-server patched', () => {
+    const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+    expect(pkg.allowScripts?.esbuild).toBe(true)
+    const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
+    expect(lock.packages['node_modules/@hono/node-server'].version).toBe('2.1.8')
+  })
+
+  it('drops a stale PLAYWRIGHT_BROWSERS_PATH before browser tests launch Chromium', () => {
+    const script = fs.readFileSync('scripts/e2e.sh', 'utf8')
+    expect(script).toContain('unset PLAYWRIGHT_BROWSERS_PATH')
+    for (const file of ['e2e/maps.mjs', 'e2e/wide.mjs']) {
+      const text = fs.readFileSync(file, 'utf8')
+      expect(text, file).not.toMatch(/(?<![.\w])tandemMap\b/)
+    }
+  })
 })

@@ -107,7 +107,7 @@ export function buildDoc(tripId: string, sheetId: string, raw: RawValues, fetche
 }
 
 export function toNumber(s: string): number | null {
-  const t = (s ?? '').replace(/[^0-9.\-]/g, '')
+  const t = (s ?? '').replace(/[^0-9.-]/g, '')
   if (t === '' || t === '-' || t === '.') return null
   const n = Number(t)
   return Number.isFinite(n) ? n : null

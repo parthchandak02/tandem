@@ -15,6 +15,11 @@ else
   NODE_BIN=$(readlink -f "$NODE_BIN") # /usr/local/bin/node is a link; npm lives beside the real one
 fi
 export PATH="$(dirname "$NODE_BIN"):$PATH"
+# On the VPS /etc/environment points PLAYWRIGHT_BROWSERS_PATH at /opt/ms-playwright, which may
+# hold an older browser while the matching one lives in ~/.cache/ms-playwright.
+if [ -n "$PLAYWRIGHT_BROWSERS_PATH" ] && ! node -e "const fs = require('node:fs'), { chromium } = require('playwright'); process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1)" 2>/dev/null; then
+  unset PLAYWRIGHT_BROWSERS_PATH
+fi
 PORT=${E2E_PORT:-8896}
 CONNECTOR_PORT=${E2E_CONNECTOR_PORT:-8898}
 VIEW_PORT=${E2E_VIEW_PORT:-8897}

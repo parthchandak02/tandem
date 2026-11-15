@@ -28,7 +28,7 @@ for (const [w, h] of [[1440, 900], [820, 1100]]) {
   check(`${w}: the nav is a rail`, rail.height === h && rail.width < 100)
   check(`${w}: the panel docks left at full height`, panel.width >= 380 && panel.y < 30)
   await page.screenshot({ path: `${out}/wide-${w}-map.png` })
-  const inView = await page.evaluate(() => { return tandemMap.queryRenderedFeatures({ layers: ['stays'] }).length })
+  const inView = await page.evaluate(() => { return window.tandemMap.queryRenderedFeatures({ layers: ['stays'] }).length })
   check(`${w}: stays are visible beside the panel`, inView >= 8, `${inView}`)
   await page.getByRole('link', { name: 'Plan' }).click()
   await page.waitForTimeout(700)
