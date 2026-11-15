@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from '../server/sqlite'
 
 const source = path.join(process.env.TANDEM_DATA_DIR ?? 'data', 'tandem.sqlite')
 const dir = process.env.TANDEM_BACKUP_DIR ?? path.join(os.homedir(), 'Backups', 'tandem')
