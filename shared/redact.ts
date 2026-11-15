@@ -20,7 +20,7 @@ const SEATS = /\b(seats?)\b[^.\n]*/gi
 const DATE_SHAPE = /\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g
 
 /** Free text people or Claude wrote, where codes, prices, phone numbers and seats get copied. */
-const TEXT = new Set(['Plan', 'Where', 'Notes', 'Plan B', 'What', 'For', 'Terms', 'Why', 'Tip', 'Reviews', 'Pros', 'Cons', 'Task', 'Wish', 'Where and why', 'Title', 'Description', 'Weather'])
+const TEXT = new Set(['Plan', 'Where', 'Notes', 'Plan B', 'What', 'For', 'Terms', 'Why', 'Tip', 'Reviews', 'Pros', 'Cons', 'Task', 'Wish', 'Where and why', 'Title', 'Description', 'Weather note', 'Lunch', 'Dinner'])
 
 /** A code has a digit in it or is all capitals, so a word like "Booking" next to it is left alone. */
 const looksLikeCode = (s: string) => s.length >= MIN_SECRET && (/\d/.test(s) || (/^[A-Z0-9-]+$/.test(s) && s.length >= 5))

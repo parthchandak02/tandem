@@ -89,4 +89,20 @@ describe('view-only redaction keeps ordinary words', () => {
     expect(notes).toContain(`Booking ref ${MASK}`)
     expect(notes).not.toMatch(/5,970|400 SGD/)
   })
+
+  test('free text columns on Days (Weather note, Lunch, Dinner) are scrubbed', () => {
+    const r = sampleRaw()
+    const dayRow = r.Days!.find((x) => x[0] === 'dy-0001')!
+    dayRow[COLUMNS.Days.indexOf('Weather note')] = 'Call +64 3 123 4567, email guide@example.com, ticket $120.'
+    dayRow[COLUMNS.Days.indexOf('Lunch')] = 'Booked under 55QHT2, $45 pp, call 555-234-5678.'
+    dayRow[COLUMNS.Days.indexOf('Dinner')] = 'Seat 14A note, contact host@example.org.'
+    const day = parseTrip(redactDoc(doc(r))).days.find((d) => d.id === 'dy-0001')!
+    expect(day.weather).not.toContain('123 4567')
+    expect(day.weather).not.toContain('guide@example.com')
+    expect(day.weather).not.toContain('$120')
+    expect(day.lunch).not.toContain('$45')
+    expect(day.lunch).not.toContain('555-234-5678')
+    expect(day.dinner).not.toContain('14A')
+    expect(day.dinner).not.toContain('host@example.org')
+  })
 })
