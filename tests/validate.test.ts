@@ -45,6 +45,20 @@ describe('health checks', () => {
     expect(p.find((x) => x.rule === 'order')?.level).toBe('warning')
   })
 
+  it('Optional, Alternative and Skip items do not count as out of order', () => {
+    expect(rules((r) => {
+      addRow(r, 'Itinerary', it0({ ID: 'it-9005a', Start: '07:00', Plan: 'Maybe early', Status: 'Optional' }))
+      addRow(r, 'Itinerary', it0({ ID: 'it-9005b', Start: '07:00', Plan: 'Backup early', Kind: 'Alternative' }))
+      addRow(r, 'Itinerary', it0({ ID: 'it-9005c', Start: '07:00', Plan: 'Skipped early', Status: 'Skip' }))
+    })).not.toContain('order')
+    // A dragged day still leaves backups out of the order check.
+    expect(rules((r) => {
+      setCell(r, 'Itinerary', 'it-0004', 'Order', '1')
+      setCell(r, 'Itinerary', 'it-0005', 'Order', '2')
+      addRow(r, 'Itinerary', it0({ ID: 'it-9005d', Start: '09:00', Plan: 'Rain backup', Kind: 'Alternative' }))
+    })).not.toContain('order')
+  })
+
   it('no-start: NZ Day 3, dolphin swim with no time', () => {
     expect(rules((r) => {
       setCell(r, 'Itinerary', 'it-0005', 'Start', '')

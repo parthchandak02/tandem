@@ -56,7 +56,8 @@ const outOfOrder: Rule = (trip) => {
   const out: Problem[] = []
   for (const [day, rows] of byDay(trip)) {
     // A day dragged into its own order is read in that order; otherwise in the order it was written.
-    const items = rows.some((i) => i.order !== null) ? dayItems(trip, day) : rows
+    const active = rows.filter(isActive)
+    const items = active.some((i) => i.order !== null) ? dayItems(trip, day).filter(isActive) : active
     let prev: Item | null = null
     for (const i of items) {
       if (!i.start) continue
