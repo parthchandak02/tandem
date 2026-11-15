@@ -6,6 +6,14 @@ const base = `http://127.0.0.1:${process.env.PORT}`
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`); if (!ok) process.exitCode = 1 }
 const doc = async () => (await fetch(`${base}/api/trips/sample`)).json()
 const row = async (id) => (await doc()).tabs.Itinerary.find((r) => r.ID === id)
+const waitRow = async (id, pred) => {
+  for (let i = 0; i < 20; i++) {
+    const r = await row(id)
+    if (pred(r)) return r
+    await page.waitForTimeout(200)
+  }
+  return row(id)
+}
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
@@ -51,13 +59,11 @@ await add.getByRole('button', { name: 'Close' }).click()
 const hero = (await header.locator('[data-hero]').textContent()) ?? ''
 const heroId = (await doc()).tabs.Itinerary.find((r) => hero.includes(r.Plan))?.ID
 await header.getByRole('button', { name: /^Done: / }).click()
-await page.waitForTimeout(700)
-check('Done marks it done', (await row(heroId))?.Done === 'TRUE', heroId)
+check('Done marks it done', (await waitRow(heroId, (r) => r?.Done === 'TRUE'))?.Done === 'TRUE', heroId)
 const rate = header.getByText(/^How was /)
 check('then asks how it was', await rate.isVisible())
 await header.getByRole('button', { name: /^4 stars for / }).click()
-await page.waitForTimeout(700)
-check('one tap saves the stars', (await row(heroId))?.Rating === '4')
+check('one tap saves the stars', (await waitRow(heroId, (r) => r?.Rating === '4'))?.Rating === '4')
 check('and the question goes away', !(await rate.isVisible()))
 
 // The details of a done plan let you change the stars and add a line.
@@ -69,8 +75,7 @@ await sheet.waitFor()
 await sheet.getByRole('button', { name: 'Add a note' }).click()
 await sheet.getByLabel('Review').fill('Worth the climb')
 await sheet.getByLabel('Review').blur()
-await page.waitForTimeout(700)
-check('a note saves as the review', (await row(heroId))?.Review === 'Worth the climb')
+check('a note saves as the review', (await waitRow(heroId, (r) => r?.Review === 'Worth the climb'))?.Review === 'Worth the climb')
 await page.keyboard.press('Escape'); await page.waitForTimeout(400)
 check('another screen in Trip mode has a way back to the map', await page.getByRole('link', { name: 'Back to map' }).isVisible())
 await page.getByRole('link', { name: 'Back to map' }).click()
