@@ -141,7 +141,7 @@ export function TimelineKey() {
   const dot = 'relative inline-block size-3.5 rounded-full border-2'
   const corner = (bg: string) => <span className={`absolute -right-1 -bottom-1 size-2 rounded-full ${bg}`} />
   return (
-    <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1 text-[12px] font-semibold text-muted">
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[13px] font-semibold text-muted">
       <span className="flex items-center gap-1.5"><span className={`${dot} border-line`}>{corner('bg-ok')}</span>Booked</span>
       <span className="flex items-center gap-1.5"><span className={`${dot} border-hot`}>{corner('bg-hot')}</span>To book</span>
       <span className="flex items-center gap-1.5"><span className={`${dot} border-dashed border-muted`} />Optional</span>

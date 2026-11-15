@@ -100,7 +100,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
   const buckets = view === 'day' ? byDay(trip, lines) : byGroup(lines)
   return (
     <main className="pt-safe scroller h-full">
-      <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-3.5 px-(--gutter) pb-28 md:pb-6">
+      <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-3.5 px-(--gutter) pb-36 md:pb-8">
         <header className="pt-3">
           <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Money</h1>
         </header>
@@ -117,7 +117,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
               {unpriced.length > 0 && (
                 <>
                   <button onClick={() => setShowUnpriced(!showUnpriced)} aria-expanded={showUnpriced} className="press flex items-center gap-2 text-left text-hot"><Icon name="info" size={16} />{unpriced.length === 1 ? '1 thing has no price yet' : `${unpriced.length} things have no price yet`}, so the plan costs more than this</button>
-                  {showUnpriced && <ul className="enter ml-6 grid gap-0.5">{unpriced.map((u) => <li key={u.id}><button onClick={() => onOpen(u.ref)} className="press flex min-h-9 items-center gap-1.5 text-left font-semibold text-teal">{u.label}<Icon name="arrow" size={14} /></button></li>)}</ul>}
+                  {showUnpriced && <ul className="enter ml-6 grid gap-0.5">{unpriced.map((u) => <li key={u.id}><button onClick={() => onOpen(u.ref)} className="press flex min-h-11 items-center gap-1.5 text-left font-semibold text-teal">{u.label}<Icon name="arrow" size={14} /></button></li>)}</ul>}
                 </>
               )}
               {optional > 0 && <p className="text-muted">+{usd(optional)} if you add the optional plans</p>}

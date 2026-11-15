@@ -145,7 +145,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
         {groups.length > 1 && (
           <div role="radiogroup" aria-label="Show" className="pager mx-auto flex w-full max-w-2xl shrink-0 gap-2 overflow-x-auto px-(--gutter) pb-2">
             {[null, ...groups].map((g) => (
-              <button key={g ?? 'all'} role="radio" aria-checked={only === g} onClick={() => setOnly(g)} className={`press flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-bold ${only === g ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
+              <button key={g ?? 'all'} role="radio" aria-checked={only === g} onClick={() => setOnly(g)} className={`press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-bold ${only === g ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
                 {g && <Icon name={GROUP_ICON[g] ?? 'flag'} size={14} />}{g ?? 'All'}
                 <span className="opacity-70">{g ? all.filter((h) => h.group === g).length : all.length}</span>
               </button>
@@ -156,9 +156,9 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
           {query.trim() && !all.length && <p className="px-2 pt-6 text-center font-medium text-muted">Nothing found for "{query.trim()}"</p>}
           {!query.trim() && (recent.length ? (
             <section aria-label="Recent" className="pt-2">
-              <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Recent<button onClick={() => { clearSearches(); setRecent([]) }} className="press min-h-9 px-1 font-sans text-sm font-bold text-muted">Clear</button></h2>
+              <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Recent<button onClick={() => { clearSearches(); setRecent([]) }} className="press min-h-11 px-1 font-sans text-sm font-bold text-muted">Clear</button></h2>
               <div className="flex flex-wrap gap-2">
-                {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press flex min-h-10 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold"><Icon name="undo" size={14} />{r}</button>)}
+                {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press flex min-h-11 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold"><Icon name="undo" size={14} />{r}</button>)}
               </div>
             </section>
           ) : <p className="px-2 pt-6 text-center font-medium text-muted">Plans, stays, bookings, codes, notes, or a new place</p>)}

@@ -52,7 +52,7 @@ export function RateIt({ item, onRate, onReview }: { item: Item; onRate: (stars:
           className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink"
         />
       ) : (
-        <button onClick={() => setNote(true)} className="press min-h-10 text-sm font-bold text-teal">Add a note</button>
+        <button onClick={() => setNote(true)} className="press min-h-11 text-sm font-bold text-teal">Add a note</button>
       )}
     </section>
   )

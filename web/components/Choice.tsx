@@ -48,7 +48,7 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
         {heading}
         <div role="radiogroup" aria-label={label} className="grid gap-1 rounded-xl bg-paper p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
           {options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-10 truncate rounded-lg px-2 text-sm font-bold ${o.value === current ? 'bg-teal text-on-teal' : 'text-muted'}`}>{o.label}</button>
+            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-11 truncate rounded-lg px-2 text-sm font-bold ${o.value === current ? 'bg-teal text-on-teal' : 'text-muted'}`}>{o.label}</button>
           ))}
         </div>
         {name && <input type="hidden" name={name} value={current} />}
@@ -62,7 +62,7 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
         {heading}
         <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
           {options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-10 rounded-full border-2 px-3.5 text-sm font-bold ${o.value === current ? 'border-teal bg-teal text-on-teal' : 'border-line text-muted'}`}>{o.label}</button>
+            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-11 rounded-full border-2 px-3.5 text-sm font-bold ${o.value === current ? 'border-teal bg-teal text-on-teal' : 'border-line text-muted'}`}>{o.label}</button>
           ))}
         </div>
         {name && <input type="hidden" name={name} value={current} />}

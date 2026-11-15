@@ -36,7 +36,7 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
         onChange={(e) => setText(e.target.value)}
         placeholder="Add something to this day"
         aria-label={`Add something to Day ${day.day}`}
-        className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-line bg-transparent px-3.5 font-medium text-ink placeholder:text-muted"
+        className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-muted bg-card/60 px-3.5 font-medium text-ink placeholder:text-muted"
       />
       {text.trim() && (
         <>
@@ -165,7 +165,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
 
   return (
     <main className="pt-safe @container flex h-full flex-col">
-      <p className="h-11 shrink-0 truncate pr-56 pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
+      <p className="h-11 shrink-0 truncate pr-64 pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
       <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
         {trip.days.map((d, i) => {
           const b = balance[i]
@@ -176,13 +176,13 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 onClick={() => go(i)}
                 aria-current={i === index ? 'true' : undefined}
                 aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
-                className="press relative size-[52px] shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
+                className="press relative size-14 shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
                 style={{ outline: i === index ? '3px solid var(--sun)' : 'none', outlineOffset: 2 }}
               >
                 {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-0 bg-black/40" />
                 <span className="relative block text-lg leading-5 font-extrabold">{d.day}</span>
-                <span className="relative block text-[10px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
+                <span className="relative block text-[11px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
               </button>
             </div>
           )
@@ -190,7 +190,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2 @min-[600px]:px-5">
         <TimelineKey />
-        {style === 'expanded' && <p className="text-[12px] font-semibold text-muted"><MixKey /></p>}
+        {style === 'expanded' && <p className="text-[13px] font-semibold text-muted"><MixKey /></p>}
       </div>
       <div className="relative flex min-h-0 flex-1">
       <div

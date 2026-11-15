@@ -58,7 +58,7 @@ type Snap = 'peek' | 'half' | 'tall'
 function Legend({ bottom }: { bottom: number }) {
   const item = 'flex items-center gap-1.5'
   return (
-    <div aria-label="Map key" className="glass shadow-card pointer-events-none absolute right-3 z-[4] flex gap-3 rounded-full px-3 py-1.5 text-[11px] font-bold" style={{ bottom }}>
+    <div aria-label="Map key" className="glass shadow-card pointer-events-none absolute right-3 z-[4] flex max-w-[min(100%-1.5rem,22rem)] flex-wrap justify-end gap-x-3 gap-y-1 rounded-2xl px-3 py-2 text-[12px] font-bold" style={{ bottom }}>
       <span className={item}><span className="h-[3px] w-4 rounded-full bg-teal" />Drive</span>
       <span className={item}><span className="w-4 border-t-[3px] border-dotted border-muted" />Flight</span>
       <span className={item}><span className="size-3 rounded-[3px] bg-ink" />Stay</span>
@@ -87,7 +87,7 @@ function OfflinePanel({ state, basic, share, error, onSave, onClose }: { state: 
       {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}. Try again and it will pick up where it stopped.</p>}
       {share !== null ? (
         <div className="mt-3" role="status" aria-label={`Saving, ${Math.round(share * 100)} percent`}>
-          <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-teal" style={{ width: `${Math.max(share * 100, 2)}%` }} /></div>
           <p className="mt-1 text-sm font-semibold text-muted">Keep Tandem open while it saves. You can close this card.</p>
         </div>
       ) : (
@@ -180,7 +180,7 @@ function BasemapMenu({ value, hasKey, onPick }: { value: Basemap; hasKey: boolea
   const note = (b: Basemap) => (b === 'map' ? 'Works with no signal' : !online ? 'Needs signal' : b === 'aerial' && !hasKey ? 'Needs a LINZ key' : 'Needs signal')
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Map style" className="glass shadow-card press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold"><Icon name="layers" size={15} />{BASEMAPS.find(([b]) => b === value)?.[1]}</button>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Map style" className="glass shadow-card press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold"><Icon name="layers" size={16} />{BASEMAPS.find(([b]) => b === value)?.[1]}</button>
       {open && (
         <div role="menu" className="glass shadow-card absolute top-10 left-0 z-20 w-52 rounded-card p-1.5">
           {BASEMAPS.map(([b, name]) => {
@@ -222,7 +222,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
         {!place.checked && (
           <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-muted">
             <span>{place.source === 'Estimate' ? 'Spot is an estimate' : 'Spot from a map search'}</span>
-            <button data-edit onClick={onConfirm} className="press min-h-9 font-bold text-teal">Looks right</button>
+            <button data-edit onClick={onConfirm} className="press min-h-11 font-bold text-teal">Looks right</button>
           </p>
         )}
         <div className="mt-3 mb-5 grid grid-cols-2 gap-2">
@@ -272,7 +272,7 @@ function PlanHeader({ trip, now }: { trip: Trip; now: number }) {
     <div className="px-4">
       <p className="font-display text-[24px] leading-none font-extrabold tracking-tight">{days > 0 ? <>{days} days <span className="font-hand text-[24px] font-bold text-teal">to go</span></> : trip.name}</p>
       <div className="mt-2 flex items-center gap-3">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-teal to-sun" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-teal" style={{ width: `${total ? Math.max((booked / total) * 100, 2) : 0}%` }} /></div>
         <p className="text-sm font-semibold text-muted">{booked} of {total} booked</p>
       </div>
     </div>
@@ -480,7 +480,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focu
           )}
           {/* Once the map is saved there is nothing to say here; its status lives in the profile. */}
           {(!offline?.saved || share !== null || panel) && (
-            <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold">
+            <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
               <Icon name={offline?.saved ? 'check' : 'offline'} size={15} />{share !== null ? `Saving ${Math.round(share * 100)}%` : offline?.saved ? 'Map saved' : basic ? 'Basic map' : 'Save map'}
             </button>
           )}
@@ -525,10 +525,10 @@ export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focu
             <div className="flex justify-center pt-2 pb-1.5 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
             {mode === 'trip' && tripDayRow ? <TripHeader trip={trip} day={tripDayRow} now={now} actions={sheetActions} onDay={setTripDay} /> : <PlanHeader trip={trip} now={now} />}
             {mode === 'plan' && <div onPointerDown={(e) => e.stopPropagation()} className="pager mt-2 flex touch-pan-x gap-1.5 overflow-x-auto px-4">
-              <button onClick={() => showDay(null)} aria-pressed={activeDay === null && !world} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${activeDay === null && !world ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
-              {arcs.length > 0 && <button onClick={() => showDay(null, true)} aria-pressed={world && activeDay === null} className={`press min-h-9 shrink-0 rounded-full px-3 text-[13px] font-bold ${world && activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>Flights</button>}
+              <button onClick={() => showDay(null)} aria-pressed={activeDay === null && !world} className={`press min-h-11 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${activeDay === null && !world ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>All</button>
+              {arcs.length > 0 && <button onClick={() => showDay(null, true)} aria-pressed={world && activeDay === null} className={`press min-h-11 shrink-0 rounded-full px-3.5 text-[13px] font-bold ${world && activeDay === null ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>Flights</button>}
               {trip.days.map((d) => (
-                <button key={d.id} onClick={() => showDay(d.day)} aria-pressed={activeDay === d.day} aria-label={`Day ${d.day}, ${d.title}`} className={`press min-h-9 min-w-9 shrink-0 rounded-full text-[13px] font-bold ${activeDay === d.day ? 'bg-hot text-white' : 'bg-card text-muted'}`}>{d.day}</button>
+                <button key={d.id} onClick={() => showDay(d.day)} aria-pressed={activeDay === d.day} aria-label={`Day ${d.day}, ${d.title}`} className={`press min-h-11 min-w-11 shrink-0 rounded-full text-[13px] font-bold ${activeDay === d.day ? 'bg-hot text-white' : 'bg-card text-muted'}`}>{d.day}</button>
               ))}
             </div>}
           </div>

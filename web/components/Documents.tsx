@@ -51,7 +51,7 @@ export function DocLinks({ docs, onOpen }: { docs: TripDocument[]; onOpen: (d: T
   return (
     <div className="flex flex-wrap gap-1.5">
       {docs.map((d) => (
-        <button key={d.id} onClick={() => onOpen(d)} className="press flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-paper px-3 text-sm font-bold text-teal">
+        <button key={d.id} onClick={() => onOpen(d)} className="press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper px-3 text-sm font-bold text-teal">
           <Icon name="doc" size={15} /><span className="truncate">{d.title}</span>
         </button>
       ))}
