@@ -1,5 +1,6 @@
 // Book next, documents, alerts, weather, Today and Tomorrow, and the welcome. Run with
 // sh scripts/e2e.sh features, which sets PORT and TANDEM_DATA_DIR for a throwaway server.
+import '../server/sqliteWarning.mjs'
 import { chromium } from 'playwright'
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'

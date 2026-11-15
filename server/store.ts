@@ -1,6 +1,6 @@
 // SQLite store. Plain tables and plain SQL, so this file is the only thing to change if Tandem
 // ever moves to D1. Each row keeps its cells as JSON, keyed by the same column names as the format.
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from './sqlite'
 import { decide, type Change, type ChangeResult } from '../shared/changes'
 import type { Row, TripDoc } from '../shared/doc'
 import { DATA_TABS, type DataTab } from '../shared/format'

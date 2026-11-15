@@ -5,7 +5,7 @@
 // Claude never got the reply (a timeout or an outage), so it gets a fresh pair instead of having to
 // sign in again. Once the new tokens are used, the old one is refused.
 import crypto from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from './sqlite'
 import { Hono, type Context } from 'hono'
 
 const ACCESS_SECONDS = 3600
