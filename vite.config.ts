@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import fs from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -60,4 +61,10 @@ export default defineConfig({
   ],
   worker: { format: 'es' },
   server: { proxy: { '/api': 'http://127.0.0.1:8793' } },
+  // maplibre-gl is already its own chunk at about 1.1 MB, and the app shell is about 660 kB.
+  // Both are expected, so the limit sits above them instead of the 500 kB default.
+  build: { chunkSizeWarningLimit: 1200 },
+  // One worker per test file, so a mock or a warning cannot leak into the next file.
+  // Written down on purpose: left unset, Vitest suggests sharing workers instead.
+  test: { isolate: true },
 })
