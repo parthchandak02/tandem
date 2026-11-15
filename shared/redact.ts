@@ -16,6 +16,8 @@ const MONEY = new RegExp(`(?:(?:NZ|US|AU|CA|HK|S)?\\$|₹|€|£|¥|\\b(?:${CURR
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g
 const SEATS = /\b(seats?)\b[^.\n]*/gi
+// A date is digits and dashes too, so the phone pass would wipe "2027-04-10" out of a note.
+const DATE_SHAPE = /\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/g
 
 /** Free text people or Claude wrote, where codes, prices, phone numbers and seats get copied. */
 const TEXT = new Set(['Plan', 'Where', 'Notes', 'Plan B', 'What', 'For', 'Terms', 'Why', 'Tip', 'Reviews', 'Pros', 'Cons', 'Task', 'Wish', 'Where and why', 'Title', 'Description', 'Weather'])
@@ -37,6 +39,29 @@ function bareLink(link: string): string {
 
 const masked = (value: string | undefined, mask = MASK) => (value?.trim() ? mask : '')
 const round = (n: string) => (Number.isFinite(Number(n)) && n.trim() ? (Math.round(Number(n) * ROUND) / ROUND).toFixed(2) : n)
+const inRange = (n: number, lo: number, hi: number) => n >= lo && n <= hi
+
+/** True for a calendar date, not for a phone like 555-123-4567. */
+function looksLikeDate(m: string): boolean {
+  const iso = m.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/)
+  if (iso) return inRange(Number(iso[2]), 1, 12) && inRange(Number(iso[3]), 1, 31)
+  const parts = m.match(/^(\d{1,4})[/-](\d{1,2})[/-](\d{1,4})$/)
+  if (!parts) return false
+  const [a, b, c] = [parts[1], parts[2], parts[3]].map(Number)
+  if (parts[1].length === 4 && inRange(a, 1000, 9999) && inRange(b, 1, 12) && inRange(c, 1, 31)) return true
+  return parts[3].length === 4 && inRange(c, 1000, 9999) && ((inRange(a, 1, 31) && inRange(b, 1, 12)) || (inRange(a, 1, 12) && inRange(b, 1, 31)))
+}
+
+/** Masks phone numbers, leaving dates that share the same characters. */
+function hidePhones(text: string): string {
+  const saved: string[] = []
+  const shielded = text.replace(DATE_SHAPE, (m) => {
+    if (!looksLikeDate(m)) return m
+    saved.push(m)
+    return `\uE000${saved.length - 1}\uE001`
+  })
+  return shielded.replace(PHONE, MASK).replace(/\uE000(\d+)\uE001/g, (_, i) => saved[Number(i)])
+}
 
 /**
  * A copy of the trip with private details taken out. extraSecrets are other strings to mask
@@ -52,7 +77,7 @@ export function redactDoc(doc: TripDoc, extraSecrets: string[] = []): TripDoc {
   ].flatMap((s) => (s ?? '').split(/[\s,/;:]+/)).filter(looksLikeCode)
   const secretPattern = secrets.length ? new RegExp([...new Set(secrets)].sort((a, b) => b.length - a.length).map(escape).join('|'), 'gi') : null
   const hideSecrets = (text: string) => (secretPattern ? text.replace(secretPattern, MASK) : text)
-  const scrub = (text: string) => hideSecrets(text).replace(EMAIL, MASK).replace(SEATS, '$1 hidden').replace(MONEY, '$••').replace(PHONE, MASK)
+  const scrub = (text: string) => hidePhones(hideSecrets(text).replace(EMAIL, MASK).replace(SEATS, '$1 hidden').replace(MONEY, '$••'))
   // Codes are hidden in every column; the looser patterns only run on free text, so dates and IDs stay intact.
   const scrubRow = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v !== 'string' ? v : TEXT.has(k) ? scrub(v) : hideSecrets(v)]))
 
