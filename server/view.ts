@@ -88,6 +88,8 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
     })
   }
   app.use('/assets/*', serveStatic({ root: distDir }))
+  // Files from earlier builds, for pages still open on them (kept by scripts/deploy.sh).
+  app.use('/assets/*', serveStatic({ root: path.join(data, 'old-builds') }))
   app.use('/map/*', serveStatic({ root: distDir }))
   app.use('/maps/*', serveStatic({ root: data }))
   app.get('/photos/*', async (c, next) => (PUBLIC_PHOTOS.test(c.req.path) ? next() : c.json({ error: 'not found' }, 404)))

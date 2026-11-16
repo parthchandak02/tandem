@@ -22,9 +22,17 @@ export const onNetState = (fn: () => void) => {
   return () => void listeners.delete(fn)
 }
 
+declare const __BUILT__: string
+let reportName = ''
+/** Who is on this phone, sent with each request so the server knows which version each phone runs. */
+export const reportAs = (name: string) => { reportName = name }
+
 async function call(path: string, init?: RequestInit): Promise<Response | null> {
   try {
-    const res = await fetch(api(path), { ...init, cache: 'no-store', credentials: 'same-origin' })
+    const headers = new Headers(init?.headers)
+    headers.set('X-Tandem-Built', __BUILT__)
+    if (reportName) headers.set('X-Tandem-Who', reportName)
+    const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
     // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
     setState(res.status === 401 ? 'password' : 'online')
     return res.status === 401 ? null : res

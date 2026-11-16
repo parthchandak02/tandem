@@ -1,57 +1,65 @@
-// Tells the app when a newer version is ready, and leaves the moment to reload to the person using
-// it, so an update never lands in the middle of typing or at a counter.
+// New versions take over by themselves: the service worker skips waiting, so a phone can never be
+// stuck on an old copy because nobody tapped a button (a Safari tab can stay open for weeks). The
+// page you're on keeps running until you choose to reload, so an update never lands mid-typing;
+// right after opening, with nothing touched yet, it reloads at once since nothing can be lost.
 import { VIEW } from './view'
-import { useEffect, useRef, useState } from 'react'
-import { registerSW } from 'virtual:pwa-register'
+import { useEffect, useState } from 'react'
 
 const CHECK_MS = 30 * 60 * 1000
-const RELOAD_WAIT_MS = 1500
-/** Just opened and untouched: an update found now is applied at once, since nothing can be lost. */
+/** Just opened and untouched: an update found now is applied at once. */
 const FRESH_MS = 12_000
 
 export function useUpdate(): (() => void) | null {
   const [ready, setReady] = useState(false)
-  const apply = useRef<(reload?: boolean) => Promise<void>>(async () => {})
 
   useEffect(() => {
     // The view-only copy runs without the offline app, so there is nothing to update.
-    if (VIEW) return
-    let timer: ReturnType<typeof setInterval> | undefined
-    let check = () => {}
+    if (VIEW || !('serviceWorker' in navigator) || import.meta.env.DEV) return
     const opened = Date.now()
     let touched = false
     const touch = () => { touched = true }
     window.addEventListener('pointerdown', touch, { once: true })
     window.addEventListener('keydown', touch, { once: true })
-    apply.current = registerSW({
-      onNeedRefresh: () => {
-        if (!touched && Date.now() - opened < FRESH_MS) return void reloadNow(apply.current)
-        setReady(true)
-      },
-      onRegisteredSW: (_url, registration) => {
-        if (!registration) return
-        check = () => {
-          if (navigator.onLine && document.visibilityState === 'visible') void registration.update().catch(() => {})
-        }
-        timer = setInterval(check, CHECK_MS)
-      },
-    })
-    // A Home Screen app can stay open for days, so coming back to it counts as a reason to look.
-    const onShow = () => check()
-    document.addEventListener('visibilitychange', onShow)
+
+    // The browser says when a different version takes over this page. A page that had none before
+    // is just installing the app for the first time, which needs no reload.
+    const sw = navigator.serviceWorker
+    let installed = !!sw.controller
+    const onChange = () => {
+      if (!installed) {
+        installed = true
+        return
+      }
+      if (!touched && Date.now() - opened < FRESH_MS) location.reload()
+      else setReady(true)
+    }
+    sw.addEventListener('controllerchange', onChange)
+    // A version built before this change waits for a nudge; give it one so it takes over too.
+    const nudge = (reg: ServiceWorkerRegistration) => reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
+
+    let timer: ReturnType<typeof setInterval> | undefined
+    let reg: ServiceWorkerRegistration | null = null
+    const check = () => {
+      if (reg && navigator.onLine && document.visibilityState === 'visible') void reg.update().then(() => reg && nudge(reg)).catch(() => {})
+    }
+    void sw.register('/sw.js', { scope: '/' }).then((r) => {
+      reg = r
+      nudge(r)
+      r.addEventListener('updatefound', () => {
+        const next = r.installing
+        next?.addEventListener('statechange', () => { if (next.state === 'installed') nudge(r) })
+      })
+      timer = setInterval(check, CHECK_MS)
+    }).catch(() => {})
+    // A Home Screen app or a Safari tab can stay open for days, so coming back to it is a reason to look.
+    document.addEventListener('visibilitychange', check)
     return () => {
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', onShow)
+      document.removeEventListener('visibilitychange', check)
+      sw.removeEventListener('controllerchange', onChange)
     }
   }, [])
 
-  return ready ? () => reloadNow(apply.current) : null
-}
-
-function reloadNow(apply: (reload?: boolean) => Promise<void>) {
-  // The new version takes over first, so the reload can't land back on the old one. The timer
-  // covers a phone where that takeover is never announced.
-  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })
-  void apply(true)
-  setTimeout(() => location.reload(), RELOAD_WAIT_MS)
+  // The new version is already in charge, so a plain reload lands on it.
+  return ready ? () => location.reload() : null
 }

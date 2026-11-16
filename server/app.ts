@@ -53,7 +53,28 @@ const MOVES_ROUTE = new Set(['Places', 'Itinerary', 'Days', 'Stays'])
 export function createApi(store: Store, lines?: LineBuilder, services: Services = {}) {
   const api = new Hono()
 
+  // Each phone says which build it runs, so a phone stuck on an old copy shows up in the profile.
+  const seen = new Map<string, string>()
+  api.use('*', async (c, next) => {
+    const built = c.req.header('X-Tandem-Built')?.slice(0, 20)
+    const who = c.req.header('X-Tandem-Who')?.trim().slice(0, 40)
+    if (built && who && /^[\w .'-]+$/.test(who)) {
+      const day = new Date().toISOString().slice(0, 13)
+      // One write an hour per phone and build is plenty.
+      if (seen.get(who) !== `${built}|${day}`) {
+        seen.set(who, `${built}|${day}`)
+        store.putKv(`client:${who}`, { built, at: new Date().toISOString() })
+      }
+    }
+    await next()
+  })
+
   api.get('/health', (c) => c.json({ ok: true }))
+  // The build each traveller's phone last ran, and when it was last seen.
+  api.get('/clients', (c) => {
+    const names = new Set(store.listTrips().flatMap((t) => store.getDoc(t.id, '')?.settings.travellers?.split(',').map((n) => n.trim()).filter(Boolean) ?? []))
+    return c.json([...names].map((name) => ({ name, ...(store.getKv<{ built: string; at: string }>(`client:${name}`) ?? { built: '', at: '' }) })))
+  })
   // LINZ keys are free and sent with every tile request, so the phone may see it.
   api.get('/map-config', (c) => c.json({ linzKey: process.env.TANDEM_LINZ_KEY ?? '' }))
   // Short Google Maps links only say where they lead when opened, and the phone can't follow
