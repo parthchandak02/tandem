@@ -23,7 +23,7 @@ function Chip({ piece, picked }: { piece: string; picked: boolean }) {
   const kind = kindOf(piece)
   const standout = STANDOUT.includes(kind)
   return (
-    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
+    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[13.5px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
       <span className={`shrink-0 ${picked ? '' : standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
       {piece}
     </li>
@@ -32,15 +32,15 @@ function Chip({ piece, picked }: { piece: string; picked: boolean }) {
 
 /** Who a line is for, in a word: Both, or a name. */
 function Who({ names }: { names: string[] }) {
-  return <span className="flex min-h-8 items-center truncate text-[13px] font-bold text-muted">{names.length > 1 ? 'Both' : names[0]}</span>
+  return <li className="flex min-h-8 min-w-11 items-center pr-0.5 text-[13px] font-bold">{names.length > 1 ? 'Both' : names[0]}</li>
 }
 
 function Line({ names, pieces, picked }: { names: string[]; pieces: string[]; picked: boolean }) {
   return (
-    <span className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-2">
+    <ul className="flex flex-wrap items-center gap-1.5">
       <Who names={names} />
-      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}</ul>
-    </span>
+      {byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}
+    </ul>
   )
 }
 
@@ -55,7 +55,7 @@ function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpe
   const empty = rows.every((r) => !r.pieces.length)
   return (
     <li data-day={day.day}>
-      <button onClick={() => onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press card-edge shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'ring-2 ring-teal' : ''}`}>
+      <button onClick={() => onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'border-2 border-teal' : 'card-edge'}`}>
         <span className="flex items-center gap-3">
           <span className="font-display flex min-w-9 shrink-0 items-baseline justify-center gap-1 leading-none font-bold tabular-nums">
             <span className="text-[30px]">{day.day}</span>
@@ -72,7 +72,7 @@ function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpe
         {empty ? (
           <span className="text-sm font-semibold text-muted">Nothing yet</span>
         ) : (
-          <span className="grid gap-2">
+          <span className="grid gap-2.5">
             {shared.length > 0 && <Line names={everyone} pieces={shared} picked={rows.every((r) => r.picked)} />}
             {own.filter((o) => o.pieces.length).map((o) => <Line key={o.who} names={[o.who]} pieces={o.pieces} picked={rows.find((r) => r.who === o.who)!.picked} />)}
           </span>
@@ -82,13 +82,19 @@ function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpe
   )
 }
 
-function Packing({ trip, all }: { trip: Trip; all: { rows: Row[] }[] }) {
+type Pack = { packFor: string; setPackFor: (who: string) => void; packed: string[]; toggle: (piece: string) => void; list: { piece: string; days: number }[]; done: number }
+
+function usePacking(trip: Trip, all: { rows: Row[] }[]): Pack {
   const [packFor, setPackFor] = useState(trip.travellers[0] ?? '')
   const [packed, toggle] = usePacked(trip.id, packFor)
   const list = packingList(all.map((d) => ({ pieces: d.rows.find((r) => r.who === packFor)?.pieces ?? [] })))
-  const done = list.filter((p) => packed.includes(p.piece)).length
+  return { packFor, setPackFor, packed, toggle, list, done: list.filter((p) => packed.includes(p.piece)).length }
+}
+
+function Packing({ trip, all, pack }: { trip: Trip; all: unknown[]; pack: Pack }) {
+  const { packFor, setPackFor, packed, toggle, list, done } = pack
   return (
-    <section aria-label="Packing list" className="shadow-card grid gap-3 rounded-card bg-card p-4 md:sticky md:top-3">
+    <section id="packing" aria-label="Packing list" className="scroll-mt-4 shadow-card grid gap-3 rounded-card bg-card p-4 md:sticky md:top-3">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Icon name="shirt" size={19} />Packing list
         <Info label="About the packing list">Everything each of you wears on the trip, from the days above. Ticks stay on this phone.</Info>
@@ -126,12 +132,20 @@ export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onO
   }))
   const todayDate = localDate(now, trip.timeZone)
   const today = all.find((d) => d.day.date === todayDate)
+  const pack = usePacking(trip, all)
   const card = (run: DayWear[], isToday = false) => <DayCard key={run[0].day.id} run={run} today={isToday} onOpen={onOpen} />
   return (
     <main className="pt-safe scroller h-full">
       <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-(--gutter) pb-36 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:pb-8">
-        <header className="pt-3 md:col-span-2">
+        <header className="grid gap-3 pt-3 md:col-span-2">
           <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Wear</h1>
+          {pack.list.length > 0 && (
+            <button onClick={() => document.getElementById('packing')?.scrollIntoView({ behavior: 'smooth' })} className="press flex min-h-11 items-center gap-2 rounded-full border-2 border-line bg-card px-4 text-sm font-bold md:hidden">
+              <Icon name="shirt" size={17} />Packing list
+              <span className="ml-auto font-semibold text-muted tabular-nums">{pack.done} of {pack.list.length} packed</span>
+              <Icon name="chevron" size={16} />
+            </button>
+          )}
         </header>
         <div className="grid gap-4">
           {today && (
@@ -145,7 +159,7 @@ export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onO
             <ul className="grid gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>li]:mb-3 xl:[&>li]:break-inside-avoid">{runs(all.filter((d) => d !== today)).map((r) => card(r))}</ul>
           </section>
         </div>
-        <Packing trip={trip} all={all} />
+        <Packing trip={trip} all={all} pack={pack} />
       </div>
     </main>
   )

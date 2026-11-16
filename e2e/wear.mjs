@@ -39,7 +39,7 @@ await sheet.getByRole('button', { name: 'Close' }).click()
 
 await page.getByRole('link', { name: 'Wear' }).click()
 await page.waitForTimeout(800)
-check('the Wear tab shows each day with picks', await page.getByRole('region', { name: 'Every day' }).getByText('Red raincoat').isVisible())
+check('the Wear tab shows each day with picks', await page.getByRole('region', { name: 'Days' }).getByText('Red raincoat').isVisible())
 const pack = page.getByRole('region', { name: 'Packing list' })
 await pack.getByRole('radio', { name: 'Sam' }).click()
 check('the packing list counts what Sam wears', await pack.getByText('Red raincoat').isVisible())
