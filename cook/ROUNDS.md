@@ -85,3 +85,14 @@ Feedback (Orchestrator, weighed like a critic): "on phone 390 the floating + but
 - + already stepped aside on scroll; the trip-mode Back to map pill did not. It now uses the same `fab away` behaviour (web/App.tsx), which affects every tab in trip mode. Bottom padding pb-36 was already in place, so the last card clears both buttons.
 Measured: after scrolling down 500px, pill opacity 0 and still centred (x 195 of 390); after scrolling up 200px, opacity 1 (cook/shoot-scroll.mjs, still cook/stills/r05/W01-390-scrolled.png). tripmode 17/0, wear 9/0, view 31/0, unit 374 pass.
 Scores: not measured (usage).
+
+---
+
+## Round 06 (Orchestrator must-fix)
+
+Feedback (Orchestrator on r02 stills): "at 390 the + and 'Back to map' cover the Day 1 rows... make that a must-fix this round."
+Changes: on the Wear tab nothing floats. The + is hidden there: Wear's own actions are tapping a day and ticking packing, and adding plans, spending and checklist items stays on the other tabs. In trip mode the Back to map pill becomes a 44pt map button beside the Packing list button on phone, and an outlined "Back to map" button in the header on wide.
+Stills: cook/stills/r06/ | Side by side (r02 left, r06 right): cook/compare/r06/phone.jpg
+Measured: W01 to W04 overflow none, small taps 0; tripmode 17/0, wear 9/0, view 31/0, features 36/0.
+Scores: not measured (usage).
+Feedback status: done, proof cook/stills/r06/W01-390.png

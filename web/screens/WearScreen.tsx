@@ -124,7 +124,7 @@ function Packing({ trip, all, pack }: { trip: Trip; all: unknown[]; pack: Pack }
   )
 }
 
-export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onOpen: (day: number) => void }) {
+export function WearScreen({ trip, now, onOpen, mapLink = false }: { trip: Trip; now: number; onOpen: (day: number) => void; mapLink?: boolean }) {
   const all = useTripWear(trip).map(({ day, wear }) => ({
     day,
     hint: wear[0]?.s.hint ?? '',
@@ -139,13 +139,20 @@ export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onO
       <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-(--gutter) pb-36 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:pb-8">
         <header className="grid gap-3 pt-3 md:col-span-2">
           <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Wear</h1>
-          {pack.list.length > 0 && (
-            <button onClick={() => document.getElementById('packing')?.scrollIntoView({ behavior: 'smooth' })} className="press flex min-h-11 items-center gap-2 rounded-full border-2 border-line bg-card px-4 text-sm font-bold md:hidden">
-              <Icon name="shirt" size={17} />Packing list
-              <span className="ml-auto font-semibold text-muted tabular-nums">{pack.done} of {pack.list.length} packed</span>
-              <Icon name="chevron" size={16} />
-            </button>
+          {/* Nothing floats over the days here: the way back to the map sits in the header. */}
+          {(pack.list.length > 0 || mapLink) && (
+            <div className="flex gap-2 md:hidden">
+              {pack.list.length > 0 && (
+                <button onClick={() => document.getElementById('packing')?.scrollIntoView({ behavior: 'smooth' })} className="press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-line bg-card px-4 text-sm font-bold">
+                  <Icon name="shirt" size={17} />Packing list
+                  <span className="ml-auto truncate font-semibold text-muted tabular-nums">{pack.done} of {pack.list.length} packed</span>
+                  <Icon name="chevron" size={16} />
+                </button>
+              )}
+              {mapLink && <a href="#Map" aria-label="Back to map" className="press flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-card"><Icon name="map" size={18} /></a>}
+            </div>
           )}
+          {mapLink && <a href="#Map" className="press hidden min-h-11 items-center gap-1.5 self-start rounded-full border-2 border-line bg-card px-4 text-sm font-bold md:flex"><Icon name="map" size={17} />Back to map</a>}
         </header>
         <div className="grid gap-4">
           {today && (
