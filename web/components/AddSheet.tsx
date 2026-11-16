@@ -1,5 +1,6 @@
 // The one place to add something, from any screen.
 import { useState } from 'react'
+import { checklistCategories } from '../../shared/checklist'
 import { ENUMS } from '../../shared/format'
 import { localDate } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
@@ -21,7 +22,7 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
   const [kind, setKind] = useState<Kind>(start)
   const today = localDate(now, trip.timeZone)
   const startDay = trip.days.find((d) => d.date === today)?.day ?? trip.days[0]?.day ?? 0
-  const categories = [...new Set(trip.checklist.map((c) => c.category))]
+  const categories = checklistCategories(trip.checklist.map((c) => c.category))
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:justify-center" onClick={onClose}>
       <form
@@ -34,7 +35,7 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
           const data = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
           if (kind === 'Activity') actions.onActivity(data.Plan.trim(), Number(data.Day), data.Where === 'Optional')
           if (kind === 'Spending') actions.onSpending({ ...data, Date: today })
-          if (kind === 'Checklist') actions.onChecklist(data.Task.trim(), data.Category)
+          if (kind === 'Checklist') actions.onChecklist(data.Task.trim(), data.Category || categories[0])
           onClose()
         }}
         className="sheet pb-safe mx-auto grid w-full max-w-xl gap-2.5 rounded-t-sheet bg-card px-4 pt-2.5 pb-4 md:rounded-sheet md:px-5"
@@ -67,7 +68,8 @@ export function AddSheet({ trip, who, now, actions, onClose, start = 'Activity' 
         {kind === 'Checklist' && (
           <>
             <label className="text-sm text-muted">Task<input autoFocus name="Task" required autoComplete="off" className={field} /></label>
-            <Choice label="Category" name="Category" defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} />
+            {/* Chips keep the whole word visible. Four side-by-side buttons cut "Documents" off on a phone. */}
+            <Choice label="Category" name="Category" variant={categories.length <= 4 ? 'chips' : undefined} defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} />
           </>
         )}
         <button className="press min-h-12 rounded-2xl bg-hot font-bold text-white">Add</button>
