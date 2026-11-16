@@ -167,7 +167,8 @@ const mean = (xs: (number | null)[]) => {
 export function typicalReading(years: DailySeries[], date: string, name: string): WeatherReading | null {
   const md = date.slice(5)
   const days = years.flatMap((y) => {
-    const i = y.time.findIndex((t) => t.slice(5) === md)
+    let i = y.time.findIndex((t) => t.slice(5) === md)
+    if (i < 0 && md === '02-29') i = y.time.findIndex((t) => t.slice(5) === '02-28')
     return i < 0 ? [] : [{ y, i }]
   })
   if (!days.length) return null

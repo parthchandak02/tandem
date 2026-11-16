@@ -45,6 +45,26 @@ describe('readings', () => {
     expect(weatherLine(r, 'C')).toBe('Typically 22° / 10°, wet 3 in 10 years')
     expect(rough(r)).toBeNull()
   })
+
+  it('prefers 02-29 when present and falls back to 02-28 for 2028-02-29', () => {
+    const years: DailySeries[] = [
+      series(['2024-02-28', '2024-02-29', '2024-03-01'], {
+        temperature_2m_max: [99, 20, 15],
+        temperature_2m_min: [99, 10, 5],
+        precipitation_sum: [99, 2, 0],
+        sunrise: ['2024-02-28T06:10', '2024-02-29T06:09', '2024-03-01T06:08'],
+      }),
+      series(['2025-02-28', '2025-03-01'], {
+        temperature_2m_max: [14, 16],
+        temperature_2m_min: [6, 8],
+        precipitation_sum: [0, 0],
+        sunrise: ['2025-02-28T06:11', '2025-03-01T06:10'],
+      }),
+    ]
+    const r = typicalReading(years, '2028-02-29', 'Kyoto')!
+    expect(r).toMatchObject({ date: '2028-02-29', kind: 'typical', high: 17, low: 8, rainChance: 50, rainMm: 1, sunrise: '06:11' })
+    expect(typicalReading([series(['2025-02-28'], { temperature_2m_max: [14] })], '2028-03-01', 'Kyoto')).toBeNull()
+  })
 })
 
 describe('the daily weather check', () => {
@@ -96,5 +116,59 @@ describe('the daily weather check', () => {
     expect(service.due(t(), Date.parse('2027-04-05T20:00:00Z'))).toBe(true)
     // After the trip, no more checks.
     expect(service.due(t(), Date.parse('2027-04-20T00:00:00Z'))).toBe(false)
+  })
+
+  it('clamps leap-day archive start_date and end_date in non-leap years', async () => {
+    const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+    const expandRange = (from: string, to: string) => {
+      const out: string[] = []
+      for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86_400_000) {
+        out.push(new Date(t).toISOString().slice(0, 10))
+      }
+      return out
+    }
+    const runTrip = async (dates: [string, string, string]) => {
+      const store = new Store(':memory:')
+      const raw = sampleRaw()
+      setCell(raw, 'Days', 'dy-0000', 'Date', '')
+      setCell(raw, 'Days', 'dy-0001', 'Date', dates[0])
+      setCell(raw, 'Days', 'dy-0002', 'Date', dates[1])
+      setCell(raw, 'Days', 'dy-0003', 'Date', dates[2])
+      setCell(raw, 'Days', 'dy-0004', 'Date', '')
+      const d = buildDoc('leap', '', raw, '2027-01-01T00:00:00Z')
+      store.putTrip('leap', d.settings, d.tabs, '2027-01-01T00:00:00Z')
+      const ranges: { start: string; end: string }[] = []
+      const fake = async (url: string) => {
+        const q = new URL(url).searchParams
+        const start = q.get('start_date')!
+        const end = q.get('end_date')!
+        for (const iso of [start, end]) {
+          if (iso.endsWith('-02-29') && !isLeap(Number(iso.slice(0, 4)))) throw new Error(`weather 400: ${iso}`)
+        }
+        ranges.push({ start, end })
+        const days = expandRange(start, end)
+        const n = q.get('latitude')!.split(',').length
+        const one = {
+          daily: series(days, {
+            temperature_2m_max: days.map((day) => (day.endsWith('-02-29') ? 22 : 12)),
+            temperature_2m_min: days.map(() => 5),
+            precipitation_sum: days.map((day) => (day.endsWith('-02-29') ? 4 : 0)),
+          }),
+        }
+        return n === 1 ? one : Array(n).fill(one)
+      }
+      const w = (await new WeatherService(store, fake).refresh('leap', Date.parse('2026-11-08T01:00:00Z')))!
+      return { w, ranges }
+    }
+
+    const startOnLeap = await runTrip(['2028-02-29', '2028-03-01', '2028-03-02'])
+    expect(startOnLeap.ranges).toContainEqual({ start: '2024-02-29', end: '2024-03-02' })
+    expect(startOnLeap.ranges).toContainEqual({ start: '2025-02-28', end: '2025-03-02' })
+    expect(startOnLeap.w.days['2028-02-29'][0]).toMatchObject({ kind: 'typical', high: 15, rainChance: 30 })
+
+    const endOnLeap = await runTrip(['2028-02-27', '2028-02-28', '2028-02-29'])
+    expect(endOnLeap.ranges).toContainEqual({ start: '2024-02-27', end: '2024-02-29' })
+    expect(endOnLeap.ranges).toContainEqual({ start: '2025-02-27', end: '2025-02-28' })
+    expect(endOnLeap.w.days['2028-02-29'][0]).toMatchObject({ kind: 'typical', high: 15, rainChance: 30 })
   })
 })

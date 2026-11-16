@@ -27,6 +27,12 @@ const defaultFetch: Fetcher = async (url) => {
 /** Open-Meteo answers one place with an object and several with a list. */
 const many = (json: unknown): { daily: DailySeries }[] => (Array.isArray(json) ? json : [json]) as { daily: DailySeries }[]
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+const shiftYear = (iso: string, offset: number) => {
+  const y = Number(iso.slice(0, 4)) + offset
+  const md = iso.slice(4)
+  return `${y}${md === '-02-29' && !isLeapYear(y) ? '-02-28' : md}`
+}
 const hourIn = (at: number, zone: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }).format(at))
 
 export class WeatherService {
@@ -112,8 +118,8 @@ export class WeatherService {
     for (let y = thisYear - TYPICAL_YEARS; y < thisYear; y++) {
       // A trip that crosses New Year reads across two calendar years, in the same order.
       const offset = y - Number(first.slice(0, 4))
-      const from = `${Number(first.slice(0, 4)) + offset}${first.slice(4)}`
-      const to = `${Number(last.slice(0, 4)) + offset}${last.slice(4)}`
+      const from = shiftYear(first, offset)
+      const to = shiftYear(last, offset)
       const q = new URLSearchParams({ latitude: missing.map((p) => p.lat.toFixed(3)).join(','), longitude: missing.map((p) => p.lng.toFixed(3)).join(','), start_date: from, end_date: to, daily: ARCHIVE_FIELDS, timezone: trip.timeZone })
       many(await this.get(`${ARCHIVE}?${q}`)).forEach((r, i) => {
         const key = pointKey(missing[i])
