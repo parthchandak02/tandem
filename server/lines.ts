@@ -11,6 +11,8 @@ type Saved = Lines & Record<string, Leg & { from?: string; to?: string }>
 
 const ROUTER = 'https://router.project-osrm.org/route/v1/driving'
 const WAIT_MS = 1100
+/** A stalled OSRM call must not hold a trip's build open. */
+const FETCH_MS = 20_000
 
 /** Douglas-Peucker: keeps a road's shape and drops the points you could never see. */
 export function simplify(points: [number, number][], tolerance = 0.00015): [number, number][] {
@@ -47,7 +49,7 @@ export class LineBuilder {
   private waiting = new Map<string, ReturnType<typeof setTimeout>>()
   private running = new Set<string>()
 
-  constructor(private store: Store, private dir: string, private fetcher: typeof fetch = fetch, private debounceMs = 4000, private waitMs = WAIT_MS) {
+  constructor(private store: Store, private dir: string, private fetcher: typeof fetch = fetch, private debounceMs = 4000, private waitMs = WAIT_MS, private fetchMs = FETCH_MS) {
     fs.mkdirSync(dir, { recursive: true })
   }
 
@@ -99,6 +101,7 @@ export class LineBuilder {
   private async fetchLeg(a: Place, b: Place): Promise<Leg | null> {
     const res = await this.fetcher(`${ROUTER}/${spot(a)};${spot(b)}?overview=full&geometries=geojson`, {
       headers: { 'User-Agent': 'Tandem trip app (personal use)' },
+      signal: AbortSignal.timeout(this.fetchMs),
     })
     if (!res.ok) return null
     const body = (await res.json()) as { routes?: { duration: number; distance: number; geometry: { coordinates: [number, number][] } }[] }
