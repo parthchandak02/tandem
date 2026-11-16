@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { mealOf, mixOf } from '../../shared/balance'
+import { MIX_COLOR } from './Balance'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
@@ -128,6 +129,28 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
   )
 }
 
+/** What the plan counts as in the day's balance, one tap to change. A guess from the kind shows until someone picks. */
+function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
+  const now = mixOf(item)
+  return (
+    <div className="mt-3">
+      <p className="text-[12px] font-bold text-muted">Counts as{!item.mix && now ? ' (a guess, tap to set)' : ''}</p>
+      <div role="radiogroup" aria-label="Counts as" className="mt-1 grid grid-cols-4 gap-1.5">
+        {ENUMS.mix.map((m) => {
+          const on = m === now
+          return (
+            <button key={m} data-edit role="radio" aria-checked={on} disabled={VIEW} onClick={() => !on && onEdit(item, 'Mix', m)}
+              className={`press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-[13px] font-bold ${on ? 'text-ink' : 'border-line text-muted'}`}
+              style={on ? { borderColor: MIX_COLOR[m], background: `color-mix(in oklab, ${MIX_COLOR[m]} 22%, transparent)` } : undefined}>
+              <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: MIX_COLOR[m] }} />{m}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions }) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
@@ -154,6 +177,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
             <Chip label={item.status} />
             <Chip label={item.energy} />
           </div>
+          {!VIEW && item.kind !== 'Meal' && item.kind !== 'Alternative' && <CountsAs item={item} onEdit={onEdit} />}
           {item.done && <div className="mt-3"><RateIt item={item} onRate={(n) => onEdit(item, 'Rating', n ? String(n) : '')} onReview={(text) => onEdit(item, 'Review', text)} /></div>}
           {cost > 0 && (
             <p className="mt-3 text-[15px]">
@@ -178,7 +202,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
         </>
       )}
 
-      <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-hot font-bold text-white">
+      <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-teal font-bold text-on-teal">
         {item.done ? 'Mark not done' : 'Mark done'}
       </button>
       {item.updatedBy && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
