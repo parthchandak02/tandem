@@ -1,7 +1,7 @@
 // Book next: one booking at a time, with everything needed on one card. Saying "I'm booking this"
 // shows on the other phone, so nothing gets booked twice. Claude can do the clicking.
 import { useState } from 'react'
-import { bookingContext, bookingQueue, claimedBy, claudePrompt } from '../../shared/booking'
+import { bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt } from '../../shared/booking'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
 import type { Booking, Trip, TripDocument } from '../../shared/trip'
 import { usePeople } from '../lib/people'
@@ -31,6 +31,53 @@ function due(b: Booking, today: string) {
   if (n < 0) return { text: `Book by ${dayLabel(b.bookBy)}, ${-n} day${n === -1 ? '' : 's'} ago`, urgent: true }
   if (n === 0) return { text: 'Book today', urgent: true }
   return { text: `Book by ${dayLabel(b.bookBy)}, in ${n} day${n === 1 ? '' : 's'}`, urgent: n <= 7 }
+}
+
+/** Form for recording or updating a booking's confirmation, paid total and free-cancel date. */
+export function MarkBookedForm({
+  trip,
+  booking,
+  who,
+  onBooked,
+  onDone,
+  onAddDoc,
+}: {
+  trip: Trip
+  booking: Booking
+  who: string
+  onBooked: BookActions['onBooked']
+  onDone: () => void
+  onAddDoc: BookActions['onAddDoc']
+}) {
+  return (
+    <form
+      aria-label="Mark booked"
+      className="enter grid gap-2 rounded-card bg-card p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const d = new FormData(e.currentTarget)
+        const cells = bookedCells(who, {
+          confirmation: String(d.get('confirmation') ?? ''),
+          paid: String(d.get('paid') ?? ''),
+          currency: String(d.get('currency') ?? ''),
+          cancel: String(d.get('cancel') ?? ''),
+        })
+        onBooked(booking, cells)
+        onDone()
+      }}
+    >
+      <input name="confirmation" aria-label="Confirmation number" placeholder="Confirmation number" defaultValue={booking.confirmation} autoComplete="off" autoFocus className={`${field} font-mono`} />
+      <div className="flex gap-2">
+        <input name="paid" type="number" inputMode="decimal" step="0.01" min="0" aria-label="Total paid" placeholder="Total paid" defaultValue={booking.costTotal ?? ''} className={`${field} min-w-0 flex-1`} />
+        <div className="w-40 shrink-0"><Choice label="Currency" hideLabel name="currency" defaultValue={booking.currency || trip.localCurrency} options={[...new Set([trip.homeCurrency, trip.localCurrency, booking.currency].filter(Boolean))].map((c) => ({ value: c, label: c }))} /></div>
+      </div>
+      <label className="text-sm text-muted">Free to cancel until
+        <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />
+      </label>
+      <button className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Mark booked</button>
+      <button type="button" onClick={() => onAddDoc(booking.id)} className="press min-h-11 text-sm font-bold text-teal">Add the confirmation as a document</button>
+    </form>
+  )
 }
 
 /** The details for one booking, and the two ways to book it: yourself, or with Claude. */
@@ -108,37 +155,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
       ) : !saving ? (
         <button onClick={() => setSaving(true)} className={`${btn} border-2 border-teal text-teal`}><Icon name="check" size={18} />I booked it</button>
       ) : (
-        <form
-          aria-label="Mark booked"
-          className="enter grid gap-2 rounded-card bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const d = new FormData(e.currentTarget)
-            const cells: Record<string, string> = { Booked: 'TRUE', 'Booked by': who, 'Started by': '', 'Started at': '' }
-            const code = String(d.get('confirmation')).trim()
-            const paid = String(d.get('paid')).trim()
-            const cancel = String(d.get('cancel')).trim()
-            if (code) cells.Confirmation = code
-            if (paid) {
-              cells['Cost total'] = paid
-              cells.Currency = String(d.get('currency'))
-            }
-            if (cancel) cells['Cancel by'] = cancel
-            actions.onBooked(booking, cells)
-            onDone()
-          }}
-        >
-          <input name="confirmation" aria-label="Confirmation number" placeholder="Confirmation number" defaultValue={booking.confirmation} autoComplete="off" autoFocus className={`${field} font-mono`} />
-          <div className="flex gap-2">
-            <input name="paid" type="number" inputMode="decimal" step="0.01" min="0" aria-label="Total paid" placeholder="Total paid" className={`${field} min-w-0 flex-1`} />
-            <div className="w-40 shrink-0"><Choice label="Currency" hideLabel name="currency" defaultValue={booking.currency || trip.localCurrency} options={[...new Set([trip.homeCurrency, trip.localCurrency, booking.currency].filter(Boolean))].map((c) => ({ value: c, label: c }))} /></div>
-          </div>
-          <label className="text-sm text-muted">Free to cancel until
-            <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />
-          </label>
-          <button className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Mark booked</button>
-          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className="press min-h-11 text-sm font-bold text-teal">Add the confirmation as a document</button>
-        </form>
+        <MarkBookedForm trip={trip} booking={booking} who={who} onBooked={actions.onBooked} onDone={onDone} onAddDoc={actions.onAddDoc} />
       )}
     </article>
   )

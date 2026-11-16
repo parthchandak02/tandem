@@ -127,3 +127,30 @@ export function groupedBookings(trip: Trip): { group: BookingGroup; bookings: Bo
     return { group, bookings, booked: bookings.filter((b) => b.booked).length }
   }).filter((g) => g.bookings.length)
 }
+
+export interface BookedForm {
+  confirmation: string
+  paid: string
+  currency: string
+  cancel: string
+}
+
+/** Builds Bookings row cell edits for the Mark booked form, clearing emptied fields to ''. */
+export function bookedCells(who: string, form: BookedForm): Record<string, string> {
+  const confirmation = form.confirmation.trim()
+  const paid = form.paid.trim()
+  const cancel = form.cancel.trim()
+  const currency = form.currency.trim()
+  const cells: Record<string, string> = {
+    Booked: 'TRUE',
+    'Booked by': who,
+    'Started by': '',
+    'Started at': '',
+    Confirmation: confirmation,
+    'Cost total': paid,
+    'Cancel by': cancel,
+  }
+  if (paid && currency) cells.Currency = currency
+  return cells
+}
+
