@@ -58,10 +58,12 @@ export function itemEnd(trip: Trip, item: Item): number | null {
   const start = itemStart(trip, item)
   if (start === null) return null
   if (item.start && item.end) {
-    let minutes = hm(item.end) - hm(item.start)
-    if (minutes < 0) minutes += 24 * 60
-    // A short overnight item is real. A 13 h "overnight" means Start was moved past End.
-    if (minutes > 0 && minutes <= 12 * 60) return start + minutes * 60_000
+    const minutes = hm(item.end) - hm(item.start)
+    // End later the same day is the real length, however long the plan is.
+    if (minutes > 0) return start + minutes * 60_000
+    // End earlier on the clock is an overnight wrap. A short one is real.
+    // A long one means Start was moved past End, so use the usual length.
+    if (minutes < 0 && minutes + 24 * 60 <= 12 * 60) return start + (minutes + 24 * 60) * 60_000
   }
   return start + (DEFAULT_MINUTES[item.kind] ?? 60) * 60_000
 }

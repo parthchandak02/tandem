@@ -24,6 +24,11 @@ describe('item end', () => {
   }
   it('uses End when it makes sense', () => expect(end('13:00', '15:00')).toBe(120))
   it('allows a short overnight item', () => expect(end('23:00', '00:30')).toBe(90))
+  it('keeps a long same-day plan instead of the default length', () => {
+    // End is later the same day, so this is the real drive, not Start moved past End.
+    expect(end('07:00', '20:00', 'Drive')).toBe(13 * 60)
+    expect(end('06:00', '18:01', 'Drive')).toBe(12 * 60 + 1)
+  })
   it('falls back to the default length when Start was moved past End', () => {
     expect(end('16:00', '15:00')).toBe(120)
     expect(end('15:00', '15:00')).toBe(120)
