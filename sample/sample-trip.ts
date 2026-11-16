@@ -73,6 +73,9 @@ export const sampleRaw = (): RawValues => ({
     { ID: 'pl-fushimi', Name: 'Fushimi Inari', Lat: '34.9671', Lng: '135.7727', Kind: 'Sight', Source: 'Sample', Checked: 'TRUE', ...by },
     { ID: 'pl-hakone', Name: 'Hakone', Lat: '35.2324', Lng: '139.1069', Kind: 'Town', Source: 'Sample', Checked: 'FALSE', ...by },
   ]),
+  Outfits: table('Outfits', [
+    { ID: 'of-0001', Day: 'Day 2', Who: 'Alex', Pieces: 'Grey hoodie | Trail runners', Notes: '', ...by },
+  ]),
   Documents: table('Documents', [
     { ID: 'dc-0001', Title: 'Hotel Kyoto confirmation', Kind: 'Confirmation', Link: 'https://example.com/hotel-kyoto-confirmation', 'Linked to': 'bk-0003', ...by },
   ]),

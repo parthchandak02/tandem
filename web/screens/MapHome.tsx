@@ -30,6 +30,8 @@ export interface MapActions extends TodayActions {
   onWallet: () => void
   onSpend: () => void
   onRate: (item: Item, stars: number) => void
+  /** Opens what to wear on a day. */
+  onWear: (day: number) => void
   onPlace: (place: Place, cells: Record<string, string>) => void
   onNewPin: (item: Item, lat: number, lng: number) => void
   onAddSpot: (spot: Spot, day: number) => void
@@ -466,7 +468,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focu
   const view = todayView(trip, now)
   const todayRow = trip.days.find((d) => d.day === today)
   const tripDayRow = trip.days.find((d) => d.day === tripDay) ?? trip.days[0]
-  const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onWallet: actions.onWallet, onSpend: actions.onSpend, onRate: actions.onRate }
+  const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onWallet: actions.onWallet, onSpend: actions.onSpend, onRate: actions.onRate, onWear: actions.onWear }
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">

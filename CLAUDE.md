@@ -48,7 +48,7 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
 
 - Run `sh scripts/e2e.sh looks` and look at the screenshots in `local/shots/` on a phone
   and a wide screen, light and dark. Compare with the previous version.
-- Run the unit tests and the browser tests (`features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`, `tripmode`, `expanded`).
+- Run the unit tests and the browser tests (`features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`, `tripmode`, `expanded`, `wear`).
 - Ask: what can be removed? Could a sentence be an icon? Is there exactly one main action?
 
 ## Working rules

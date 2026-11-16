@@ -17,6 +17,8 @@ import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
 import { Search } from './components/Search'
 import { UpdatePrompt } from './components/UpdatePrompt'
+import { WearSheet } from './components/Wear'
+import { WearScreen } from './screens/WearScreen'
 import { reveal } from './lib/reveal'
 import { Profile } from './components/Profile'
 import { MapHome, type MapActions } from './screens/MapHome'
@@ -37,11 +39,11 @@ import { seenIntro, setSeenIntro, setTempUnit, tempUnit } from './lib/prefs'
 import { useWeather, WeatherContext } from './lib/weather'
 
 // Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
-const TABS = ['Map', 'Plan', 'Lists', 'Money', 'Today', 'Wallet']
+const TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Money', 'Today', 'Wallet']
 // On the trip, Today leads: it's what you open the app for.
 // Plan mode has every screen. Trip mode is the map and its day sheet, with Wallet and spending on it.
-const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Wallet', 'Money'], trip: ['Map'] }
-const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet' }
+const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Wear', 'Wallet', 'Money'], trip: ['Map'] }
+const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet', Wear: 'shirt' }
 const LABELS: Record<string, string> = { Lists: 'To do' }
 const TOAST_MS = 5000
 const tabFromHash = (fallback = 'Map') => {
@@ -154,6 +156,7 @@ export function App() {
   const [trips, setTrips] = useState<TripChoice[]>([])
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [walletOpen, setWalletOpen] = useState(false)
+  const [wearDay, setWearDay] = useState<number | null>(null)
   const [later, setLater] = useState(false)
   const [bookFlow, setBookFlow] = useState<{ start?: string } | null>(null)
   const [docOpen, setDocOpen] = useState<TripDocument | null>(null)
@@ -310,6 +313,12 @@ export function App() {
   const add = (day: Day, plan: string, optional = false) =>
     added(optional ? `Optional on Day ${day.day}` : `Added to Day ${day.day}`, 'Itinerary', { Day: String(day.day), Date: day.date, Plan: plan, Kind: 'Activity', Status: optional ? 'Optional' : 'No booking', Done: 'FALSE' })
   /** Moves an optional plan onto its day's timeline, with an Undo. */
+  /** Saves one traveller's clothes for a day: one Outfits row each, so two people never collide. */
+  const setOutfit = (day: number, who: string, pieces: string[]) => {
+    const row = doc.tabs.Outfits?.find((r) => r.Who === who && Number((r.Day ?? '').replace(/\D/g, '')) === day && r.Deleted !== 'TRUE')
+    if (row) void setCell(doc, 'Outfits', row.ID, 'Pieces', pieces.join(' | '))
+    else addRow(doc.tripId, 'Outfits', { Day: `Day ${day}`, Who: who, Pieces: pieces.join(' | ') })
+  }
   const planIn = (item: Item) => change(`${item.plan} added to Day ${item.day}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Status', value: plannedStatus(trip, item) }])
   const addCheck = (task: string, category: string) => added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
   const addSpend = (e: Record<string, string>) => added('Spending logged', 'Expenses', e)
@@ -345,6 +354,7 @@ export function App() {
   const actions: MapActions = {
     onTick: tick,
     onPlanIn: planIn,
+    onWear: setWearDay,
     onWallet: () => setWalletOpen(true),
     onSpend: () => setAdding('Spending'),
     onRate: (item, stars) => change(`${item.plan}: ${stars} star${stars > 1 ? 's' : ''}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Rating', value: String(stars) }]),
@@ -480,6 +490,7 @@ export function App() {
       {mode === 'trip' && tab !== 'Map' && (
         <a href="#Map" className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</a>
       )}
+      {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
@@ -516,10 +527,11 @@ export function App() {
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
-          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && VIEW && <Private title="Money" />}
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
+          {t === 'Wear' && <WearScreen trip={trip} onOpen={setWearDay} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}

@@ -75,6 +75,8 @@ const PATHS: Record<string, string> = {
   fire: 'M12 22c4 0 7-2.7 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4.3 3 7 7 7Z',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
   calendar: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',
+  // A t-shirt, for what to wear.
+  shirt: 'M9 3 4 5.5 2.5 10l3 1.5L7 10v11h10V10l1.5 1.5 3-1.5L20 5.5 15 3c0 1.7-1.3 3-3 3S9 4.7 9 3Z',
   cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8ZM6 2v2M10 2v2M14 2v2',
 }
 

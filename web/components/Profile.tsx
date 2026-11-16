@@ -7,7 +7,7 @@ import { mapState, type MapState } from '../lib/offlineMap'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
 import { usePeople } from '../lib/people'
-import { blankPerson, type Person } from '../../shared/people'
+import { blankPerson, DEFAULT_WEAR, type Person } from '../../shared/people'
 import { Icon } from './Icon'
 
 declare const __BUILT__: string
@@ -58,6 +58,26 @@ function PromptButton({ text }: { text: string }) {
 }
 
 /** The details Claude and the booking screens use: rental company, discount codes, memberships. */
+/** How clothing suggestions are worded for this traveller: men's or women's cuts, and a style. */
+function Clothes({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
+  const [error, setError] = useState('')
+  const wear = person.wear ?? DEFAULT_WEAR
+  const save = async (next: Partial<Person['wear']>) => setError((await onSave({ ...person, wear: { ...wear, ...next } })) ?? '')
+  const pill = (on: boolean) => `press min-h-10 rounded-lg text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'text-muted'}`
+  return (
+    <section aria-label="Clothes" className={section}>
+      <h3 className={label}>Clothes</h3>
+      <div role="radiogroup" aria-label="Cut" className="grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
+        {(['mens', 'womens'] as const).map((c) => <button key={c} role="radio" aria-checked={wear.cut === c} onClick={() => void save({ cut: c })} className={pill(wear.cut === c)}>{c === 'mens' ? "Men's" : "Women's"}</button>)}
+      </div>
+      <div role="radiogroup" aria-label="Style" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
+        {(['casual', 'smart', 'dressy'] as const).map((s) => <button key={s} role="radio" aria-checked={wear.style === s} onClick={() => void save({ style: s })} className={pill(wear.style === s)}>{s === 'casual' ? 'Casual' : s === 'smart' ? 'Smart casual' : 'Dressy'}</button>)}
+      </div>
+      {error && <p className="mt-2 text-sm font-semibold text-hot">{error}</p>}
+    </section>
+  )
+}
+
 function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
@@ -151,6 +171,7 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
         </section>
 
         <TravelDetails person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
+        <Clothes person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
 
         <section aria-label="Reminders" className={section}>
           <h3 className={label}>Reminders</h3>

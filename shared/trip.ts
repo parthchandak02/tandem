@@ -177,6 +177,15 @@ export interface TripDocument extends Audit {
   notes: string
 }
 
+/** What one traveller picked to wear on one day. */
+export interface Outfit extends Audit {
+  id: string
+  day: number
+  who: string
+  pieces: string[]
+  notes: string
+}
+
 export interface DeletedRow {
   tab: Exclude<DataTab, 'Days'>
   id: string
@@ -208,6 +217,7 @@ export interface Trip {
   wishlist: Wish[]
   places: Place[]
   documents: TripDocument[]
+  outfits: Outfit[]
   /** Set aside, not gone: every screen and rule ignores these until someone restores them. */
   deleted: DeletedRow[]
   doc: TripDoc
@@ -414,11 +424,20 @@ export function parseTrip(doc: TripDoc): Trip {
       linkedTo: list(r['Linked to']),
       notes: r.Notes ?? '',
     })),
+    outfits: (t.Outfits ?? []).filter(live).map((r) => ({
+      ...audit(r),
+      id: r.ID,
+      day: dayNum(r.Day),
+      who: r.Who ?? '',
+      pieces: phrases(r.Pieces),
+      notes: r.Notes ?? '',
+    })),
     deleted: [
       ...t.Itinerary.filter(gone).map((r): DeletedRow => ({ tab: 'Itinerary', id: r.ID, label: r.Plan ?? '', from: `Day ${r.Day}` })),
       ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: 'Checklist' })),
       ...t.Expenses.filter(gone).map((r): DeletedRow => ({ tab: 'Expenses', id: r.ID, label: r.Description ?? '', from: 'Spending' })),
       ...(t.Documents ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Documents', id: r.ID, label: r.Title ?? '', from: 'Documents' })),
+      ...(t.Outfits ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Outfits', id: r.ID, label: `${r.Who ?? ''}'s clothes`, from: `Day ${dayNum(r.Day)}` })),
       ...t.Bookings.filter(gone).map((r): DeletedRow => ({ tab: 'Bookings', id: r.ID, label: r.What ?? '', from: 'Bookings' })),
       ...t.Stays.filter(gone).map((r): DeletedRow => ({ tab: 'Stays', id: r.ID, label: r.Place ?? '', from: 'Stays' })),
       ...t.Flights.filter(gone).map((r): DeletedRow => ({ tab: 'Flights', id: r.ID, label: [r['Flight number'], r.From && r.To ? `${r.From} to ${r.To}` : ''].filter(Boolean).join(', '), from: 'Flights' })),

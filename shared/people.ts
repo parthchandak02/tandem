@@ -16,14 +16,32 @@ export interface Person {
   codes: Code[]
   /** Which reminders they get on their phones. */
   alerts: AlertPrefs
+  /** How clothing suggestions are worded for them. */
+  wear: Wear
   updatedAt: string
+}
+
+export const CUTS = ['mens', 'womens'] as const
+export const STYLES = ['casual', 'smart', 'dressy'] as const
+export interface Wear {
+  /** Men's or women's cuts; empty until they choose, and suggestions stay neutral. */
+  cut: (typeof CUTS)[number] | ''
+  style: (typeof STYLES)[number]
+}
+export const DEFAULT_WEAR: Wear = { cut: '', style: 'casual' }
+const cleanWear = (v: unknown): Wear => {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  return {
+    cut: (CUTS as readonly unknown[]).includes(o.cut) ? (o.cut as Wear['cut']) : '',
+    style: (STYLES as readonly unknown[]).includes(o.style) ? (o.style as Wear['style']) : 'casual',
+  }
 }
 
 export const DEFAULT_RENTAL = 'Avis'
 const MAX_CODES = 30
 const MAX_TEXT = 200
 
-export const blankPerson = (name: string): Person => ({ name, rentalCar: DEFAULT_RENTAL, codes: [], alerts: { ...DEFAULT_PREFS }, updatedAt: '' })
+export const blankPerson = (name: string): Person => ({ name, rentalCar: DEFAULT_RENTAL, codes: [], alerts: { ...DEFAULT_PREFS }, wear: { ...DEFAULT_WEAR }, updatedAt: '' })
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '')
 
@@ -39,6 +57,7 @@ export function cleanPerson(name: string, raw: unknown): Person {
       return { id: text(o.id) || `code-${i}`, label: text(o.label), code: text(o.code), notes: text(o.notes) }
     }).filter((c) => c.code),
     alerts: cleanPrefs(r.alerts),
+    wear: cleanWear(r.wear),
     updatedAt: text(r.updatedAt),
   }
 }
