@@ -9,6 +9,21 @@ import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 import { VIEW } from '../lib/view'
 import { Icon } from './Icon'
+import { SkyIcon } from './Weather'
+
+const HINT_ICON: Record<string, string> = { Comfy: 'plane', Warm: 'layer', Swim: 'swim', Hike: 'hike', Layers: 'layer', Smart: 'smart', Easy: 'shirt' }
+
+/** The day's one-word tag with its icon, like Rain or Swim. */
+export function HintTag({ hint }: { hint: string }) {
+  if (!hint) return null
+  const sky = hint === 'Rain' ? 'rain' : hint === 'Light' ? 'sun' : null
+  return (
+    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-2 border-teal/30 px-2.5 text-[13px] font-bold text-teal">
+      {sky ? <SkyIcon kind={sky} size={17} /> : <Icon name={HINT_ICON[hint] ?? 'shirt'} size={16} />}
+      {hint}
+    </span>
+  )
+}
 
 export type SetOutfit = (day: number, who: string, pieces: string[]) => void
 
@@ -114,7 +129,7 @@ export function WearSheet({ trip, day, onSet, onClose }: { trip: Trip; day: Day;
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-muted">Day {day.day} · {day.title}</p>
-            <h2 className="flex items-center gap-2 text-xl font-extrabold"><Icon name="shirt" size={20} />What to wear</h2>
+            <h2 className="flex items-center gap-2 text-xl font-extrabold"><Icon name="shirt" size={20} />What to wear<HintTag hint={wear[0]?.s.hint ?? ''} /></h2>
             {typical && <p className="text-[12px] font-semibold text-muted">From typical weather for the date, not a forecast</p>}
           </div>
           <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 shrink-0 items-center justify-center"><Icon name="close" size={20} /></button>

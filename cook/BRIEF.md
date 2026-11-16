@@ -1,31 +1,25 @@
-# Brief: Tandem UI polish
+# Brief: Tandem Wear tab
 
-Target: Make the existing phone-first trip planner for two travellers look and feel like a finished, polished product. Stack: React + Vite + Hono, Inter (on purpose) + Fraunces for headings.
-Size: Light. Hard cap 2 hours from 2026-11-15 03:01 UTC.
+Target: the Wear tab (per-day outfits for both travellers plus the packing list). Today it is a wall of near-identical comma lists, "+N" hides differences, the day tag is tiny grey text, and packing is a flat list with no grouping or check-off. Goal: at a glance, what to wear today and what to pack, with only the differences called out.
+Size: Light. Hard cap 2.5h from 2026-11-16 12:12 PST.
 
-References: cook/refs/R01 to R06, same quality in own style (trail map / national park poster look already in the app). Originals: live product screens collected at start (trip planner category). Do not name them in public files.
-Shots: S01 Plan phone+wide light, S02 Plan phone dark, S03 To do/Bookings phone light, S04 Map phone dark, S05 Money phone light+dark, S06 Checklist phone light. Setup: seed sample data, dismiss intro, pick person Alex, `?now=` as in e2e/looks.mjs.
+References: none from Parth. Patterns taken from 4 packing-list, outfit-planner and weather apps (named only in the local ledger notes, not in public files): grouped suitcase categories with counts and round ticks; progress "n of m packed"; day cards led by a big date numeral and a condition tag; shared items shown once with per-person deltas.
+Shots: see SHOTS.md (W01 to W05).
 
-Bar: layout 9/10 | type 9/10 | color 9/10 | components 9/10 | polish 9/10 | motion 9/10.
+Bar: layout 9 | type 9 | color 9 | components 9 | polish 9 | at-a-glance clarity 9 (critic median, 2 fresh critics per round).
 Calibration offset: none yet.
 
-Rules: default slop ban list. Project overrides: Inter allowed (CLAUDE.md); Fraunces for headings; trail-map palette (warm paper, park green, orange to-book); Tandem controls only (Choice, not select); no em or en dashes. Extra bans: none beyond project. Must include: 44pt taps, one main solid action, short titles, honest data labels, dark mode parity.
-
-Time: cap 2h. Started: 2026-11-15 03:01 UTC.
-Deliverable: polished working build, stills in cook/stills, ledger in cook/ROUNDS.md, PR to main.
-Permissions: commit each round yes, push branch yes, deploy no, publish no, no prod data or secrets. Dev/mock/fixture only. Dev servers on 127.0.0.1:8833 (and 8834).
-Judges: 2 fresh critics per round when subagents work; else self-scored and marked.
-Gate: Parth is not watching per round; do not ping. Stills stay local (git-ignored).
-
-Parth's words: "Make the UI look and feel like a finished, polished product. It is a phone-first trip planner for two travellers (Inter is the chosen font on purpose)."
+Rules: project CLAUDE.md wins: Inter + Fraunces, trail-map palette, Tandem controls (Choice, Tick, Progress, Info), 44pt taps, dark parity, no em or en dashes, filled = own pick.
+Data: throwaway sample DB in local/cookdata (git-ignored) on 127.0.0.1:8833; Sam set to womens/dressy and Alex to mens so the travellers differ. Live DB and /srv untouched.
+Scope: client code for the Wear tab and packing list; get_wear/set_outfit and MCP unchanged.
+Deliverable: one PR to main from cook/wear-tab, labels factory + factory:review. Never merge, never deploy.
+Gate: each round's side-by-side goes to the Orchestrator thread; keep going.
 
 ## Decisions
 
-- Size Light, hard cap 2h, 2 critics per round if subagents work else self-score.
-- References: none given; collect 3 to 6 live products in category; own style at that quality.
-- Bar 9/10 per dimension. Slop ban plus CLAUDE.md / project rules win.
-- Shots 390x844 and 1440x900, light and dark.
-- Commit each round; push cook/ui-polish; no deploy, no publish, no prod/.env/secrets.
-- Gate: no per-round ping. Stills in cook/stills (git-ignored), ledger in cook/ROUNDS.md.
-- Never edit /home/parth/projects/tandem. Stop every process started before finish.
-- Inter kept on purpose (project override of default-font ban).
+- Archived the 2026-11-15 run to cook-archive/2026-11-15/ and reused its shoot harness.
+- No reference images downloaded (quota): references are described patterns, so no color_check against refs.
+- Packed ticks are kept per phone in localStorage (`packed:<trip>:<who>`), not synced: packing happens at one suitcase and this keeps the data API unchanged. They never change the trip, so they need no data-edit.
+- Today gets its own card on top when the date falls in the trip; the "Every day" list skips it.
+- Reused Tick (with its DONE stamp) for packing so a tick looks the same everywhere.
+- Shots use now=2027-04-12 (Day 2 of the sample) so Today shows.

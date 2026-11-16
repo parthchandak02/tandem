@@ -531,7 +531,7 @@ export function App() {
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && VIEW && <Private title="Money" />}
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wear' && <WearScreen trip={trip} onOpen={setWearDay} />}
+          {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}

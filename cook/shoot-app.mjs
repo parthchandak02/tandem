@@ -26,14 +26,13 @@ function cachedChromium() {
   return null
 }
 
+const NOW = process.env.NOW || '2027-04-12T09:00:00Z'
 const shots = [
-  { id: 'S01', hash: '#Plan', now: '2027-03-01T18:00:00Z', viewports: [[390, 844], [1440, 900]], scheme: 'light' },
-  { id: 'S02', hash: '#Plan', now: '2027-03-01T18:00:00Z', viewports: [[390, 844]], scheme: 'dark' },
-  { id: 'S03', hash: '#Lists/Bookings', now: '2027-03-01T18:00:00Z', viewports: [[390, 844], [1440, 900]], scheme: 'light' },
-  { id: 'S04', hash: '#Map', now: '2027-03-01T18:00:00Z', viewports: [[390, 844]], scheme: 'dark' },
-  { id: 'S05a', hash: '#Money', now: '2027-03-01T18:00:00Z', viewports: [[390, 844]], scheme: 'light' },
-  { id: 'S05b', hash: '#Money', now: '2027-03-01T18:00:00Z', viewports: [[390, 844]], scheme: 'dark' },
-  { id: 'S06', hash: '#Lists/Checklist', now: '2027-03-01T18:00:00Z', viewports: [[390, 844]], scheme: 'light' },
+  { id: 'W01', hash: '#Wear', now: NOW, viewports: [[390, 844]], scheme: 'light' },
+  { id: 'W02', hash: '#Wear', now: NOW, viewports: [[390, 844]], scheme: 'dark' },
+  { id: 'W03', hash: '#Wear', now: NOW, viewports: [[1440, 900]], scheme: 'dark' },
+  { id: 'W04', hash: '#Wear', now: NOW, viewports: [[390, 844]], scheme: 'light', pack: true },
+  { id: 'W05', hash: '#Wear', now: NOW, viewports: [[390, 844]], scheme: 'dark', open: true },
 ]
 
 function measure(page, width) {
@@ -80,7 +79,9 @@ for (const shot of shots) {
     await page.goto(`${base}/?now=${shot.now}${shot.hash}`, { waitUntil: 'networkidle' })
     const alex = page.getByRole('button', { name: 'Alex' })
     if (await alex.count()) await alex.first().click()
-    await page.waitForTimeout(shot.id === 'S04' ? 3500 : 2200)
+    await page.waitForTimeout(2000)
+    if (shot.pack) { await page.locator('section[aria-label="Packing list"]:visible').scrollIntoViewIfNeeded(); await page.waitForTimeout(400) }
+    if (shot.open) { await page.locator('[data-day] button:visible').first().click(); await page.waitForTimeout(800) }
     const file = path.join(out, `${shot.id}-${width}${shot.scheme === 'dark' ? '-dark' : ''}.png`)
     await page.screenshot({ path: file })
     const m = width === 390 ? await measure(page, width) : null
