@@ -176,6 +176,24 @@ describe('view-only server', () => {
     expect((await app.request('/photos/sample/../../data/photos/looks/secret.png')).status).toBe(404)
   })
 
+  it('starts quietly before any earlier build is kept', () => {
+    const dataDir = path.join(root, 'quiet-data')
+    const distDir = path.join(root, 'dist')
+    const logosDir = path.join(root, 'logos')
+    fs.mkdirSync(dataDir)
+    const heard: string[] = []
+    const error = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      heard.push(args.map(String).join(' '))
+    })
+    try {
+      createView({ store, dataDir, distDir, logosDir })
+    } finally {
+      error.mockRestore()
+    }
+    expect(fs.existsSync(path.join(dataDir, 'old-builds'))).toBe(true)
+    expect(heard.filter((line) => line.includes('serveStatic'))).toEqual([])
+  })
+
   it('sends the app page with search engines turned away and no install manifest', async () => {
     for (const path of ['/view', '/view/Plan']) {
       const page = await app.request(path)

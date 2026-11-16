@@ -74,6 +74,16 @@ describe('build and test warnings', () => {
     expect(lock.packages['node_modules/@hono/node-server'].version).toBe('2.1.8')
   })
 
+  it('creates the earlier-build folder before serveStatic checks it', () => {
+    for (const file of ['server/main.ts', 'server/view.ts']) {
+      const text = fs.readFileSync(file, 'utf8')
+      const made = text.search(/mkdirSync\(oldBuilds/)
+      const served = text.search(/serveStatic\(\{ root: oldBuilds \}\)/)
+      expect(made, file).toBeGreaterThanOrEqual(0)
+      expect(served, file).toBeGreaterThan(made)
+    }
+  })
+
   it('drops a stale PLAYWRIGHT_BROWSERS_PATH before browser tests launch Chromium', () => {
     const script = fs.readFileSync('scripts/e2e.sh', 'utf8')
     expect(script).toContain('unset PLAYWRIGHT_BROWSERS_PATH')
