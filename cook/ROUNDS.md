@@ -75,3 +75,13 @@ Scores: not measured (stopped before a critic pass to save weekly usage).
 Own score (logged, never decides): layout 7.5, type 7.5, color 7.5, comp 7.5, polish 7, glance 8.
 Stop check: bar no (critic medians 6 to 7 in r03) | cap not reached | stopped on usage per brief | PR only, no deploy.
 Still below bar: phone Today card is tall with long data names; wide masonry is ragged and leaves a right gutter; day sheet still lists both people's suggestions in full; packing ticks are per phone only; app chrome (Back to map, +) overlaps at rest.
+
+---
+
+## Round 05 (Orchestrator note)
+
+Feedback (Orchestrator, weighed like a critic): "on phone 390 the floating + button and 'Back to map' pill sit on top of the day cards... leave bottom padding or move them. The A/S avatar stacks next to shared items read as noise; 'Both' as a word may be clearer."
+- "Both" as a word: already done in r02 (proof: cook/stills/r04/W03-1440-dark.png).
+- + already stepped aside on scroll; the trip-mode Back to map pill did not. It now uses the same `fab away` behaviour (web/App.tsx), which affects every tab in trip mode. Bottom padding pb-36 was already in place, so the last card clears both buttons.
+Measured: after scrolling down 500px, pill opacity 0 and still centred (x 195 of 390); after scrolling up 200px, opacity 1 (cook/shoot-scroll.mjs, still cook/stills/r05/W01-390-scrolled.png). tripmode 17/0, wear 9/0, view 31/0, unit 374 pass.
+Scores: not measured (usage).

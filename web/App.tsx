@@ -488,7 +488,7 @@ export function App() {
         </div>
       )}
       {mode === 'trip' && tab !== 'Map' && (
-        <a href="#Map" className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</a>
+        <a href="#Map" className={`fab ${fabAway ? 'away' : ''} press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold`}><Icon name="map" size={18} />Back to map</a>
       )}
       {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
