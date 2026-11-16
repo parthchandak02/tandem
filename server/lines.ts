@@ -66,7 +66,7 @@ export class LineBuilder {
     clearTimeout(this.waiting.get(tripId))
     this.waiting.set(tripId, setTimeout(() => {
       this.waiting.delete(tripId)
-      void this.build(tripId).catch((e) => console.error('lines:', e.message))
+      void this.build(tripId).catch((e) => console.error('lines', tripId, 'build failed:', e instanceof Error ? e.message : String(e)))
     }, this.debounceMs))
   }
 
@@ -86,7 +86,7 @@ export class LineBuilder {
           next[key] = old
           continue
         }
-        const leg = await this.fetchLeg(from, to)
+        const leg = await this.fetchLeg(tripId, from, to)
         if (leg) next[key] = { ...leg, from: spot(from), to: spot(to) }
         // Saved as it goes, so a restart never repeats the legs already fetched.
         fs.writeFileSync(this.file(tripId), JSON.stringify({ ...before, ...next }))
@@ -98,15 +98,22 @@ export class LineBuilder {
     }
   }
 
-  private async fetchLeg(a: Place, b: Place): Promise<Leg | null> {
+  private async fetchLeg(tripId: string, a: Place, b: Place): Promise<Leg | null> {
     const res = await this.fetcher(`${ROUTER}/${spot(a)};${spot(b)}?overview=full&geometries=geojson`, {
       headers: { 'User-Agent': 'Tandem trip app (personal use)' },
       signal: AbortSignal.timeout(this.fetchMs),
     })
-    if (!res.ok) return null
+    const ends = `${a.name} (${a.id}) to ${b.name} (${b.id})`
+    if (!res.ok) {
+      console.error('lines', tripId, ends, `OSRM said ${res.status}`)
+      return null
+    }
     const body = (await res.json()) as { routes?: { duration: number; distance: number; geometry: { coordinates: [number, number][] } }[] }
     const route = body.routes?.[0]
-    if (!route) return null
+    if (!route) {
+      console.error('lines', tripId, ends, 'OSRM returned no route')
+      return null
+    }
     return {
       coords: simplify(route.geometry.coordinates).map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)]),
       minutes: Math.round(route.duration / 60),
