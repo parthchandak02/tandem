@@ -70,16 +70,21 @@ export function costLines(trip: Trip): { lines: CostLine[]; unpriced: Unpriced[]
   // A stay's cost is spread over its nights, so the day view shows what each night costs.
   for (const s of trip.stays.filter((x) => x.pick === 'Pick')) {
     const b = trip.bookings.find((x) => x.id === s.bookingId)
+    const stayTotal = stayCost(s)
+    const bookingTotal = stayTotal <= 0 && b && !carried.has(b.id) ? b.costTotal : null
+    const alreadyCarried = !!b && carried.has(b.id)
     if (b) carried.add(b.id)
-    const total = stayCost(s)
-    if (!total) {
-      unpriced.push({ id: s.id, label: s.place, group: 'Stays', ref: { type: 'stay', id: s.id } })
+    const total = stayTotal > 0 ? stayTotal : bookingTotal ?? 0
+    if (stayTotal <= 0 && bookingTotal === null) {
+      if (!alreadyCarried) unpriced.push({ id: s.id, label: s.place, group: 'Stays', ref: { type: 'stay', id: s.id } })
       continue
     }
+    if (!total) continue
+    const currency = stayTotal > 0 ? s.currency : b?.currency || s.currency
     const n = Math.max(nights(s), 1)
     const first = trip.days.find((d) => d.date === s.checkIn)?.day ?? null
     for (let k = 0; k < n; k++) {
-      lines.push({ id: `${s.id}:${k}`, label: n > 1 ? `${s.place}, night ${k + 1}` : s.place, group: 'Stays', day: first === null ? null : first + k, ...money(total / n, s.currency), state: b?.booked ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '', ref: { type: 'stay', id: s.id }, link: s.link || b?.link || '' })
+      lines.push({ id: `${s.id}:${k}`, label: n > 1 ? `${s.place}, night ${k + 1}` : s.place, group: 'Stays', day: first === null ? null : first + k, ...money(total / n, currency), state: b?.booked ? 'booked' : 'todo', cancelBy: b?.cancelBy ?? '', ref: { type: 'stay', id: s.id }, link: s.link || b?.link || '' })
     }
   }
 
