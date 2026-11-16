@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildDoc, type RawValues } from '../shared/doc'
 import { COLUMNS } from '../shared/format'
 import { optionLegs, tripLegs, type Leg } from '../shared/map'
@@ -150,7 +150,13 @@ describe('LineBuilder.build', () => {
     const keys = [...tripLegs(trip), ...optionLegs(trip)].map((l) => l.key)
     expect(keys.length).toBeGreaterThan(new Set(keys).size)
 
-    await lines.build(TRIP)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await lines.build(TRIP)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
     expect(hits).toHaveLength(new Set(keys).size)
     expect(hits[0].url).toBe(`${ROUTER}/135.00000,35.00000;135.20000,35.10000?overview=full&geometries=geojson`)
     expect(new Headers(hits[0].init?.headers).get('user-agent')).toBe('Tandem trip app (personal use)')
@@ -199,7 +205,14 @@ describe('LineBuilder.build', () => {
     const fail = `${ROUTER}/135.00000,35.00000;135.20000,35.10000?overview=full&geometries=geojson`
     let live = false
     const { lines, hits, saved } = harness(20_000, (url) => (!live && url === fail ? new Response('no', { status: 502 }) : route()))
-    await lines.build(TRIP)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await lines.build(TRIP)
+      const misses = hits.filter((h) => h.url === fail)
+      expect(spy.mock.calls).toEqual(misses.map(() => ['lines', TRIP, 'Inn A (pl-a) to Lookout (pl-b)', 'OSRM said 502']))
+    } finally {
+      spy.mockRestore()
+    }
     expect(saved()['pl-a>pl-b']).toBeUndefined()
     expect(saved()['pl-b>pl-c']).toMatchObject({ minutes: 10 })
     // A miss is not stored, so the same key is asked for again in that build.
@@ -217,7 +230,14 @@ describe('LineBuilder.build', () => {
     const { lines, hits, saved } = harness(20_000, (url) => (
       !live && url === empty ? new Response(JSON.stringify({ routes: [] })) : route()
     ))
-    await lines.build(TRIP)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await lines.build(TRIP)
+      const misses = hits.filter((h) => h.url === empty)
+      expect(spy.mock.calls).toEqual(misses.map(() => ['lines', TRIP, 'Lookout (pl-b) to Ridge (pl-c)', 'OSRM returned no route']))
+    } finally {
+      spy.mockRestore()
+    }
     expect(saved()['pl-b>pl-c']).toBeUndefined()
     expect(Object.keys(saved())).toContain('pl-a>pl-b')
     live = true
@@ -258,5 +278,16 @@ describe('LineBuilder.build', () => {
     expect(saved()['pl-a>pl-b']).toMatchObject({ minutes: 10 })
     expect(saved()['pl-b>pl-c']).toMatchObject({ minutes: 10 })
     expect(saved()['pl-c>pl-a']).toMatchObject({ minutes: 10 })
+  })
+
+  it('names the trip when a background build fails', async () => {
+    const { lines } = harness(20_000, () => { throw new Error('upstream down') })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      lines.schedule(TRIP)
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith('lines', TRIP, 'build failed:', 'upstream down'))
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
