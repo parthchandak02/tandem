@@ -49,7 +49,7 @@ export function computeBudget(trip: Trip): Budget {
     if (i.bookingId) carried.add(i.bookingId)
     for (const b of trip.bookings) if (b.itemIds.includes(i.id)) carried.add(b.id)
   }
-  for (const s of picks) if (s.bookingId) carried.add(s.bookingId)
+  for (const s of picks) if (s.bookingId && stayCost(s) > 0) carried.add(s.bookingId)
   const standalone = (b: Booking) => !carried.has(b.id) && b.costTotal !== null
 
   const lines = [
