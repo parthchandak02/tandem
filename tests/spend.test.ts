@@ -23,6 +23,38 @@ describe('where the money goes', () => {
     expect(s.total).toBe(computeBudget(t).total.home)
   })
 
+  it('counts the booking price when a picked stay has no stay-level price', () => {
+    const t = trip((raw) => {
+      setCell(raw, 'Stays', 'st-0001', 'Total', '')
+      setCell(raw, 'Stays', 'st-0001', 'Price per night', '')
+      setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0003', 'Cost total', '400')
+      setCell(raw, 'Bookings', 'bk-0003', 'Currency', 'USD')
+    })
+    const { lines, unpriced } = costLines(t)
+    expect(unpriced).toEqual([])
+    const s = summarise(t, lines, '2027-03-01')
+    expect(s.total).toBe(computeBudget(t).total.home)
+    expect(s.booked).toBe(400)
+    const stays = byGroup(lines).find((g) => g.label === 'Stays')!
+    expect(stays.booked).toBe(400)
+    expect(byDay(t, lines).find((d) => d.key === 'day-1')!.lines.find((l) => l.group === 'Stays')!.home).toBe(200)
+
+    const free = trip((raw) => {
+      setCell(raw, 'Stays', 'st-0001', 'Total', '')
+      setCell(raw, 'Stays', 'st-0001', 'Price per night', '')
+      setCell(raw, 'Bookings', 'bk-0003', 'Cost total', '0')
+    })
+    expect(costLines(free).unpriced).toEqual([])
+
+    const neither = trip((raw) => {
+      setCell(raw, 'Stays', 'st-0001', 'Total', '')
+      setCell(raw, 'Stays', 'st-0001', 'Price per night', '')
+      setCell(raw, 'Bookings', 'bk-0003', 'Cost total', '')
+    })
+    expect(costLines(neither).unpriced.map((u) => u.label)).toEqual(['Hotel Kyoto Sample'])
+  })
+
   it('groups by kind, splitting booked from still to book', () => {
     const t = trip((raw) => {
       setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')

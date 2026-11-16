@@ -42,6 +42,19 @@ describe('budget', () => {
     expect(b.total.local).toBe(392000)
   })
 
+  it('includes a booking cost when its picked stay has no price on the stay row', () => {
+    const t = trip((r) => {
+      setCell(r, 'Stays', 'st-0001', 'Total', '')
+      setCell(r, 'Stays', 'st-0001', 'Price per night', '')
+      setCell(r, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+    })
+    const b = computeBudget(t)
+    expect(b.lines.find((x) => x.label === 'Stays')?.local).toBe(60000)
+    expect(b.lines.find((x) => x.label === 'Other bookings')?.local).toBe(80000)
+    expect(b.total.local).toBe(392000)
+    expect(b.total.home).toBe(2744)
+  })
+
   it('totals expenses in both currencies', () => {
     const s = spent(trip())
     expect(s.total.local).toBe(3000)
