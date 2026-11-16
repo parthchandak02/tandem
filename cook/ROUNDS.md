@@ -1,115 +1,98 @@
-# Cook ledger: Tandem UI polish
+# Cook ledger: Tandem Wear tab
 
-Started: 2026-11-15 03:01 UTC
-Size: light | Time: floor none | cap 2h
-Bar: layout 9 | type 9 | color 9 | components 9 | polish 9 | motion 9
+Started: 2026-11-16 12:12 PST
+Size: light | Time: floor none | cap 2.5h (14:42 PST)
+Bar: layout 9 | type 9 | color 9 | components 9 | polish 9 | at-a-glance 9
 Calibration offset: none yet
-Gate: stills approved no (Parth not watching per round) | final not started
-Best so far: round 2b, `cook/stills/r02b/`, commit pending
+Gate: stills sent per round to the Orchestrator thread | final: PR only, no deploy
 
-## Decisions
-
-- 03:01 Size Light, hard cap 2h, 2 critics if subagents work else self-score, because intake defaults.
-- 03:01 Collect 3 to 6 live trip-planner refs, own style at that quality, because none given.
-- 03:01 Bar 9/10; Inter kept; no deploy; push branch; no ping per round, because task brief.
-- 03:01 Dev on 127.0.0.1:8833/8834 only; never edit main checkout, because factory isolation.
-- 03:12 Refs R01 to R06 captured locally (git-ignored); own style at that quality.
-- 03:18 Chrome taps raised to 44px; maplibre controls 44px. MixKey stays visible when expanded (colour key rule and e2e).
-- 03:22 Progress bars solid teal (no teal-to-sun gradient); OptionRow grids on wide; Money FAB padding.
+Decisions: see cook/BRIEF.md.
 
 ## Feedback inbox
 
-(empty; Parth not watching per round)
+- 2026-11-16 Parth (brief): "every day repeats the same long comma lists for both people", "+1/+5 overflow hides what is different", "tag is tiny grey text far right", "packing list is a long flat list with day counts and no grouping or check-off" | round 1 | addressed in r01, verify in r02
 
 ---
 
 ## Round 01
 
-Time: 03:14 to 03:20 UTC | elapsed ~0.3h
-Focus: tap targets and Plan key density, because measured small taps 4 to 15 and critic-ready baseline.
+Time: 12:12 to 12:35 PST
+Focus: whole screen rebuild, because Parth's list covers every part
 
 Changes:
-- Status bar, ModeSwitch, Choice, Info, Search, Profile, BookFlow, map day chips and maplibre buttons to min 44px
-- MixKey tucked behind Info on Plan
-- Day strip buttons size-14; title padding for larger chrome
-- Vite API_PORT / VITE_PORT for cook harness; cook/ gitignore for refs and stills
+- Day cards: big Fraunces day number, title, date, day tag as icon pill on the right
+- Pieces shared by both shown once (avatar pair), then only each person's differences; no "+N" overflow
+- Chips with kind icons; standout kinds (jacket, swim, smart, layer, hat) lead with teal icons; own picks filled
+- Today card on top when the date is in the trip
+- Packing list grouped (Clothes, Layers, Jackets, Shoes, Swim, Going out, Hats and extras) with counts, Tick check-off, Progress "n of m packed", Choice for whose list
+- Wide: days in two columns beside a sticky packing list
 
-Stills: `cook/stills/r01/` | Side by side: `cook/compare/r01/`
+Stills: cook/stills/r01/ | Side by side: cook/compare/r01/all.jpg
 
-Scores, eyeballed: critic median after calibration (2 critics, composer-2.5-fast)
+Scores, eyeballed (2 fresh critics, sonnet), median per dimension across shots:
+| Critic | Layout | Type | Color | Components | Polish | Glance |
+|---|---|---|---|---|---|---|
+| A (median of 5 shots) | 5 | 7 | 7 | 6 | 4 | 5 |
+| B | 6 | 6 | 6 | 6 | 5 | 6 |
 
-| Shot | Layout | Type | Color | Components | Polish | Motion | vs last |
-|---|---|---|---|---|---|---|---|
-| S01 | 7 | 8 | 8 | 7.5 | 7 | N/A | baseline |
-| S03 | 7 | 7.5 | 7.5 | 8 | 7.5 | N/A | baseline |
-| S04 | 7 | 8 | 7 | 7 | 6 | N/A | baseline |
-| S05 | 7 | 8 | 8 | 7 | 7 | N/A | baseline |
-| S01-wide | 6.5 | 8 | 8 | 7.5 | 7 | N/A | baseline |
+Measured: overflow none at 390; small taps 0 on W01 to W04 (W05 sheet 4, unchanged code); tsc ok, vite build ok.
+Not checked: color_check (no reference images).
 
-Raw critic medians: layout ~7, type ~8, color ~8, components ~7.5, polish ~7
-Own score (logged, never decides): layout 7.5, type 8, color 8, components 8, polish 7.5
-
-Measured (command and result):
-- shoot S01-390: overflow none, smallTaps 0 (was 5), words 208
-- shoot S03-390: overflow none, smallTaps 0 (was 4), words 182
-- shoot S04-390: overflow none, smallTaps 0 (was 15), words 257
-- shoot all phone shots: smallTaps 0
-
-Not checked this round:
-- color_check vs refs (own style; aspect mismatch with marketing refs)
-
-Top gaps from critics:
-1. Wide To do wastes space (phone column)
-2. Map canvas empty for sample Japan trip without region tiles
-3. Chrome density on Plan and To do before content
-
-Progress note sent: skipped (Gate: Parth not watching)
-Stop check: bar no | floor n/a | stills approved no | final checked no -> next round
-Next focus: wide To do layout, progress language, Money FAB padding
+Top gaps: Back to map pill and + cover chips (app chrome, steps aside on scroll); overlapped avatars read as a glitch; tag outline too faint; light chip contrast; identical consecutive days still repeat.
+Next focus: merge identical days, word labels for Both/person, filled tag, chip contrast.
 
 ---
 
 ## Round 02
 
-Time: 03:20 to 03:25 UTC | elapsed ~0.4h cumulative ~0.7h
-Focus: wide layout and progress polish, because largest critic gaps
+Time: 12:19 to 12:23 PST
+Focus: glance and polish, because critics: avatar overlap read as a glitch, faint tag, low chip contrast, repeats
+Changes: back-to-back identical days merge into one card (shared/wear.ts runs, unit tested); names and "Both" in words, not initials; filled tag; suggestion chips at ink 75%; card edge on day cards; "Every day" renamed "Other days" under Today; dropped the duplicate Today badge.
+Stills: cook/stills/r02/ | Side by side: cook/compare/r02/all.jpg
+Scores, eyeballed: A medians layout 6, type 7, color 7, comp 6, polish 6, glance 5 to 7 | B 6, 6, 6, 5, 5, 6
+Measured: overflow none, small taps 0 (W01 to W04); 374 unit tests pass; e2e wear failed on the renamed region, test updated.
+Next focus: phone chips stack one per line; Today not distinct; no path to packing on phone.
 
-Changes:
-- Progress fill solid teal; MapHome bars match
-- OptionRow: md+ CSS grid (2 then 3 cols); OptionCard grows on md
-- Bookings: progress and Book next side by side on md; groups in xl 2-col (Stays span 2)
-- Money bottom padding for FAB; About estimate wording; add-day input contrast
-- Screen compact title pr-64
+---
 
-Stills: `cook/stills/r02/` then `cook/stills/r02b/` | Side by side: `cook/compare/r02/`
+## Round 03
 
-Scores, eyeballed: critic median (2 critics, composer-2.5-fast)
+Time: 12:23 to 12:26 PST
+Changes: name inline before chips; Today card gets an accent border; phone "Packing list, n of m packed" button jumps to the list; chips 13.5px.
+Stills: cook/stills/r03/ | Side by side: cook/compare/r03/all.jpg
+Scores, eyeballed: A layout 6 to 8, type 7 to 8, color 7, comp 6 to 8, polish 6 to 7, glance 6 to 8 (packing W04 best: 8 8 7 8 7 8) | B 6, 6.5, 6.5, 6, 5.5, 6.5
+Measured: overflow none, small taps 0; e2e wear 9/0, view 31/0, features 36/0, cards 27/0, trip 10/0, offline 6/0, search 16/0, optional 14/0, tripmode 17/0, expanded 7/0, nightline 6/0 (pass/fail).
+Top gaps: wrapped chips fell under the name so Sam's chips looked unlabelled; amber tag in dark clashed with amber own-pick chips.
 
-| Shot | Layout | Type | Color | Components | Polish | Motion | vs last |
-|---|---|---|---|---|---|---|---|
-| S01 | 7 | 8 | 8 | 7.5 | 7 | N/A | flat |
-| S03 | 7 | 8 | 8 | 8 | 7 | N/A | +0.5 type |
-| S03-wide | 6 | 8 | 7.5 | 7.5 | 6 | N/A | improved stays grid; flights still sparse |
-| S04 | 7 | 8 | 7 | 7 | 6 | N/A | flat (tiles) |
-| S05 | 7.5 | 8 | 8 | 7.5 | 7 | N/A | +padding |
-| S01-wide | 8 | 8 | 8 | 9 | 8 | N/A | strongest |
+---
 
-Raw critic medians: layout ~7, type ~8, color ~8, components ~7.5, polish ~7
-Own score (logged, never decides): layout 7.5, type 8.5, color 8, components 8, polish 7.5
+## Round 04 (last, usage stop)
 
-Measured:
-- shoot r02 all phone: overflow none, smallTaps 0
-- unit tests 234 passed; vite build ok
+Time: 12:26 to 12:30 PST
+Changes: fixed label column with hanging indent for wrapped chips; day tag neutral outline with accent icon so amber fill means only "own pick"; chips 13px.
+Stills: cook/stills/r04/ | Side by side: cook/compare/r04/all.jpg
+Scores: not measured (stopped before a critic pass to save weekly usage).
+Own score (logged, never decides): layout 7.5, type 7.5, color 7.5, comp 7.5, polish 7, glance 8.
+Stop check: bar no (critic medians 6 to 7 in r03) | cap not reached | stopped on usage per brief | PR only, no deploy.
+Still below bar: phone Today card is tall with long data names; wide masonry is ragged and leaves a right gutter; day sheet still lists both people's suggestions in full; packing ticks are per phone only; app chrome (Back to map, +) overlaps at rest.
 
-Not checked this round:
-- full e2e suite until Playwright browsers path fixed
-- color_check vs marketing refs
+---
 
-Top gaps still below 9:
-1. S03-wide / sparse booking groups still leave parchment
-2. S04 map without Japan tiles
-3. Plan/To do chrome density; checklist dual add affordances
+## Round 05 (Orchestrator note)
 
-Progress note sent: skipped (Gate)
-Stop check: bar no | floor n/a | stills approved no | final checked no -> stop at cap after ship checks
-Next focus: if more time, map empty state and Flights wide card span; else ship PR with honest scores
+Feedback (Orchestrator, weighed like a critic): "on phone 390 the floating + button and 'Back to map' pill sit on top of the day cards... leave bottom padding or move them. The A/S avatar stacks next to shared items read as noise; 'Both' as a word may be clearer."
+- "Both" as a word: already done in r02 (proof: cook/stills/r04/W03-1440-dark.png).
+- + already stepped aside on scroll; the trip-mode Back to map pill did not. It now uses the same `fab away` behaviour (web/App.tsx), which affects every tab in trip mode. Bottom padding pb-36 was already in place, so the last card clears both buttons.
+Measured: after scrolling down 500px, pill opacity 0 and still centred (x 195 of 390); after scrolling up 200px, opacity 1 (cook/shoot-scroll.mjs, still cook/stills/r05/W01-390-scrolled.png). tripmode 17/0, wear 9/0, view 31/0, unit 374 pass.
+Scores: not measured (usage).
+
+---
+
+## Round 06 (Orchestrator must-fix)
+
+Feedback (Orchestrator on r02 stills): "at 390 the + and 'Back to map' cover the Day 1 rows... make that a must-fix this round."
+Changes: on the Wear tab nothing floats. The + is hidden there: Wear's own actions are tapping a day and ticking packing, and adding plans, spending and checklist items stays on the other tabs. In trip mode the Back to map pill becomes a 44pt map button beside the Packing list button on phone, and an outlined "Back to map" button in the header on wide.
+Stills: cook/stills/r06/ | Side by side (r02 left, r06 right): cook/compare/r06/phone.jpg
+Measured: W01 to W04 overflow none, small taps 0; tripmode 17/0, wear 9/0, view 31/0, features 36/0.
+Scores: not measured (usage).
+Feedback status: done, proof cook/stills/r06/W01-390.png

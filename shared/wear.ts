@@ -133,3 +133,40 @@ export function chipKinds(pieces: string[], max = 3): WearKind[] {
   const shown = order.filter((k) => kinds.has(k) && k !== 'top' && k !== 'bottom').slice(0, max)
   return shown.length ? shown : ['top']
 }
+
+/**
+ * A day's clothes with the overlap pulled out: what everyone wears once, then only what each
+ * traveller wears that the others don't. Order follows the first traveller's list.
+ */
+export function splitShared(rows: { who: string; pieces: string[] }[]): { shared: string[]; own: { who: string; pieces: string[] }[] } {
+  if (rows.length < 2) return { shared: [], own: rows }
+  const shared = rows[0].pieces.filter((p) => rows.every((r) => r.pieces.includes(p)))
+  return { shared, own: rows.map((r) => ({ who: r.who, pieces: r.pieces.filter((p) => !shared.includes(p)) })) }
+}
+
+/** Packing list groups, the way people sort a suitcase. */
+export const PACK_GROUPS: { label: string; kinds: WearKind[] }[] = [
+  { label: 'Clothes', kinds: ['top', 'bottom'] },
+  { label: 'Layers', kinds: ['layer'] },
+  { label: 'Jackets', kinds: ['jacket'] },
+  { label: 'Shoes', kinds: ['shoe'] },
+  { label: 'Swim', kinds: ['swim'] },
+  { label: 'Going out', kinds: ['smart'] },
+  { label: 'Hats and extras', kinds: ['hat'] },
+]
+
+export function packGroups<T extends { piece: string }>(list: T[]): { label: string; kind: WearKind; items: T[] }[] {
+  return PACK_GROUPS.map((g) => ({ label: g.label, kind: g.kinds[0], items: list.filter((p) => g.kinds.includes(kindOf(p.piece))) })).filter((g) => g.items.length)
+}
+
+/** Back-to-back days that need exactly the same clothes, so the Wear tab shows them once. */
+export function runs<T extends { day: { day: number }; hint: string; rows: unknown }>(all: T[]): T[][] {
+  const same = (a: T, b: T) => a.hint === b.hint && a.day.day + 1 === b.day.day && JSON.stringify(a.rows) === JSON.stringify(b.rows)
+  const out: T[][] = []
+  for (const d of all) {
+    const last = out[out.length - 1]
+    if (last && same(last[last.length - 1], d)) last.push(d)
+    else out.push([d])
+  }
+  return out
+}
