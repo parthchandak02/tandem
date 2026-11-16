@@ -15,6 +15,36 @@ declare const __BUILT__: string
 const CONNECTOR = 'https://tandem.parthchandak.info/mcp'
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const section = 'border-t-2 border-dashed border-line py-4'
+
+/** Which version each traveller's phone last ran, so one stuck on an old copy is easy to spot. */
+function Phones() {
+  const [list, setList] = useState<{ name: string; built: string; at: string }[]>([])
+  useEffect(() => {
+    void fetch('/api/clients', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setList)
+      .catch(() => {})
+  }, [])
+  if (!list.length) return null
+  return (
+    <section aria-label="Phones" className={section}>
+      <h3 className={label}>Phones</h3>
+      <ul className="grid gap-1.5 text-sm">
+        {list.map((p) => {
+          const old = !!p.built && p.built < __BUILT__
+          return (
+            <li key={p.name} className="flex items-center justify-between gap-3">
+              <span className="font-semibold">{p.name}</span>
+              <span className={`text-right text-[13px] font-semibold ${old ? 'text-hot' : 'text-muted'}`}>
+                {p.built ? `${old ? 'Old version, ' : ''}built ${p.built}${p.at ? `, seen ${agoLabel(p.at, Date.now()).replace(/^Synced /, '')}` : ''}` : 'Not seen yet'}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
 const label = 'font-hand mb-2 text-teal'
 const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-paper px-3 font-semibold'
 
@@ -189,6 +219,7 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
           </ul>
         </section>
 
+        <Phones />
         <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">{agoLabel(synced, Date.now())}. Tandem, built {__BUILT__}</p>
       </div>
     </div>

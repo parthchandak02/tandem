@@ -354,3 +354,25 @@ describe('push unsubscribe/test and file upload limits', () => {
     expect(tooBigBody.status).toBe(413)
   })
 })
+
+describe('which build each phone runs', () => {
+  it('remembers the build a traveller last sent, and lists every traveller', async () => {
+    const api = createApi(store)
+    const before = await (await api.request('/clients')).json() as { name: string; built: string }[]
+    expect(before.map((c) => c.name).sort()).toEqual(['Alex', 'Sam'])
+    expect(before.every((c) => c.built === '')).toBe(true)
+    await api.request('/trips', { headers: { 'X-Tandem-Built': '2026-11-15 10:00', 'X-Tandem-Who': 'Sam' } })
+    const after = await (await api.request('/clients')).json() as { name: string; built: string; at: string }[]
+    const sam = after.find((c) => c.name === 'Sam')!
+    expect(sam.built).toBe('2026-11-15 10:00')
+    expect(sam.at).toMatch(/^\d{4}-/)
+    expect(after.find((c) => c.name === 'Alex')!.built).toBe('')
+  })
+
+  it('ignores a request with no name, or a name that is not a plain name', async () => {
+    const api = createApi(store)
+    await api.request('/trips', { headers: { 'X-Tandem-Built': 'x' } })
+    await api.request('/trips', { headers: { 'X-Tandem-Built': 'x', 'X-Tandem-Who': '<script>' } })
+    expect(store.getKv('client:<script>')).toBeNull()
+  })
+})

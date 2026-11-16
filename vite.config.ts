@@ -37,6 +37,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // A new version takes over as soon as it's downloaded, instead of waiting for every tab to
+        // close; the page asks before reloading (web/lib/useUpdate.ts).
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,pbf,json,pmtiles}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: '/index.html',

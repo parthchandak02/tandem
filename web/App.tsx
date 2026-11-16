@@ -9,7 +9,7 @@ import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
-import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice } from './lib/sync'
+import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice, reportAs } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
 import { AddSheet, type Kind as AddKind } from './components/AddSheet'
@@ -237,7 +237,10 @@ export function App() {
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
-    if (who && !VIEW) void refreshSubscription(who)
+    if (who && !VIEW) {
+      reportAs(who)
+      void refreshSubscription(who)
+    }
   }, [who])
 
   // Welcome, once per device, after choosing who's on this phone.

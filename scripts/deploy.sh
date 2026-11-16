@@ -18,7 +18,12 @@ fi
 export PATH="$(dirname "$NODE_BIN"):$PATH"
 node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>22||(a===22&&b>=5)?0:1)" || { echo "Tandem needs Node 22.5 or newer, found $(node -v) at $(command -v node)" >&2; exit 1; }
 npm test
+# A page still open on a phone may ask for files from the build it started with, so the last few
+# weeks of builds stay available (server/main.ts and server/view.ts serve them when dist has none).
+mkdir -p data/old-builds/assets
+[ -d dist/assets ] && cp -pn dist/assets/* data/old-builds/assets/ 2>/dev/null || true
 npm run build
+find data/old-builds/assets -type f -mtime +30 -delete
 if command -v systemctl >/dev/null; then sudo systemctl restart tandem-server; else "$HOME/bin/mac-services/restart" com.parth.tandem-server; fi
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
