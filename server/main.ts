@@ -46,7 +46,10 @@ app.use('/maps/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
 app.use('/files/*', serveStatic({ root: path.relative(process.cwd(), dataDir) }))
 app.use('/*', serveStatic({ root: 'dist' }))
 // Files from earlier builds, for pages still open on them (kept by scripts/deploy.sh).
-app.use('/assets/*', serveStatic({ root: path.relative(process.cwd(), path.join(dataDir, 'old-builds')) }))
+// The folder has to exist before serveStatic looks, or it prints an error on startup.
+const oldBuilds = path.relative(process.cwd(), path.join(dataDir, 'old-builds'))
+fs.mkdirSync(oldBuilds, { recursive: true })
+app.use('/assets/*', serveStatic({ root: oldBuilds }))
 app.get('/*', serveStatic({ path: 'dist/index.html' }))
 
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => console.log(`tandem on 127.0.0.1:${port}`))
