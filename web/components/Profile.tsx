@@ -15,6 +15,8 @@ declare const __BUILT__: string
 const CONNECTOR = 'https://tandem.parthchandak.info/mcp'
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const section = 'border-t-2 border-dashed border-line py-4'
+/** A tiny day for the card style preview: a short drive, a long hike, lunch, an afternoon walk. */
+const PREVIEW = [5, 16, 4, 11]
 
 /** Which version each traveller's phone last ran, so one stuck on an old copy is easy to spot. */
 function Phones() {
@@ -193,10 +195,18 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
           </div>
           <p className="mt-2 text-sm text-muted">Auto follows this device.</p>
           <p className="mt-3 text-sm text-muted">Plan cards</p>
+          {/* Each choice shows a tiny day. Expanded's rows stretch to their lengths on hover or once chosen. */}
           <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
-            {(['expanded', 'compact'] as const).map((s) => <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`press min-h-11 rounded-lg text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>{s === 'expanded' ? 'Expanded' : 'Compact'}</button>)}
+            {(['compact', 'expanded'] as const).map((s) => (
+              <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`card-preview ${s} press flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>
+                <span aria-hidden="true" className="flex w-5 shrink-0 flex-col gap-[3px]">
+                  {PREVIEW.map((h, i) => <span key={i} className="bar block rounded-full bg-current" style={{ '--h': `${h}px` } as React.CSSProperties} />)}
+                </span>
+                {s === 'expanded' ? 'Expanded' : 'Compact'}
+              </button>
+            ))}
           </div>
-          <p className="mt-1 text-sm text-muted">Expanded spaces plans by the clock.</p>
+          <p className="mt-1 text-sm text-muted">Expanded spaces plans by how long they take.</p>
           <p className="mt-3 text-sm text-muted">Temperature</p>
           <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
             {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-11 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}

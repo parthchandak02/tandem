@@ -77,6 +77,14 @@ const PATHS: Record<string, string> = {
   calendar: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',
   // A t-shirt, for what to wear.
   shirt: 'M9 3 4 5.5 2.5 10l3 1.5L7 10v11h10V10l1.5 1.5 3-1.5L20 5.5 15 3c0 1.7-1.3 3-3 3S9 4.7 9 3Z',
+  // Clothing kinds, for what to wear: coat, sweater, boot, swimwear, sun hat, bow tie.
+  jacket: 'M8 3h8l4 4v14h-5v-8h-6v8H4V7l4-4ZM12 3v10',
+  layer: 'M9 4 5 6 3 12l3 1v7h12v-7l3-1-2-6-4-2c-.5 1.5-1.7 2.5-3 2.5S9.5 5.5 9 4ZM6 17h12',
+  shoe: 'M7 3h5v9l7 3c1 .5 2 1.5 2 3v2H4v-3l3-1V3ZM4 17h17',
+  swim: 'M4 6h16v5l-2 8h-4l-2-6-2 6H6l-2-8V6ZM4 9h16',
+  hat: 'M2 16c3 2 17 2 20 0M6 15.5c0-5 2.5-8.5 6-8.5s6 3.5 6 8.5',
+  smart: 'M10 12 3 8v8l7-4Zm4 0 7-4v8l-7-4ZM10 10.5h4v3h-4Z',
+  trousers: 'M6 3h12l1 18h-5l-2-11-2 11H5L6 3ZM6 7h12',
   cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8ZM6 2v2M10 2v2M14 2v2',
 }
 

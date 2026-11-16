@@ -1,5 +1,5 @@
-// Plan cards: expanded by default (rows spaced by the clock, free time between plans), compact from
-// the profile, and the choice stays after a reload. Run with: sh scripts/e2e.sh expanded
+// Plan cards: compact by default; expanded (rows spaced by the clock, free time between plans) is
+// a choice in the profile, and the choice stays after a reload. Run with: sh scripts/e2e.sh expanded
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`); if (!ok) process.exitCode = 1 }
@@ -8,27 +8,37 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const page = await ctx.newPage()
 const errors = []; page.on('pageerror', (e) => errors.push(e.message))
+const openDay2 = async () => {
+  await page.getByRole('button', { name: /^Day 2,/ }).first().click()
+  await page.waitForTimeout(800)
+  return page.getByRole('region', { name: 'Day 2' })
+}
+const rowHeight = (day, name) => day.getByRole('listitem').filter({ hasText: name }).first().evaluate((el) => el.getBoundingClientRect().height)
+const free = (day) => day.getByText(/^\d+h( \d+m)? free$|^\d+m free$/).count()
+const pick = async (style) => {
+  await page.getByRole('button', { name: 'Profile' }).first().click()
+  await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: style }).click()
+  await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
+  await page.waitForTimeout(800)
+}
+
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
 await page.getByRole('button', { name: 'Alex' }).click()
-await page.getByRole('button', { name: /^Day 2,/ }).first().click()
-await page.waitForTimeout(800)
-const day = page.getByRole('region', { name: 'Day 2' })
-const rowHeight = (name) => day.getByRole('listitem').filter({ hasText: name }).first().evaluate((el) => el.getBoundingClientRect().height)
-check('expanded is the default: free time shows between plans', await day.getByText(/\d+h( \d+m)? free|\d+m free/).first().isVisible())
-const tall = await rowHeight('Fushimi Inari')
-check('a three-hour plan is a tall row', tall > 100, String(Math.round(tall)))
-check('the colour key shows with expanded cards', (await page.getByText('Adventure', { exact: true }).locator('visible=true').count()) > 0)
+let day = await openDay2()
+check('compact is the default: a plain list with no free-time gaps', (await free(day)) === 0 && (await rowHeight(day, 'Fushimi Inari')) < 80)
 
-await page.getByRole('button', { name: 'Profile' }).first().click()
-await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Compact' }).click()
-await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
-await page.waitForTimeout(800)
-check('compact brings back the plain list', !(await day.getByText(/ free$/).count()) && (await rowHeight('Fushimi Inari')) < 80)
+await pick('Expanded')
+check('expanded spaces plans by the clock, with free time between them', (await free(day)) > 0 && (await rowHeight(day, 'Fushimi Inari')) > 100)
+check('the colour key shows with expanded cards', (await page.getByText('Adventure', { exact: true }).locator('visible=true').count()) > 0)
 await page.reload()
-await page.getByRole('button', { name: /^Day 2,/ }).first().click()
-await page.waitForTimeout(800)
-check('the choice stays after a reload', !(await page.getByRole('region', { name: 'Day 2' }).getByText(/ free$/).count()))
+day = await openDay2()
+check('the choice stays after a reload', (await free(day)) > 0)
 await page.getByRole('button', { name: 'Profile' }).first().click()
-check('the profile shows Compact as chosen', (await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')) === 'true')
+const expanded = page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Expanded' })
+check('the profile shows Expanded as chosen, its preview stretched', (await expanded.getAttribute('aria-pressed')) === 'true' && (await expanded.locator('.bar').nth(1).evaluate((el) => el.getBoundingClientRect().height)) > 10)
+await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
+await page.waitForTimeout(400)
+await pick('Compact')
+check('compact brings the plain list back', (await free(day)) === 0)
 check('no page errors', !errors.length, errors.join(' | '))
 await browser.close()

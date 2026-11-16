@@ -379,3 +379,11 @@ ul.shadow-card { border: var(--card-edge); }
 
 /* Night stubs are for one day on screen; with columns side by side the line is drawn between rows. */
 @container (min-width: 600px) { .night-stub { display: none; } }
+
+/* Plan cards preview in the profile: rows sit evenly, and Expanded's stretch to their lengths when
+   you hover over it or once it's chosen. */
+.card-preview .bar { height: 4px; transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.card-preview.expanded:hover .bar,
+.card-preview.expanded:focus-visible .bar,
+.card-preview.expanded[aria-pressed='true'] .bar { height: var(--h); }
+@media (prefers-reduced-motion: reduce) { .card-preview .bar { transition: none; } }

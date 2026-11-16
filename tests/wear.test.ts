@@ -53,3 +53,16 @@ describe('what to wear', () => {
     ])
   })
 })
+
+describe('clothing kinds for the mini icons', () => {
+  it('reads what kind each piece is', async () => {
+    const { kindOf } = await import('../shared/wear')
+    expect(['Rain jacket', 'Down jacket', 'Fleece or merino layer', 'Waterproof hiking boots', 'Swimwear', 'Quick-dry towel', 'Sun hat and sunglasses', 'Collared shirt and chinos', 'Hiking pants'].map(kindOf))
+      .toEqual(['jacket', 'jacket', 'layer', 'shoe', 'swim', 'swim', 'hat', 'smart', 'bottom'])
+  })
+  it('shows the few that set the day apart, everyday clothes only when nothing else', async () => {
+    const { chipKinds } = await import('../shared/wear')
+    expect(chipKinds(['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece'])).toEqual(['jacket', 'shoe', 'layer'])
+    expect(chipKinds(['Linen shirt and shorts'])).toEqual(['top'])
+  })
+})

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { DEFAULT_WEAR, type Person } from '../../shared/people'
 import type { Day, Trip } from '../../shared/trip'
 import { mainReading, type TripWeather } from '../../shared/weather'
-import { suggestWear, wearing, type DaySuggestion } from '../../shared/wear'
+import { chipKinds, kindOf, suggestWear, wearing, type DaySuggestion, type WearKind } from '../../shared/wear'
 import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 import { VIEW } from '../lib/view'
@@ -32,18 +32,25 @@ export function useTripWear(trip: Trip) {
   return trip.days.map((day) => ({ day, wear: dayWear(trip, day, people, weather) }))
 }
 
-/** The shirt beside the meal count: tap for the day's clothes. */
+/** Mini icons for the kinds of clothes a day calls for, beside the meal count: tap for details. */
 export function WearChip({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: (day: number) => void }) {
   const wear = useDayWear(trip, day)
   const hint = wear[0]?.s.hint ?? ''
+  const pieces = wear.flatMap(({ who, s }) => wearing(trip.outfits, day.day, who, s.pieces).pieces)
+  const kinds = chipKinds(pieces)
   const picked = trip.outfits.some((o) => o.day === day.day && o.pieces.length)
   return (
-    <button onClick={() => onOpen(day.day)} aria-label={`What to wear on Day ${day.day}: ${hint}`} className="press -my-2 flex min-h-11 shrink-0 items-center gap-1 pl-1 text-[12px] font-bold text-teal">
-      <span className={`flex size-6 items-center justify-center rounded-full border-2 ${picked ? 'border-teal bg-teal text-on-teal' : 'border-teal'}`}><Icon name="shirt" size={13} /></span>
-      {hint}
+    <button onClick={() => onOpen(day.day)} aria-label={`What to wear on Day ${day.day}: ${hint}, ${kinds.map((k) => KIND_WORDS[k]).join(', ')}`} title={kinds.map((k) => KIND_WORDS[k]).join(', ')} className="press -my-2 flex min-h-11 shrink-0 items-center pl-1">
+      <span className={`flex h-6 items-center gap-1 rounded-full border-2 px-1.5 ${picked ? 'border-teal bg-teal text-on-teal' : 'border-teal text-teal'}`}>
+        {kinds.map((k) => <Icon key={k} name={KIND_ICON[k]} size={13} />)}
+      </span>
     </button>
   )
 }
+
+/** The icon and the words for each kind of clothing. */
+export const KIND_ICON: Record<WearKind, string> = { jacket: 'jacket', layer: 'layer', shoe: 'shoe', swim: 'swim', hat: 'hat', smart: 'smart', bottom: 'trousers', top: 'shirt' }
+const KIND_WORDS: Record<WearKind, string> = { jacket: 'jacket', layer: 'warm layer', shoe: 'boots or good shoes', swim: 'swimwear', hat: 'hat', smart: 'smart clothes', bottom: 'trousers', top: 'everyday clothes' }
 
 function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: string; s: DaySuggestion; onSet: SetOutfit }) {
   const own = trip.outfits.find((o) => o.day === day.day && o.who === who)
@@ -64,8 +71,8 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
       {picks.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {picks.map((p) => (
-            <li key={p} className="flex min-h-9 items-center gap-1 rounded-full bg-teal pr-1 pl-3 text-sm font-semibold text-on-teal">
-              {p}
+            <li key={p} className="flex min-h-9 items-center gap-1.5 rounded-full bg-teal pr-1 pl-2.5 text-sm font-semibold text-on-teal">
+              <Icon name={KIND_ICON[kindOf(p)]} size={14} />{p}
               {!VIEW && <button onClick={() => set(picks.filter((x) => x !== p))} aria-label={`Remove ${p}`} className="press flex size-8 items-center justify-center"><Icon name="close" size={13} /></button>}
             </li>
           ))}
@@ -74,6 +81,7 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
       <ul className="grid gap-1">
         {s.pieces.filter((p) => !picks.includes(p.piece)).map((p) => (
           <li key={p.piece} className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-paper text-teal"><Icon name={KIND_ICON[kindOf(p.piece)]} size={16} /></span>
             <span className="min-w-0 flex-1"><span className="block text-[15px] leading-snug font-semibold">{p.piece}</span><span className="block truncate text-[12px] text-muted">{p.why}</span></span>
             {!VIEW && <button data-edit onClick={() => addPiece(p.piece)} aria-label={`Add ${p.piece} to ${who}'s picks`} className="press flex size-11 shrink-0 items-center justify-center text-teal"><span className="flex size-7 items-center justify-center rounded-full border-2 border-teal"><Icon name="plus" size={14} /></span></button>}
           </li>
