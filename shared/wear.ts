@@ -109,3 +109,27 @@ export function packingList(days: { pieces: string[] }[]): { piece: string; days
   for (const d of days) for (const p of new Set(d.pieces)) count.set(p, (count.get(p) ?? 0) + 1)
   return [...count].map(([piece, days]) => ({ piece, days })).sort((a, b) => b.days - a.days || a.piece.localeCompare(b.piece))
 }
+
+/** What kind of clothing a piece is, for its icon. */
+export type WearKind = 'jacket' | 'layer' | 'shoe' | 'swim' | 'hat' | 'smart' | 'bottom' | 'top'
+
+const KINDS: [WearKind, RegExp][] = [
+  ['swim', /\b(swim|bikini|trunks|towel)/i],
+  ['jacket', /\b(jacket|raincoat|coat|parka|poncho|shell)\b/i],
+  ['shoe', /\b(boots?|shoes?|sneakers|trainers|runners|sandals|flats|heels|loafers)\b/i],
+  ['hat', /\b(hat|cap|beanie|gloves|sunglasses|scarf)\b/i],
+  ['smart', /\b(blazer|dress|collared|chinos|smart|suit|heels)\b/i],
+  ['layer', /\b(fleece|sweater|jumper|merino|cardigan|hoodie|overshirt|layers?|thermal)\b/i],
+  ['bottom', /\b(pants|trousers|leggings|jeans|shorts|joggers|skirt)\b/i],
+]
+
+export const kindOf = (piece: string): WearKind => KINDS.find(([, re]) => re.test(piece))?.[0] ?? 'top'
+
+/** The few kinds worth showing on a day's chip, most telling first: what sets the day apart. */
+export function chipKinds(pieces: string[], max = 3): WearKind[] {
+  const order: WearKind[] = ['jacket', 'swim', 'shoe', 'layer', 'hat', 'smart', 'bottom', 'top']
+  const kinds = new Set(pieces.map(kindOf))
+  // Everyday tops and bottoms only show when the day calls for nothing else.
+  const shown = order.filter((k) => kinds.has(k) && k !== 'top' && k !== 'bottom').slice(0, max)
+  return shown.length ? shown : ['top']
+}

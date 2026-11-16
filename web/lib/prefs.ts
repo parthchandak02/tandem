@@ -68,7 +68,8 @@ export const clearSearches = () => localStorage.removeItem('recentSearches')
 /** How the Plan tab draws a day: expanded spaces plans by the clock, compact is the plain list. */
 export type CardStyle = 'expanded' | 'compact'
 const CARD_STYLE_EVENT = 'tandem:cardstyle'
-export const cardStyle = (): CardStyle => (read<string>('cardStyle', 'expanded') === 'compact' ? 'compact' : 'expanded')
+// Compact is the default (Parth, 16 Nov 2026); expanded is a choice in the profile.
+export const cardStyle = (): CardStyle => (read<string>('cardStyle', 'compact') === 'expanded' ? 'expanded' : 'compact')
 export const setCardStyle = (s: CardStyle) => {
   try { write('cardStyle', s) } catch { /* private mode: the choice lasts this visit only */ }
   window.dispatchEvent(new CustomEvent(CARD_STYLE_EVENT, { detail: s }))
