@@ -1,7 +1,12 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS } from '../shared/booking'
+import { bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS } from '../shared/booking'
+import { overlay } from '../shared/changes'
 import { blankPerson } from '../shared/people'
-import { addRow, setCell, trip } from './helpers'
+import { parseTrip } from '../shared/trip'
+import { MarkBookedForm } from '../web/components/BookFlow'
+import { addRow, doc, setCell, trip } from './helpers'
 
 describe('the booking queue', () => {
   it('puts the earliest deadline first, then priority, then the bigger spend', () => {
@@ -65,3 +70,112 @@ describe('booking groups', () => {
     expect(groupedBookings(t).map((g) => g.group)).toEqual(['Visas and insurance', 'Flights', 'Stays', 'Activities'])
   })
 })
+
+describe('Mark booked form cells and pre-fill', () => {
+  it('records confirmation, paid total, currency and cancel-by date, and preserves 0', () => {
+    expect(bookedCells('Sam', { confirmation: ' RYO-77 ', paid: ' 58000 ', currency: 'USD', cancel: ' 2027-04-01 ' })).toEqual({
+      Booked: 'TRUE',
+      'Booked by': 'Sam',
+      'Started by': '',
+      'Started at': '',
+      Confirmation: 'RYO-77',
+      'Cost total': '58000',
+      Currency: 'USD',
+      'Cancel by': '2027-04-01',
+    })
+
+    expect(bookedCells('Sam', { confirmation: '', paid: '0', currency: 'JPY', cancel: '' })).toEqual({
+      Booked: 'TRUE',
+      'Booked by': 'Sam',
+      'Started by': '',
+      'Started at': '',
+      Confirmation: '',
+      'Cost total': '0',
+      Currency: 'JPY',
+      'Cancel by': '',
+    })
+  })
+
+  it('clears Confirmation, Cancel by and Cost total back to empty string without writing Currency', () => {
+    const d = doc()
+    const row = d.tabs.Bookings.find((r) => r.ID === 'bk-0001')!
+    row.Booked = 'TRUE'
+    row.Confirmation = 'RYO-77'
+    row['Cost total'] = '58000'
+    row.Currency = 'USD'
+    row['Cancel by'] = '2027-04-01'
+
+    const cells = bookedCells('Alex', { confirmation: '  ', paid: '', currency: 'USD', cancel: '' })
+    expect(cells).toEqual({
+      Booked: 'TRUE',
+      'Booked by': 'Alex',
+      'Started by': '',
+      'Started at': '',
+      Confirmation: '',
+      'Cost total': '',
+      'Cancel by': '',
+    })
+    expect('Currency' in cells).toBe(false)
+
+    const edits = Object.entries(cells).map(([column, value], idx) => ({
+      op: 'set' as const,
+      id: `c-${idx}`,
+      tripId: d.tripId,
+      tab: 'Bookings' as const,
+      rowId: 'bk-0001',
+      column,
+      newValue: value,
+      oldValue: row[column] ?? '',
+      at: '2027-03-01T10:00:00Z',
+    }))
+    const updated = parseTrip(overlay(d, edits)).bookings.find((b) => b.id === 'bk-0001')!
+    expect(updated.booked).toBe(true)
+    expect(updated.confirmation).toBe('')
+    expect(updated.costTotal).toBeNull()
+    expect(updated.cancelBy).toBe('')
+  })
+
+  it('pre-fills paid, confirmation, currency and cancel-by in SSR markup', () => {
+    const t = trip()
+    const base = t.bookings[0]
+    const filledHtml = renderToStaticMarkup(
+      createElement(MarkBookedForm, {
+        trip: t,
+        booking: { ...base, booked: true, confirmation: 'RYO-77', costTotal: 58000, currency: 'USD', cancelBy: '2027-04-01' },
+        who: 'Alex',
+        onBooked: () => {},
+        onDone: () => {},
+        onAddDoc: () => {},
+      }),
+    )
+    expect(filledHtml).toMatch(/<input[^>]*name="confirmation"[^>]*value="RYO-77"/)
+    expect(filledHtml).toMatch(/<input[^>]*name="paid"[^>]*value="58000"/)
+    expect(filledHtml).toMatch(/<input[^>]*type="hidden"[^>]*name="currency"[^>]*value="USD"/)
+    expect(filledHtml).toMatch(/<input[^>]*name="cancel"[^>]*value="2027-04-01"/)
+
+    const zeroHtml = renderToStaticMarkup(
+      createElement(MarkBookedForm, {
+        trip: t,
+        booking: { ...base, booked: true, costTotal: 0 },
+        who: 'Alex',
+        onBooked: () => {},
+        onDone: () => {},
+        onAddDoc: () => {},
+      }),
+    )
+    expect(zeroHtml).toMatch(/<input[^>]*name="paid"[^>]*value="0"/)
+
+    const emptyHtml = renderToStaticMarkup(
+      createElement(MarkBookedForm, {
+        trip: t,
+        booking: { ...base, booked: true, confirmation: '', costTotal: null, cancelBy: '' },
+        who: 'Alex',
+        onBooked: () => {},
+        onDone: () => {},
+        onAddDoc: () => {},
+      }),
+    )
+    expect(emptyHtml).toMatch(/<input[^>]*name="paid"[^>]*value=""/)
+  })
+})
+
