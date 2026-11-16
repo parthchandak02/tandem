@@ -1,6 +1,6 @@
 // What to wear: a shirt with a one-word hint on each day, and a sheet with each traveller's
 // clothes for that day: suggestions from the day's plans and weather, and their own picks.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_WEAR, type Person } from '../../shared/people'
 import type { Day, Trip } from '../../shared/trip'
 import { mainReading, type TripWeather } from '../../shared/weather'
@@ -56,6 +56,7 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
   const own = trip.outfits.find((o) => o.day === day.day && o.who === who)
   const picks = own?.pieces ?? []
   const [text, setText] = useState('')
+  const [adding, setAdding] = useState(false)
   const set = (next: string[]) => onSet(day.day, who, next)
   const addPiece = (piece: string) => {
     const p = piece.trim()
@@ -66,7 +67,7 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
     <section aria-label={`${who}'s clothes`} className="grid gap-2">
       <h3 className="flex items-baseline justify-between gap-2">
         <span className="text-lg font-extrabold">{who}</span>
-        <span className="text-[12px] font-semibold text-muted">{now.picked ? 'Own picks' : 'Suggested'}</span>
+        <span className="font-sans text-[12px] font-semibold text-muted">{now.picked ? 'Own picks' : 'Suggested'}</span>
       </h3>
       {picks.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
@@ -87,10 +88,15 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
           </li>
         ))}
       </ul>
-      <form data-edit onSubmit={(e) => { e.preventDefault(); addPiece(text); setText('') }} className="flex gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add your own, like navy linen shirt" aria-label={`Add a piece for ${who}`} autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-line bg-paper px-3 text-sm font-medium text-ink" />
-        {text.trim() && <button className="press min-h-11 rounded-xl bg-hot px-3 text-sm font-bold text-white">Add</button>}
-      </form>
+      {/* Adding your own piece is the rarer step, so it stays a small button until it's wanted. */}
+      {adding ? (
+        <form data-edit onSubmit={(e) => { e.preventDefault(); addPiece(text); setText(''); setAdding(false) }} className="flex gap-2">
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAdding(false))} placeholder="Like navy linen shirt" aria-label={`Add a piece for ${who}`} autoComplete="off" className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 text-sm font-medium text-ink" />
+          <button disabled={!text.trim()} className="press min-h-10 rounded-xl bg-hot px-3 text-sm font-bold text-white disabled:opacity-40">Add</button>
+        </form>
+      ) : (
+        <button data-edit onClick={() => setAdding(true)} className="press flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-quiet"><Icon name="plus" size={15} />Add your own</button>
+      )}
     </section>
   )
 }
@@ -98,10 +104,13 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
 /** The day's clothes for everyone on the trip. */
 export function WearSheet({ trip, day, onSet, onClose }: { trip: Trip; day: Day; onSet: SetOutfit; onClose: () => void }) {
   const wear = useDayWear(trip, day)
+  // Focus the sheet itself once when it opens, so no box starts highlighted.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => box.current?.focus({ preventScroll: true }), [])
   const typical = wear.some((w) => w.s.typical)
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:justify-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`What to wear on Day ${day.day}`} onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-sheet bg-card px-4 pt-3 pb-4 md:max-w-2xl md:rounded-sheet md:px-5">
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`What to wear on Day ${day.day}`} onClick={(e) => e.stopPropagation()} className="sheet outline-none pb-safe scroller mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-sheet bg-card px-4 pt-3 pb-4 md:max-w-2xl md:rounded-sheet md:px-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-muted">Day {day.day} · {day.title}</p>

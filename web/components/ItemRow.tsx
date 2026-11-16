@@ -179,8 +179,8 @@ export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day
   const sub = total > 1 ? `Night ${nth} of ${total}` : stay.base
   // A stay over several nights is joined across the days. With columns side by side, NightThreads
   // draws the line between rows; with one day on screen, a stub off the row's edge (plain CSS, so it
-  // scrolls with the row) shows the stay carries on.
-  const stub = 'night-stub pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-quiet'
+  // scrolls with the row) shows the stay carries on. It is as long as the page's side padding, so the page never scrolls sideways.
+  const stub = 'night-stub pointer-events-none absolute top-1/2 w-3 border-t-2 border-dashed border-quiet'
   return (
     <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-quiet/[0.08]' : ''}`}>
       {stubs && nth > 1 && <span aria-hidden="true" className={`${stub} right-full`} />}

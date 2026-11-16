@@ -140,6 +140,9 @@ body,
 
 @layer base {
   h1, h2, h3 { font-family: var(--font-display); }
+  /* A grid with no columns set gets one auto column, which grows to fit its longest unbroken line
+     and pushes cards past the panel's edge. One column that fits the container instead; any grid-cols-* wins. */
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 html {
@@ -391,3 +394,8 @@ ul.shadow-card { border: var(--card-edge); }
 .card-preview.expanded:focus-visible .bar,
 .card-preview.expanded[aria-pressed='true'] .bar { height: var(--h); }
 @media (prefers-reduced-motion: reduce) { .card-preview .bar { transition: none; } }
+
+/* The stay line's pieces follow a day column's scroll: from the top of the column to the bottom,
+   they move up by however far the column scrolls (--max, measured), or down, to undo it. */
+@keyframes thread-follow { from { transform: translateY(0); } to { transform: translateY(calc(var(--max) * -1)); } }
+@keyframes thread-undo { from { transform: translateY(0); } to { transform: translateY(var(--max)); } }
