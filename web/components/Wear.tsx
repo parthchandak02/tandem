@@ -41,7 +41,7 @@ export function WearChip({ trip, day, onOpen }: { trip: Trip; day: Day; onOpen: 
   const picked = trip.outfits.some((o) => o.day === day.day && o.pieces.length)
   return (
     <button onClick={() => onOpen(day.day)} aria-label={`What to wear on Day ${day.day}: ${hint}, ${kinds.map((k) => KIND_WORDS[k]).join(', ')}`} title={kinds.map((k) => KIND_WORDS[k]).join(', ')} className="press -my-2 flex min-h-11 shrink-0 items-center pl-1">
-      <span className={`flex h-6 items-center gap-1 rounded-full border-2 px-1.5 ${picked ? 'border-teal bg-teal text-on-teal' : 'border-teal text-teal'}`}>
+      <span className={`flex h-6 items-center gap-1 rounded-full border-2 px-1.5 ${picked ? 'border-quiet bg-quiet text-card' : 'border-quiet text-quiet'}`}>
         {kinds.map((k) => <Icon key={k} name={KIND_ICON[k]} size={13} />)}
       </span>
     </button>

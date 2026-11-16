@@ -34,8 +34,8 @@ export function OptionalList({ items, onOpen, onPlanIn, compact = false }: {
                 {(when(i) || i.where) && <span className="block truncate text-[13px] font-medium text-muted">{[when(i), i.where].filter(Boolean).join(' · ')}</span>}
               </span>
             </button>
-            <button data-edit onClick={() => onPlanIn(i)} aria-label={`Add ${i.plan} to the day`} className="press flex size-12 shrink-0 items-center justify-center text-teal">
-              <span className="flex size-8 items-center justify-center rounded-full border-2 border-teal"><Icon name="plus" size={16} /></span>
+            <button data-edit onClick={() => onPlanIn(i)} aria-label={`Add ${i.plan} to the day`} className="press flex size-12 shrink-0 items-center justify-center text-quiet">
+              <span className="flex size-8 items-center justify-center rounded-full border-2 border-quiet"><Icon name="plus" size={16} /></span>
             </button>
           </li>
         ))}

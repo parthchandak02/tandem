@@ -59,7 +59,7 @@ export function Tick({ done, label, onTick }: { done: boolean; label: string; on
   if (VIEW) return <span className="relative flex w-12 shrink-0 items-center justify-center"><span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${done ? 'border-done bg-done text-on-done' : 'border-line'}`}>{done && <Icon name="check" size={14} />}</span></span>
   return (
     <button onClick={onTick} aria-label={done ? `Mark not done: ${label}` : `Mark done: ${label}`} aria-pressed={done} className="press relative flex w-12 shrink-0 items-center justify-center">
-      <span className="flex size-[26px] items-center justify-center rounded-full border-[2.5px] border-teal text-teal">{!done && <span className="opacity-30"><Icon name="check" size={14} /></span>}</span>
+      <span className="flex size-[26px] items-center justify-center rounded-full border-[2.5px] border-quiet text-quiet">{!done && <span className="opacity-30"><Icon name="check" size={14} /></span>}</span>
       {done && (
         <span className="stamp absolute top-1/2 left-0.5 -mt-2.5 rounded-md border-[2.5px] border-hot bg-card px-1 text-[11px] leading-4 font-extrabold text-hot">
           DONE
@@ -180,9 +180,9 @@ export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day
   // A stay over several nights is joined across the days. With columns side by side, NightThreads
   // draws the line between rows; with one day on screen, a stub off the row's edge (plain CSS, so it
   // scrolls with the row) shows the stay carries on.
-  const stub = 'night-stub pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-teal'
+  const stub = 'night-stub pointer-events-none absolute top-1/2 w-6 border-t-2 border-dashed border-quiet'
   return (
-    <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-teal/[0.07]' : ''}`}>
+    <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-quiet/[0.08]' : ''}`}>
       {stubs && nth > 1 && <span aria-hidden="true" className={`${stub} right-full`} />}
       {stubs && nth < total && <span aria-hidden="true" className={`${stub} left-full`} />}
       <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
@@ -193,7 +193,7 @@ export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day
         <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>
         <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
           <span className="truncate">{sub}</span>
-          {total > 1 && <span aria-hidden="true" className="flex gap-1">{Array.from({ length: total }, (_, k) => <span key={k} className={`size-1.5 rounded-full ${k < nth ? 'bg-teal' : 'bg-line'}`} />)}</span>}
+          {total > 1 && <span aria-hidden="true" className="flex gap-1">{Array.from({ length: total }, (_, k) => <span key={k} className={`size-1.5 rounded-full ${k < nth ? 'bg-quiet' : 'bg-line'}`} />)}</span>}
         </span>
       </button>
     </li>

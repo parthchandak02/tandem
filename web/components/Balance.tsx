@@ -32,7 +32,7 @@ export function DayBalanceBar({ b, children }: { b: DayBalance; children?: React
       <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
         <span className="flex min-w-0 flex-wrap gap-x-2 tabular-nums">
           {b.estimated && total > 0 && <span className="text-muted">About</span>}
-          {parts.length ? parts.map((m) => <span key={m} style={{ color: MIX_COLOR[m] }}>{hours(b.minutes[m])} {m.toLowerCase()}</span>) : <span className="text-muted">Nothing timed yet</span>}
+          {parts.length ? parts.map((m) => <span key={m} style={{ color: `color-mix(in oklab, ${MIX_COLOR[m]} 65%, var(--ink))` }}>{hours(b.minutes[m])} {m.toLowerCase()}</span>) : <span className="text-muted">Nothing timed yet</span>}
         </span>
         <span className="flex shrink-0 items-center gap-2">{children}<MealCount n={b.meals} /></span>
       </div>

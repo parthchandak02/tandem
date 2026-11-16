@@ -49,7 +49,7 @@ export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement 
           if (!path) {
             path = document.createElementNS(SVG, 'path')
             path.setAttribute('fill', 'none')
-            path.setAttribute('stroke', 'var(--teal)')
+            path.setAttribute('stroke', 'var(--quiet)')
             path.setAttribute('stroke-width', '2')
             path.setAttribute('stroke-dasharray', '5 5')
             path.setAttribute('stroke-linecap', 'round')

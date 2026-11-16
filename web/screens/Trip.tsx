@@ -42,7 +42,7 @@ function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
       {text.trim() && (
         <>
           <button type="button" onClick={() => save(true)} className="press min-h-11 rounded-2xl border-2 border-dashed border-muted px-3 font-bold text-muted">Optional</button>
-          <button className="press min-h-11 rounded-2xl bg-hot px-4 font-bold text-white">Add</button>
+          <button className="press min-h-11 rounded-2xl bg-teal px-4 font-bold text-on-teal">Add</button>
         </>
       )}
     </form>
@@ -180,7 +180,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 aria-current={i === index ? 'true' : undefined}
                 aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
                 className="press relative size-14 shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
-                style={{ outline: i === index ? '3px solid var(--sun)' : 'none', outlineOffset: 2 }}
+                style={{ outline: i === index ? '3px solid var(--teal)' : 'none', outlineOffset: 2 }}
               >
                 {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-0 bg-black/40" />
