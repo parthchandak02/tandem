@@ -23,7 +23,7 @@ function Chip({ piece, picked }: { piece: string; picked: boolean }) {
   const kind = kindOf(piece)
   const standout = STANDOUT.includes(kind)
   return (
-    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[13.5px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
+    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
       <span className={`shrink-0 ${picked ? '' : standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
       {piece}
     </li>
@@ -32,15 +32,15 @@ function Chip({ piece, picked }: { piece: string; picked: boolean }) {
 
 /** Who a line is for, in a word: Both, or a name. */
 function Who({ names }: { names: string[] }) {
-  return <li className="flex min-h-8 min-w-11 items-center pr-0.5 text-[13px] font-bold">{names.length > 1 ? 'Both' : names[0]}</li>
+  return <span className="flex min-h-8 items-center truncate text-[13px] font-bold">{names.length > 1 ? 'Both' : names[0]}</span>
 }
 
 function Line({ names, pieces, picked }: { names: string[]; pieces: string[]; picked: boolean }) {
   return (
-    <ul className="flex flex-wrap items-center gap-1.5">
+    <span className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-1.5">
       <Who names={names} />
-      {byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}
-    </ul>
+      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}</ul>
+    </span>
   )
 }
 

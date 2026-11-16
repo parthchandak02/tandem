@@ -40,3 +40,38 @@ Not checked: color_check (no reference images).
 
 Top gaps: Back to map pill and + cover chips (app chrome, steps aside on scroll); overlapped avatars read as a glitch; tag outline too faint; light chip contrast; identical consecutive days still repeat.
 Next focus: merge identical days, word labels for Both/person, filled tag, chip contrast.
+
+---
+
+## Round 02
+
+Time: 12:19 to 12:23 PST
+Focus: glance and polish, because critics: avatar overlap read as a glitch, faint tag, low chip contrast, repeats
+Changes: back-to-back identical days merge into one card (shared/wear.ts runs, unit tested); names and "Both" in words, not initials; filled tag; suggestion chips at ink 75%; card edge on day cards; "Every day" renamed "Other days" under Today; dropped the duplicate Today badge.
+Stills: cook/stills/r02/ | Side by side: cook/compare/r02/all.jpg
+Scores, eyeballed: A medians layout 6, type 7, color 7, comp 6, polish 6, glance 5 to 7 | B 6, 6, 6, 5, 5, 6
+Measured: overflow none, small taps 0 (W01 to W04); 374 unit tests pass; e2e wear failed on the renamed region, test updated.
+Next focus: phone chips stack one per line; Today not distinct; no path to packing on phone.
+
+---
+
+## Round 03
+
+Time: 12:23 to 12:26 PST
+Changes: name inline before chips; Today card gets an accent border; phone "Packing list, n of m packed" button jumps to the list; chips 13.5px.
+Stills: cook/stills/r03/ | Side by side: cook/compare/r03/all.jpg
+Scores, eyeballed: A layout 6 to 8, type 7 to 8, color 7, comp 6 to 8, polish 6 to 7, glance 6 to 8 (packing W04 best: 8 8 7 8 7 8) | B 6, 6.5, 6.5, 6, 5.5, 6.5
+Measured: overflow none, small taps 0; e2e wear 9/0, view 31/0, features 36/0, cards 27/0, trip 10/0, offline 6/0, search 16/0, optional 14/0, tripmode 17/0, expanded 7/0, nightline 6/0 (pass/fail).
+Top gaps: wrapped chips fell under the name so Sam's chips looked unlabelled; amber tag in dark clashed with amber own-pick chips.
+
+---
+
+## Round 04 (last, usage stop)
+
+Time: 12:26 to 12:30 PST
+Changes: fixed label column with hanging indent for wrapped chips; day tag neutral outline with accent icon so amber fill means only "own pick"; chips 13px.
+Stills: cook/stills/r04/ | Side by side: cook/compare/r04/all.jpg
+Scores: not measured (stopped before a critic pass to save weekly usage).
+Own score (logged, never decides): layout 7.5, type 7.5, color 7.5, comp 7.5, polish 7, glance 8.
+Stop check: bar no (critic medians 6 to 7 in r03) | cap not reached | stopped on usage per brief | PR only, no deploy.
+Still below bar: phone Today card is tall with long data names; wide masonry is ragged and leaves a right gutter; day sheet still lists both people's suggestions in full; packing ticks are per phone only; app chrome (Back to map, +) overlaps at rest.
