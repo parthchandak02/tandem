@@ -69,6 +69,24 @@ export function Tick({ done, label, onTick }: { done: boolean; label: string; on
   )
 }
 
+/** Packing list only: packed / not packed, no DONE stamp (that mark is for checklist and bookings). */
+export function PackTick({ packed, label, onTick }: { packed: boolean; label: string; onTick: () => void }) {
+  if (VIEW) {
+    return (
+      <span className="relative flex w-12 shrink-0 items-center justify-center">
+        <span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${packed ? 'border-teal bg-teal text-on-teal' : 'border-line'}`}>{packed && <Icon name="check" size={14} />}</span>
+      </span>
+    )
+  }
+  return (
+    <button onClick={onTick} aria-label={packed ? `Mark not packed: ${label}` : `Mark packed: ${label}`} aria-pressed={packed} className="press relative flex w-12 shrink-0 items-center justify-center">
+      <span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${packed ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}>
+        {packed ? <Icon name="check" size={14} /> : <span className="opacity-30"><Icon name="check" size={14} /></span>}
+      </span>
+    </button>
+  )
+}
+
 function When({ item, zone }: { item: Item; zone?: string }) {
   if (!item.start) return <span className="text-[12px] font-semibold text-muted">{item.slot}</span>
   const [time, half] = clock(item.start).split(' ')

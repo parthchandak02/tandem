@@ -487,14 +487,14 @@ export function App() {
           <div className="min-h-0 flex-1 overflow-y-auto pb-24"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
         </div>
       )}
-      {mode === 'trip' && tab !== 'Map' && (
-        <a href="#Map" className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</a>
+      {mode === 'trip' && tab !== 'Map' && tab !== 'Wear' && (
+        <a href="#Map" className={`fab ${fabAway ? 'away' : ''} press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold`}><Icon name="map" size={18} />Back to map</a>
       )}
       {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
-      {tab !== 'Map' && (
+      {tab !== 'Map' && tab !== 'Wear' && (
         <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
       {toast && (
@@ -531,7 +531,7 @@ export function App() {
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && VIEW && <Private title="Money" />}
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wear' && <WearScreen trip={trip} onOpen={setWearDay} />}
+          {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={mode === 'trip'} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}

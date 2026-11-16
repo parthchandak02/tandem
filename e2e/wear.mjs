@@ -39,10 +39,15 @@ await sheet.getByRole('button', { name: 'Close' }).click()
 
 await page.getByRole('link', { name: 'Wear' }).click()
 await page.waitForTimeout(800)
-check('the Wear tab shows each day with picks', await page.getByRole('region', { name: 'Every day' }).getByText('Red raincoat').isVisible())
+check('the Wear tab shows each day with picks', await page.getByRole('region', { name: 'Days' }).getByText('Red raincoat').isVisible())
 const pack = page.getByRole('region', { name: 'Packing list' })
 await pack.getByRole('radio', { name: 'Sam' }).click()
 check('the packing list counts what Sam wears', await pack.getByText('Red raincoat').isVisible())
+const packTick = pack.getByRole('button', { name: 'Mark packed: Red raincoat' })
+check('packing ticks say packed, not done', await packTick.isVisible() && !(await pack.getByRole('button', { name: /^Mark done:/ }).count()))
+await packTick.click()
+check('a packed tick can be taken back', await pack.getByRole('button', { name: 'Mark not packed: Red raincoat' }).isVisible())
+await pack.getByRole('button', { name: 'Mark not packed: Red raincoat' }).click()
 
 // Women's cut words the suggestions for her.
 await fetch(`${base}/api/people/Sam`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Sam', wear: { cut: 'womens', style: 'casual' } }) })

@@ -289,7 +289,8 @@ input, textarea { caret-color: var(--hot); }
 }
 .shadow-card { box-shadow: var(--shadow); }
 section.shadow-card,
-ul.shadow-card { border: var(--card-edge); }
+ul.shadow-card,
+.card-edge { border: var(--card-edge); }
 
 /* Section labels: short, bold, sentence case, so they read at a glance. They used to be spaced
    mono capitals, which looked stamped but were the slowest text on screen to read. */
