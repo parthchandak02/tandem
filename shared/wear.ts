@@ -158,3 +158,15 @@ export const PACK_GROUPS: { label: string; kinds: WearKind[] }[] = [
 export function packGroups<T extends { piece: string }>(list: T[]): { label: string; kind: WearKind; items: T[] }[] {
   return PACK_GROUPS.map((g) => ({ label: g.label, kind: g.kinds[0], items: list.filter((p) => g.kinds.includes(kindOf(p.piece))) })).filter((g) => g.items.length)
 }
+
+/** Back-to-back days that need exactly the same clothes, so the Wear tab shows them once. */
+export function runs<T extends { day: { day: number }; hint: string; rows: unknown }>(all: T[]): T[][] {
+  const same = (a: T, b: T) => a.hint === b.hint && a.day.day + 1 === b.day.day && JSON.stringify(a.rows) === JSON.stringify(b.rows)
+  const out: T[][] = []
+  for (const d of all) {
+    const last = out[out.length - 1]
+    if (last && same(last[last.length - 1], d)) last.push(d)
+    else out.push([d])
+  }
+  return out
+}

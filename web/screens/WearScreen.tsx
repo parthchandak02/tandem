@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { dayLabel, localDate } from '../../shared/time'
 import type { Day, Trip } from '../../shared/trip'
-import { kindOf, packGroups, packingList, splitShared, wearing, type WearKind } from '../../shared/wear'
+import { kindOf, packGroups, packingList, runs, splitShared, wearing, type WearKind } from '../../shared/wear'
 import { Choice } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { Info } from '../components/Info'
@@ -23,47 +23,48 @@ function Chip({ piece, picked }: { piece: string; picked: boolean }) {
   const kind = kindOf(piece)
   const standout = STANDOUT.includes(kind)
   return (
-    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-muted'}`}>
+    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[14px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
       <span className={`shrink-0 ${picked ? '' : standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
       {piece}
     </li>
   )
 }
 
-/** Initials, overlapped when a line is for everyone. */
+/** Who a line is for, in a word: Both, or a name. */
 function Who({ names }: { names: string[] }) {
-  return (
-    <span className="flex h-8 shrink-0 items-center" aria-label={names.length > 1 ? 'Both' : names[0]} title={names.length > 1 ? 'Both' : names[0]}>
-      {names.map((n, i) => (
-        <span key={n} className={`flex size-7 items-center justify-center rounded-full border-2 border-card bg-ink text-[12px] font-bold text-card ${i ? '-ml-2.5' : ''}`}>{n.slice(0, 1).toUpperCase()}</span>
-      ))}
-    </span>
-  )
+  return <span className="flex min-h-8 items-center truncate text-[13px] font-bold text-muted">{names.length > 1 ? 'Both' : names[0]}</span>
 }
 
 function Line({ names, pieces, picked }: { names: string[]; pieces: string[]; picked: boolean }) {
   return (
-    <span className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-2">
+    <span className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-2">
       <Who names={names} />
       <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}</ul>
     </span>
   )
 }
 
-function DayCard({ day, hint, rows, today, onOpen }: { day: Day; hint: string; rows: Row[]; today: boolean; onOpen: (day: number) => void }) {
+type DayWear = { day: Day; hint: string; rows: Row[] }
+
+function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpen: (day: number) => void }) {
+  const { day, hint, rows } = run[0]
+  const end = run[run.length - 1].day
+  const many = run.length > 1
   const { shared, own } = splitShared(rows)
   const everyone = rows.map((r) => r.who)
   const empty = rows.every((r) => !r.pieces.length)
   return (
     <li data-day={day.day}>
-      <button onClick={() => onOpen(day.day)} aria-label={`Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'ring-2 ring-teal' : ''}`}>
+      <button onClick={() => onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press card-edge shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'ring-2 ring-teal' : ''}`}>
         <span className="flex items-center gap-3">
-          <span className="font-display w-9 shrink-0 text-center text-[30px] leading-none font-bold tabular-nums">{day.day}</span>
+          <span className="font-display flex min-w-9 shrink-0 items-baseline justify-center gap-1 leading-none font-bold tabular-nums">
+            <span className="text-[30px]">{day.day}</span>
+            {many && <span className="text-[18px] text-muted">to {end.day}</span>}
+          </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] leading-snug font-bold">{day.title}</span>
+            <span className={`block truncate leading-snug font-bold ${today ? 'text-[18px]' : 'text-[16px]'}`}>{many ? run.map((d) => d.day.title).join(', ') : day.title}</span>
             <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-              {today && <span className="rounded-full bg-teal px-2 text-[12px] leading-5 font-bold text-on-teal">Today</span>}
-              {dayLabel(day.date)}
+              {many ? `${dayLabel(day.date)} to ${dayLabel(end.date)}` : dayLabel(day.date)}
             </span>
           </span>
           <HintTag hint={hint} />
@@ -125,7 +126,7 @@ export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onO
   }))
   const todayDate = localDate(now, trip.timeZone)
   const today = all.find((d) => d.day.date === todayDate)
-  const card = (d: (typeof all)[number], isToday = false) => <DayCard key={d.day.id} day={d.day} hint={d.hint} rows={d.rows} today={isToday} onOpen={onOpen} />
+  const card = (run: DayWear[], isToday = false) => <DayCard key={run[0].day.id} run={run} today={isToday} onOpen={onOpen} />
   return (
     <main className="pt-safe scroller h-full">
       <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-(--gutter) pb-36 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:pb-8">
@@ -136,12 +137,12 @@ export function WearScreen({ trip, now, onOpen }: { trip: Trip; now: number; onO
           {today && (
             <section aria-label="Today" className="grid gap-1.5">
               <h2 className="font-hand px-1 text-teal">Today</h2>
-              <ul>{card(today, true)}</ul>
+              <ul>{card([today], true)}</ul>
             </section>
           )}
-          <section aria-label="Every day" className="grid gap-1.5">
-            <h2 className="font-hand flex items-center gap-1 px-1 text-teal">Every day<Info label="About the days">Suggestions come from each day's plans and weather. Light chips are suggestions, filled chips are your own picks. Tap a day to change it.</Info></h2>
-            <ul className="grid gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>li]:mb-3 xl:[&>li]:break-inside-avoid">{all.filter((d) => d !== today).map((d) => card(d))}</ul>
+          <section aria-label="Days" className="grid gap-1.5">
+            <h2 className="font-hand flex items-center gap-1 px-1 text-teal">{today ? 'Other days' : 'Days'}<Info label="About the days">Suggestions come from each day's plans and weather. Light chips are suggestions, filled chips are your own picks. Tap a day to change it.</Info></h2>
+            <ul className="grid gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>li]:mb-3 xl:[&>li]:break-inside-avoid">{runs(all.filter((d) => d !== today)).map((r) => card(r))}</ul>
           </section>
         </div>
         <Packing trip={trip} all={all} />

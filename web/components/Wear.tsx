@@ -18,7 +18,7 @@ export function HintTag({ hint }: { hint: string }) {
   if (!hint) return null
   const sky = hint === 'Rain' ? 'rain' : hint === 'Light' ? 'sun' : null
   return (
-    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border-2 border-teal/30 px-2.5 text-[13px] font-bold text-teal">
+    <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-teal/15 px-3 text-[14px] font-bold text-teal">
       {sky ? <SkyIcon kind={sky} size={17} /> : <Icon name={HINT_ICON[hint] ?? 'shirt'} size={16} />}
       {hint}
     </span>
