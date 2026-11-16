@@ -8,8 +8,9 @@ import { kindOf, packGroups, packingList, runs, splitShared, wearing, type WearK
 import { Choice } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { Info } from '../components/Info'
-import { Tick } from '../components/ItemRow'
+import { PackTick } from '../components/ItemRow'
 import { Progress } from '../components/Progress'
+import { Sheet } from '../components/Sheet'
 import { HintTag, KIND_ICON, useTripWear } from '../components/Wear'
 import { usePacked } from '../lib/packed'
 
@@ -47,6 +48,7 @@ function Line({ names, pieces, picked }: { names: string[]; pieces: string[]; pi
 type DayWear = { day: Day; hint: string; rows: Row[] }
 
 function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpen: (day: number) => void }) {
+  const [pick, setPick] = useState(false)
   const { day, hint, rows } = run[0]
   const end = run[run.length - 1].day
   const many = run.length > 1
@@ -55,7 +57,7 @@ function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpe
   const empty = rows.every((r) => !r.pieces.length)
   return (
     <li data-day={day.day}>
-      <button onClick={() => onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'border-2 border-teal' : 'card-edge'}`}>
+      <button onClick={() => many ? setPick(true) : onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'border-2 border-teal' : 'card-edge'}`}>
         <span className="flex items-center gap-3">
           <span className="font-display flex min-w-9 shrink-0 items-baseline justify-center gap-1 leading-none font-bold tabular-nums">
             <span className="text-[30px]">{day.day}</span>
@@ -78,6 +80,23 @@ function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpe
           </span>
         )}
       </button>
+      {pick && (
+        <Sheet title="Which day?" onClose={() => setPick(false)}>
+          <ul className="grid gap-1">
+            {run.map((d) => (
+              <li key={d.day.id}>
+                <button type="button" onClick={() => { setPick(false); onOpen(d.day.day) }} className="press flex min-h-11 w-full items-center gap-3 rounded-2xl px-2 text-left">
+                  <span className="font-display w-8 shrink-0 text-center text-[22px] leading-none font-bold tabular-nums">{d.day.day}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-bold">{d.day.title}</span>
+                    <span className="block text-[13px] font-semibold text-muted">{dayLabel(d.day.date)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
     </li>
   )
 }
@@ -111,7 +130,7 @@ function Packing({ trip, all, pack }: { trip: Trip; all: unknown[]; pack: Pack }
               const on = packed.includes(p.piece)
               return (
                 <li key={p.piece} className="-ml-3 flex min-h-11 items-stretch">
-                  <Tick done={on} label={p.piece} onTick={() => toggle(p.piece)} />
+                  <PackTick packed={on} label={p.piece} onTick={() => toggle(p.piece)} />
                   <span className={`min-w-0 flex-1 self-center text-[15px] leading-snug font-semibold ${on ? 'text-muted line-through decoration-2' : ''}`}>{p.piece}</span>
                   <span className="shrink-0 self-center pl-2 text-[13px] font-semibold text-muted tabular-nums">{p.days === all.length ? 'All days' : `${p.days} day${p.days > 1 ? 's' : ''}`}</span>
                 </li>
