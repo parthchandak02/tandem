@@ -495,7 +495,7 @@ export function App() {
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && (
-        <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-hot text-white shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
+        <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
@@ -543,7 +543,7 @@ export function App() {
               <a
                 href={`#${t}`}
                 aria-current={t === tab ? 'page' : undefined}
-                className={`press flex h-[54px] md:h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-hot' : 'text-muted'}`}
+                className={`press flex h-[54px] md:h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${t === tab ? 'text-teal' : 'text-muted'}`}
               >
                 <Icon name={ICONS[t]} size={23} />
                 {LABELS[t] ?? t}

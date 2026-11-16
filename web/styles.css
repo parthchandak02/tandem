@@ -22,6 +22,7 @@
   --color-on-teal: var(--on-teal);
   --color-hot: var(--hot);
   --color-ok: var(--ok);
+  --color-quiet: var(--quiet);
   --color-travel: var(--travel);
   --color-adventure: var(--adventure);
   --color-explore: var(--explore);
@@ -39,21 +40,23 @@
 
 :root {
   /* Trail Map: a national park poster. */
-  --paper: #efe6d2;
-  --card: #fbf5e6;
-  --ink: #23301f;
-  --muted: #5d6650;
-  --line: #d5c9ac;
-  --teal: #2f5d3a;
-  --on-teal: #fbf5e6;
-  --hot: #b5451b;
+  --paper: #f1ebdf;
+  --card: #fdf9f1;
+  --ink: #2a241b;
+  --muted: #6e6455;
+  --line: #ded3c0;
+  --teal: #2a241b;
+  --on-teal: #fdf9f1;
+  --hot: #c25420;
+  /* Quiet: icons, outlines and links between rows. Gold (--teal in dark) is only for where you are and the main action. */
+  --quiet: #8f8270;
   /* Plan states: green tick = booked, blue = done. They differ from orange in shape too, not only colour. */
   --ok: #2b7a45;
   /* How time is spent, in trail colours: sand, olive, heather, glacier. Clear of orange (to book), green (booked) and blue (done). */
-  --travel: #b3a07c;
-  --adventure: #6f7f2a;
-  --explore: #8c6a88;
-  --relax: #4b9696;
+  --travel: #c9bba2;
+  --adventure: #8a7a3f;
+  --explore: #977a90;
+  --relax: #5f8a82;
   --on-ok: #ffffff;
   --done: #2c68b0;
   --on-done: #ffffff;
@@ -65,7 +68,7 @@
   --photo-a: #2f5d3a;
   --photo-b: #23301f;
   --glass: rgb(251 245 230 / 0.88);
-  --shadow: 0 2px 0 #cdbf9f;
+  --shadow: 0 2px 0 #d6cab4;
   --sheet-shadow: 0 -4px 18px rgb(35 48 31 / 0.2);
   --card-edge: 1.5px solid #5d6650;
   --r-card: 6px;
@@ -77,21 +80,22 @@
 :root.dark {
 
   /* The same park poster in sepia, as if read by lamplight. */
-  --paper: #1f1810;
-  --card: #2c2317;
-  --ink: #f3e7cd;
-  --muted: #bcab8a;
-  --line: #4d3e2a;
+  --paper: #211b14;
+  --card: #2b241c;
+  --ink: #f1e7d6;
+  --muted: #ad9f88;
+  --line: #433a2e;
   --teal: #e6b566;
   --on-teal: #241a0e;
-  --hot: #c25a2a;
+  --hot: #e0743d;
+  --quiet: #8f8270;
   --ok: #8fcf7e;
-  --travel: #c4b28e;
-  --adventure: #a3b44c;
-  --explore: #c39bbd;
-  --relax: #6cc0bd;
+  --travel: #7a6d5a;
+  --adventure: #b9a56a;
+  --explore: #a68c9f;
+  --relax: #7b9c95;
   --on-ok: #13200f;
-  --done: #82b6ec;
+  --done: #86b6ea;
   --on-done: #0f1a26;
   --sun: #e6b566;
   --c-booked: #e6b566;
