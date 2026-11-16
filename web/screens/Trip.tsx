@@ -8,6 +8,7 @@ import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
 import { NightThreads } from '../components/NightThreads'
+import { WearChip } from '../components/Wear'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
@@ -54,7 +55,7 @@ export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn }: {
+function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
   trip: TripData
   day: Day
   style: CardStyle
@@ -63,6 +64,7 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn }:
   onTick: (item: Item) => void
   onAdd: Add
   onPlanIn: (item: Item) => void
+  onWear: (day: number) => void
 }) {
   const items = dayItems(trip, day.day)
   const done = items.filter((i) => i.done)
@@ -82,7 +84,7 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn }:
           <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
         </div>
       </div>
-      <DayBalanceBar b={dayBalance(trip, day)} />
+      <DayBalanceBar b={dayBalance(trip, day)}><WearChip trip={trip} day={day} onOpen={onWear} /></DayBalanceBar>
       {items.length > 0 ? (
         <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (
@@ -97,7 +99,7 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn }:
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, places, visible, jump = null, onJumped }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, onWear, places, visible, jump = null, onJumped }: {
   onOrder: (items: Item[]) => void
   places: PlaceActions
   trip: TripData
@@ -106,6 +108,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   onEdit: Edit
   onAdd: Add
   onPlanIn: (item: Item) => void
+  onWear: (day: number) => void
   onSwap: (item: Item) => void
   visible: boolean
   /** A day to turn to, from search. */
@@ -203,7 +206,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         className="pager flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
         ))}
       </div>
       <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 // How a day is spent: a bar of hours and a count of its meals.
 // Travel, adventure, exploring and rest each have their own colour, kept clear of the status colours.
 import { hours, type DayBalance, type Mix } from '../../shared/balance'
@@ -23,7 +24,7 @@ export function MealCount({ n }: { n: number }) {
 }
 
 /** The line under a day's photo: hours by kind, the meal count, and the bar. */
-export function DayBalanceBar({ b }: { b: DayBalance }) {
+export function DayBalanceBar({ b, children }: { b: DayBalance; children?: ReactNode }) {
   const parts = ENUMS.mix.filter((m) => b.minutes[m] > 0)
   const total = parts.reduce((n, m) => n + b.minutes[m], 0)
   return (
@@ -33,7 +34,7 @@ export function DayBalanceBar({ b }: { b: DayBalance }) {
           {b.estimated && total > 0 && <span className="text-muted">About</span>}
           {parts.length ? parts.map((m) => <span key={m} style={{ color: MIX_COLOR[m] }}>{hours(b.minutes[m])} {m.toLowerCase()}</span>) : <span className="text-muted">Nothing timed yet</span>}
         </span>
-        <MealCount n={b.meals} />
+        <span className="flex shrink-0 items-center gap-2">{children}<MealCount n={b.meals} /></span>
       </div>
       <div className="flex h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={parts.map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ') || 'Nothing timed yet'}>
         {parts.map((m) => <span key={m} style={{ width: `${Math.min(100, (100 * b.minutes[m]) / DAY_SCALE)}%`, background: MIX_COLOR[m] }} />)}

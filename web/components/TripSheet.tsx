@@ -10,6 +10,7 @@ import { VIEW } from '../lib/view'
 import { Icon } from './Icon'
 import { DoneFold, ItemRow, NightRow } from './ItemRow'
 import { OptionalList } from './OptionalList'
+import { WearChip } from './Wear'
 import { DayWeather } from './Weather'
 
 export interface TripSheetActions {
@@ -19,6 +20,7 @@ export interface TripSheetActions {
   onWallet: () => void
   onSpend: () => void
   onRate: (item: Item, stars: number) => void
+  onWear: (day: number) => void
 }
 
 /** Right after something is done, one tap to say how it was. It goes once rated or waved away. */
@@ -132,6 +134,7 @@ export function TripBody({ trip, day, actions }: { trip: Trip; day: Day; actions
   const left = items.filter((i) => !i.done)
   return (
     <div className="grid gap-3">
+      <div className="flex justify-end"><WearChip trip={trip} day={day} onOpen={actions.onWear} /></div>
       <WeatherWarning trip={trip} day={day} />
       {items.length > 0 && (
         <ul aria-label={`Day ${day.day} plan`} className="shadow-card rounded-card bg-card">

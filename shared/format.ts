@@ -14,6 +14,7 @@ export const DATA_TABS = [
   'Wishlist',
   'Places',
   'Documents',
+  'Outfits',
 ] as const
 export type DataTab = (typeof DATA_TABS)[number]
 
@@ -28,6 +29,7 @@ export const ID_PREFIX: Record<DataTab, string> = {
   Wishlist: 'wi',
   Places: 'pl',
   Documents: 'dc',
+  Outfits: 'of',
 }
 
 const AUDIT = ['Updated at', 'Updated by']
@@ -64,6 +66,8 @@ export const COLUMNS: Record<DataTab, string[]> = {
   // A Link is any web address, usually Google Drive. A File is one uploaded to the Mac mini.
   // Linked to holds booking, item, stay or checklist IDs, so the document shows on those cards.
   Documents: ['ID', 'Title', 'Kind', 'For', 'Link', 'File', 'File name', 'Linked to', 'Notes', 'Deleted', ...AUDIT],
+  // What one traveller plans to wear on one day. Pieces is a list split by |.
+  Outfits: ['ID', 'Day', 'Who', 'Pieces', 'Notes', 'Deleted', ...AUDIT],
 }
 
 /** Tick columns always merge: a tick from either person wins. */
