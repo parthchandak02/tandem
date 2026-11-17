@@ -132,7 +132,17 @@ export function toIsoDate(s: string): string {
     if (m >= 0) return `${dmy[3]}-${String(m + 1).padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
   }
   const slash = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
-  if (slash) return `${slash[3]}-${slash[1].padStart(2, '0')}-${slash[2].padStart(2, '0')}`
+  if (slash) {
+    const a = Number(slash[1])
+    const b = Number(slash[2])
+    // Day over 12 can only be day/month/year (NZ, India). Month over 12 is month/day/year.
+    // When both fit a month, keep month/day/year so existing US-style values stay put.
+    const [month, day] = a > 12 ? [b, a] : [a, b]
+    if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return ''
+    const iso = `${slash[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    // Drop impossible dates like 31/02/2027, which would otherwise crash dayLabel.
+    return new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) === iso ? iso : ''
+  }
   return ''
 }
 
