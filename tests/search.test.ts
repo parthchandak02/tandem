@@ -81,6 +81,13 @@ describe('search', () => {
     expect(day.target).toEqual({ to: 'day', day: 2 })
   })
 
+  test('a booking opens on its stay card when it is a stay, else in its list group', () => {
+    const stayBooking = search(trip(), 'hotel kyoto sample').find((h) => h.group === 'Bookings')!
+    expect(stayBooking.target).toEqual({ to: 'row', hash: 'Lists/Stays', rowId: 'st-0001' })
+    const activity = search(trip(), 'tea ceremony').find((h) => h.group === 'Bookings')!
+    expect(activity.target).toEqual({ to: 'row', hash: 'Lists/Activities', rowId: 'bk-0002' })
+  })
+
   test('near spellings drop out once something matches exactly', () => {
     const t = trip((raw) => setCell(raw, 'Itinerary', 'it-0006', 'Plan', 'Hostel check-in'))
     expect(titles('hotel', t)).not.toContain('Hostel check-in')
