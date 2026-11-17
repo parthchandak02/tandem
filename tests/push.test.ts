@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sampleRaw } from '../sample/sample-trip'
 import { buildDoc } from '../shared/doc'
 import { zonedInstant } from '../shared/time'
@@ -55,6 +55,35 @@ describe('sending reminders', () => {
     gone.add('https://web.push.apple.com/gone')
     await push.run(nineAm)
     expect(store.pushSubs()).toHaveLength(0)
+  })
+
+  it('logs who and which reminder when delivery fails', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    push = new PushService(store, null, null, async () => {
+      throw Object.assign(new Error('upstream'), { statusCode: 500 })
+    })
+    try {
+      sub('Alex', 'https://web.push.apple.com/a')
+      expect(await push.run(nineAm)).toBe(0)
+      expect(spy.mock.calls).toContainEqual(['push', 'Alex', 'book:2027-03-01:0', 'delivery failed: HTTP 500'])
+      expect(store.pushSubs()).toHaveLength(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('logs the error message when delivery fails without a status', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    push = new PushService(store, null, null, async () => {
+      throw new Error('network down')
+    })
+    try {
+      sub('Alex', 'https://web.push.apple.com/a')
+      expect(await push.run(nineAm)).toBe(0)
+      expect(spy.mock.calls).toContainEqual(['push', 'Alex', 'book:2027-03-01:0', 'delivery failed: network down'])
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('tells the other traveller when someone books', async () => {
