@@ -158,7 +158,10 @@ const dateFmt = (opts: Intl.DateTimeFormatOptions) =>
 /** "Sun 24 Jan" */
 export function dayLabel(iso: string): string {
   if (!iso) return ''
-  return dateFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`)).replace(',', '')
+  const at = Date.parse(`${iso}T00:00:00Z`)
+  // Checklist due and flight depart can skip toIsoDate; a bad value must not crash the screen.
+  if (!Number.isFinite(at)) return ''
+  return dateFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(at)).replace(',', '')
 }
 
 /** "09:30" becomes "9:30 AM". Anything that isn't a clock time is shown as it was written. */
