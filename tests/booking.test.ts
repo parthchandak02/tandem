@@ -56,6 +56,14 @@ describe('deadline tags', () => {
     expect(deadlineTag(b('2027-03-20', { booked: true }), '2027-03-01', now)?.text).toBe('Booked')
     expect(deadlineTag(b('2027-03-20', { startedBy: 'Sam', startedAt: new Date(now - 60_000).toISOString() }), '2027-03-01', now)?.text).toBe('Sam booking')
   })
+
+  it('survives a book-by typed day-first, which used to crash the tag', async () => {
+    const { toIsoDate } = await import('../shared/doc')
+    const { deadlineTag } = await import('../shared/booking')
+    const bookBy = toIsoDate('25/12/2027')
+    expect(bookBy).toBe('2027-12-25')
+    expect(deadlineTag(b(bookBy), '2027-12-01', now)?.text).toBe('25 Dec')
+  })
 })
 
 describe('booking groups', () => {

@@ -57,6 +57,16 @@ describe('parsing', () => {
     expect(toTime('Afternoon')).toBe('')
   })
 
+  it('reads day-first slash dates instead of inventing month 25', () => {
+    // A day over 12 can only be DMY (common when Sheets or a phone is set to NZ or India).
+    // The old code always treated the first number as the month, so 25/12/2027 became
+    // 2027-25-12, and dayLabel then threw RangeError on the Bookings deadline tag.
+    expect(toIsoDate('25/12/2027')).toBe('2027-12-25')
+    expect(toIsoDate('12/25/2027')).toBe('2027-12-25')
+    expect(toIsoDate('4/10/2027')).toBe('2027-04-10')
+    expect(toIsoDate('31/02/2027')).toBe('')
+  })
+
   it('compares cells by meaning, not display', () => {
     expect(canonical('Cost total', '$1,082.00')).toBe(canonical('Cost total', '1082'))
     expect(canonical('Start', '1:30 PM')).toBe(canonical('Start', '13:30'))
