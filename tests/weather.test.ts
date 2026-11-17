@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { sampleRaw } from '../sample/sample-trip'
 import { buildDoc } from '../shared/doc'
 import { forecastReading, look, rough, typicalReading, weatherLine, weatherPoints, type DailySeries } from '../shared/weather'
-import { WeatherService } from '../server/weather'
+import { WeatherService, weatherSource } from '../server/weather'
 import { Store } from '../server/store'
 import { parseTrip } from '../shared/trip'
 import { setCell, trip } from './helpers'
@@ -170,5 +170,37 @@ describe('the daily weather check', () => {
     expect(endOnLeap.ranges).toContainEqual({ start: '2024-02-27', end: '2024-02-29' })
     expect(endOnLeap.ranges).toContainEqual({ start: '2025-02-27', end: '2025-02-28' })
     expect(endOnLeap.w.days['2028-02-29'][0]).toMatchObject({ kind: 'typical', high: 15, rainChance: 30 })
+  })
+
+  it('names the Open-Meteo call that failed', async () => {
+    expect(weatherSource('https://api.open-meteo.com/v1/forecast?x=1')).toBe('forecast')
+    expect(weatherSource('https://archive-api.open-meteo.com/v1/archive?x=1')).toBe('archive')
+    const { store } = setup()
+    const fail = (status: number) => async () => ({ ok: false as const, status, json: async () => ({}) })
+    vi.stubGlobal('fetch', fail(503))
+    try {
+      await expect(new WeatherService(store).refresh('sample', Date.parse('2027-04-05T01:00:00Z'))).rejects.toThrow('weather forecast HTTP 503')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    vi.stubGlobal('fetch', fail(502))
+    try {
+      await expect(new WeatherService(store).refresh('sample', Date.parse('2026-11-08T01:00:00Z'))).rejects.toThrow('weather archive HTTP 502')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('names the trip when a background refresh fails', async () => {
+    const { store } = setup()
+    const service = new WeatherService(store, async () => { throw new Error('open-meteo down') })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const stop = service.start(60_000)
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledWith('weather', 'sample', 'refresh failed:', 'open-meteo down'))
+      stop()
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

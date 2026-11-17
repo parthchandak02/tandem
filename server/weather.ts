@@ -18,9 +18,11 @@ const ARCHIVE_FIELDS = 'temperature_2m_max,temperature_2m_min,precipitation_sum,
 const CHECK_FROM_HOUR = 4
 
 type Fetcher = (url: string) => Promise<unknown>
+/** Which Open-Meteo endpoint failed: forecast (near term) or archive (typical years). */
+export const weatherSource = (url: string) => (url.includes('archive') ? 'archive' : 'forecast')
 const defaultFetch: Fetcher = async (url) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(20_000) })
-  if (!res.ok) throw new Error(`weather ${res.status}`)
+  if (!res.ok) throw new Error(`weather ${weatherSource(url)} HTTP ${res.status}`)
   return res.json()
 }
 
@@ -139,7 +141,7 @@ export class WeatherService {
     const tick = () => {
       for (const t of this.store.listTrips()) {
         const doc = this.store.getDoc(t.id, new Date().toISOString())
-        if (doc && this.due(parseTrip(doc), Date.now())) void this.refresh(t.id).catch((e) => console.error('weather', t.id, String(e)))
+        if (doc && this.due(parseTrip(doc), Date.now())) void this.refresh(t.id).catch((e) => console.error('weather', t.id, 'refresh failed:', e instanceof Error ? e.message : String(e)))
       }
     }
     tick()
