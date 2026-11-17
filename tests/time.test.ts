@@ -88,6 +88,14 @@ describe('Today', () => {
 })
 
 describe('12-hour times', () => {
+  it('dayLabel returns blank for an impossible date instead of throwing', async () => {
+    const { dayLabel } = await import('../shared/time')
+    // Checklist due and flight depart can skip toIsoDate; a bad value must not crash the screen.
+    expect(dayLabel('2027-13-01')).toBe('')
+    expect(dayLabel('2027-02-00')).toBe('')
+    expect(dayLabel('2027-01-22')).toBe('Fri 22 Jan')
+  })
+
   it('writes clock times the way people say them', () => {
     expect(clock('09:30')).toBe('9:30 AM')
     expect(clock('00:05')).toBe('12:05 AM')
