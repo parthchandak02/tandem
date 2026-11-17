@@ -148,10 +148,15 @@ const sheet = page.getByRole('dialog', { name: 'Activity details' })
 await sheet.getByRole('button', { name: 'Edit' }).first().click()
 await sheet.getByLabel('Paste a Google or Apple Maps link').fill('https://www.google.com/maps/place/Test+Spot/@35,135.7,17z/data=!3d35.0116!4d135.7681')
 await sheet.getByLabel('Paste a Google or Apple Maps link').blur()
-await page.waitForTimeout(700)
-d = await doc()
-const place = d.tabs.Places.find((r) => r.Name === 'Test Spot')
-check('a pasted map link becomes a pin', !!place && d.tabs.Itinerary.some((r) => r.Plan === top && r['Place ID'] === place.ID))
+// Place write and Place ID link both flush async; poll like the booking tick above.
+let pinSaved = false
+for (let i = 0; i < 20 && !pinSaved; i++) {
+  await page.waitForTimeout(250)
+  d = await doc()
+  const place = d.tabs.Places.find((r) => r.Name === 'Test Spot')
+  pinSaved = !!(place && d.tabs.Itinerary.some((r) => r.Plan === top && r['Place ID'] === place.ID))
+}
+check('a pasted map link becomes a pin', pinSaved)
 await page.keyboard.press('Escape')
 await page.waitForTimeout(350)
 
@@ -186,8 +191,12 @@ const box = page.getByRole('textbox').first()
 const label = await box.getAttribute('aria-label')
 await box.fill('ABC123')
 await box.blur()
-await page.waitForTimeout(600)
-d = await doc()
-check('a confirmation saves', JSON.stringify(d.tabs).includes('ABC123'), label)
+// Sync flush can land after a fixed sleep; poll like the booking tick above.
+let confirmSaved = false
+for (let i = 0; i < 20 && !confirmSaved; i++) {
+  await page.waitForTimeout(250)
+  confirmSaved = JSON.stringify((await doc()).tabs).includes('ABC123')
+}
+check('a confirmation saves', confirmSaved, label)
 check('no page errors', !errors.length, errors.join('; '))
 await browser.close()
