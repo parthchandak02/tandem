@@ -1,6 +1,56 @@
 # Agent notes
 
-Design rules, screen checks, and deploy rules live in CLAUDE.md. The database backup is below.
+Design rules, screen checks, and deploy rules live in CLAUDE.md. The sample seed and database backup are below.
+
+## Sample seed
+
+Local runs, `npm run dev`, and `scripts/e2e.sh` need a trip in SQLite. `scripts/seed.ts` loads the fake sample trip from `sample/sample-trip.ts` into `tandem.sqlite`. It replaces only the trip id `sample` and leaves every other trip alone.
+
+### Purpose
+
+The script builds a trip document from the sample raw values, opens `tandem.sqlite` under the data folder, and writes that document as trip `sample`. It creates the data folder when it is missing. A good run prints `Seeded the sample trip` and exits zero.
+
+### Entrypoint
+
+From the repo root:
+
+```
+npm run seed
+```
+
+That runs `tsx scripts/seed.ts`. These are the same entrypoint:
+
+```
+npx tsx scripts/seed.ts
+node --import tsx scripts/seed.ts
+```
+
+`npm run dev` runs the seed first, then starts the server and Vite. `scripts/e2e.sh` seeds a throwaway data folder before each browser test.
+
+### Folders
+
+- `TANDEM_DATA_DIR` is the folder that holds `tandem.sqlite`. Unset, the script uses `data`.
+
+A trial run sets `TANDEM_DATA_DIR` to an empty folder so it does not touch the real database.
+
+### How to test
+
+`tests/seed.test.ts` runs the script against a temporary folder. It checks that trip `sample` is written, that a second run still leaves only that sample trip, and that AGENTS.md names the entrypoint and data folder.
+
+```
+npx vitest run tests/seed.test.ts
+```
+
+`npm test` includes that file.
+
+To try it by hand:
+
+```
+mkdir -p /tmp/tandem-data
+TANDEM_DATA_DIR=/tmp/tandem-data node --import tsx scripts/seed.ts
+```
+
+A good run prints `Seeded the sample trip`.
 
 ## Database backup
 
