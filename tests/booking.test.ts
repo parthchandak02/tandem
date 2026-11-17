@@ -23,6 +23,12 @@ describe('the booking queue', () => {
     expect(claimedBy(b, now)).toBe('Sam')
     expect(claimedBy(b, now + CLAIM_MS)).toBeNull()
   })
+
+  it('ignores a claim once the booking is already marked booked', () => {
+    const now = Date.parse('2027-03-01T10:00:00Z')
+    const b = { ...trip().bookings[0], booked: true, startedBy: 'Sam', startedAt: new Date(now - 60_000).toISOString() }
+    expect(claimedBy(b, now)).toBeNull()
+  })
 })
 
 describe('what it takes to book one', () => {
@@ -55,6 +61,7 @@ describe('deadline tags', () => {
     expect(deadlineTag(b('2027-03-20'), '2027-03-01', now)?.text).toBe('20 Mar')
     expect(deadlineTag(b('2027-03-20', { booked: true }), '2027-03-01', now)?.text).toBe('Booked')
     expect(deadlineTag(b('2027-03-20', { startedBy: 'Sam', startedAt: new Date(now - 60_000).toISOString() }), '2027-03-01', now)?.text).toBe('Sam booking')
+    expect(deadlineTag(b(''), '2027-03-01', now)).toBeNull()
   })
 
   it('survives a book-by typed day-first, which used to crash the tag', async () => {
@@ -76,14 +83,37 @@ describe('deadline tags', () => {
 
 describe('booking groups', () => {
   it('sorts bookings by what they are, from their links first', async () => {
-    const { bookingGroup, groupedBookings } = await import('../shared/booking')
-    const t = trip((raw) => addRow(raw, 'Bookings', { ID: 'bk-0009', What: 'Travel insurance for both', Booked: 'FALSE' }))
+    const { bookingGroup, groupedBookings, groupOfChip } = await import('../shared/booking')
+    const t = trip((raw) => {
+      addRow(raw, 'Bookings', { ID: 'bk-0009', What: 'Travel insurance for both', Booked: 'FALSE' })
+      addRow(raw, 'Bookings', { ID: 'bk-car', What: 'Rental car Christchurch to Queenstown', Booked: 'FALSE', 'Book by': '2027-03-10' })
+      addRow(raw, 'Bookings', { ID: 'bk-meal', What: 'Dinner tasting menu', Booked: 'TRUE', 'Book by': '2027-03-01' })
+      addRow(raw, 'Itinerary', {
+        ID: 'it-meal', Day: 'Day 2', Date: '2027-04-12', Kind: 'Meal', Plan: 'Tasting menu', Status: 'Booked', 'Booking ID': 'bk-meal',
+      })
+    })
     const group = (id: string) => bookingGroup(t, t.bookings.find((b) => b.id === id)!)
     expect(group('bk-0001')).toBe('Flights') // linked to flights
     expect(group('bk-0003')).toBe('Stays') // linked to a stay
     expect(group('bk-0002')).toBe('Activities')
     expect(group('bk-0009')).toBe('Visas and insurance')
-    expect(groupedBookings(t).map((g) => g.group)).toEqual(['Visas and insurance', 'Flights', 'Stays', 'Activities'])
+    expect(group('bk-car')).toBe('Car')
+    expect(group('bk-meal')).toBe('Dining')
+    expect(groupOfChip('Visas')).toBe('Visas and insurance')
+    expect(groupOfChip('Car')).toBe('Car')
+    const groups = groupedBookings(t)
+    expect(groups.map((g) => g.group)).toEqual(['Visas and insurance', 'Flights', 'Stays', 'Car', 'Activities', 'Dining'])
+    const dining = groups.find((g) => g.group === 'Dining')!
+    expect(dining.booked).toBe(1)
+    expect(dining.bookings.map((b) => b.id)).toEqual(['bk-meal'])
+  })
+
+  it('opens a stay booking on the stay card, and everything else in its list', async () => {
+    const { bookingTarget } = await import('../shared/booking')
+    const t = trip()
+    expect(bookingTarget(t, t.bookings.find((b) => b.id === 'bk-0003')!)).toEqual({ hash: 'Lists/Stays', rowId: 'st-0001' })
+    expect(bookingTarget(t, t.bookings.find((b) => b.id === 'bk-0001')!)).toEqual({ hash: 'Lists/Flights', rowId: 'bk-0001' })
+    expect(bookingTarget(t, t.bookings.find((b) => b.id === 'bk-0002')!)).toEqual({ hash: 'Lists/Activities', rowId: 'bk-0002' })
   })
 })
 
