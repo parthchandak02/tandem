@@ -115,21 +115,28 @@ export function toNumber(s: string): number | null {
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
+/** Keeps a real calendar day; drops month 13, day 00, Feb 31 and the like that crash dayLabel. */
+function realIsoDate(iso: string): string {
+  const at = Date.parse(`${iso}T00:00:00Z`)
+  if (!Number.isFinite(at)) return ''
+  return new Date(at).toISOString().slice(0, 10) === iso ? iso : ''
+}
+
 /** Accepts ISO plus the long and short forms Sheets displays. Returns ISO or ''. */
 export function toIsoDate(s: string): string {
   const t = (s ?? '').trim()
   if (!t) return ''
   const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  if (iso) return realIsoDate(`${iso[1]}-${iso[2]}-${iso[3]}`)
   const mdy = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i)
   if (mdy) {
     const m = MONTHS.indexOf(mdy[1].toLowerCase())
-    if (m >= 0) return `${mdy[3]}-${String(m + 1).padStart(2, '0')}-${mdy[2].padStart(2, '0')}`
+    if (m >= 0) return realIsoDate(`${mdy[3]}-${String(m + 1).padStart(2, '0')}-${mdy[2].padStart(2, '0')}`)
   }
   const dmy = t.match(/(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})/i)
   if (dmy) {
     const m = MONTHS.indexOf(dmy[2].toLowerCase())
-    if (m >= 0) return `${dmy[3]}-${String(m + 1).padStart(2, '0')}-${dmy[1].padStart(2, '0')}`
+    if (m >= 0) return realIsoDate(`${dmy[3]}-${String(m + 1).padStart(2, '0')}-${dmy[1].padStart(2, '0')}`)
   }
   const slash = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
   if (slash) {
@@ -139,9 +146,7 @@ export function toIsoDate(s: string): string {
     // When both fit a month, keep month/day/year so existing US-style values stay put.
     const [month, day] = a > 12 ? [b, a] : [a, b]
     if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return ''
-    const iso = `${slash[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    // Drop impossible dates like 31/02/2027, which would otherwise crash dayLabel.
-    return new Date(`${iso}T00:00:00Z`).toISOString().slice(0, 10) === iso ? iso : ''
+    return realIsoDate(`${slash[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`)
   }
   return ''
 }

@@ -67,6 +67,18 @@ describe('parsing', () => {
     expect(toIsoDate('31/02/2027')).toBe('')
   })
 
+  it('drops impossible calendar dates from every form, not only slash', () => {
+    // Slash dates already reject Feb 31. ISO and month-name forms used to keep 2027-13-01
+    // or Jan 32, and dayLabel then threw RangeError on Bookings and search.
+    expect(toIsoDate('2027-13-01')).toBe('')
+    expect(toIsoDate('2027-00-15')).toBe('')
+    expect(toIsoDate('2027-02-00')).toBe('')
+    expect(toIsoDate('2027-02-31')).toBe('')
+    expect(toIsoDate('Jan 32, 2027')).toBe('')
+    expect(toIsoDate('31 Feb 2027')).toBe('')
+    expect(toIsoDate('2027-01-22')).toBe('2027-01-22')
+  })
+
   it('compares cells by meaning, not display', () => {
     expect(canonical('Cost total', '$1,082.00')).toBe(canonical('Cost total', '1082'))
     expect(canonical('Start', '1:30 PM')).toBe(canonical('Start', '13:30'))

@@ -64,6 +64,14 @@ describe('deadline tags', () => {
     expect(bookBy).toBe('2027-12-25')
     expect(deadlineTag(b(bookBy), '2027-12-01', now)?.text).toBe('25 Dec')
   })
+
+  it('treats an impossible book-by as missing, instead of crashing the tag', async () => {
+    const { toIsoDate } = await import('../shared/doc')
+    const { deadlineTag } = await import('../shared/booking')
+    // Typed or pasted as ISO with month 13, or as a month name with day 32.
+    expect(deadlineTag(b(toIsoDate('2027-13-01')), '2027-03-01', now)).toBeNull()
+    expect(deadlineTag(b(toIsoDate('Jan 32, 2027')), '2027-03-01', now)).toBeNull()
+  })
 })
 
 describe('booking groups', () => {
