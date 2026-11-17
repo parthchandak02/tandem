@@ -40,7 +40,10 @@ export class PushService {
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode
       if (status === 404 || status === 410) this.store.deletePushSub(s.endpoint)
-      else console.error('push', status ?? String(e))
+      else {
+        const reason = status != null ? `HTTP ${status}` : e instanceof Error ? e.message : String(e)
+        console.error('push', s.who, message.tag, `delivery failed: ${reason}`)
+      }
       return false
     }
   }
