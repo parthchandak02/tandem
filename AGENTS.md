@@ -100,3 +100,54 @@ TANDEM_DATA_DIR=/tmp/tandem-data TANDEM_BACKUP_DIR=/tmp/tandem-backups node --im
 ```
 
 A good run prints `backed up <n> rows to <path>`. A bad copy prints `backup check failed` and exits non-zero.
+
+## Trip import
+
+`scripts/import-trip.ts` loads a trip JSON file into SQLite, replacing that trip id. Use it when a trip exists as a JSON export (sheet style) and needs to land in the app database. It is not the sample seed: seed always writes trip id `sample` from `sample/sample-trip.ts`.
+
+### Purpose
+
+The script reads the JSON file, builds settings from the `Trip` key/value pairs, builds each data tab from object rows, and writes them with `Store.putTrip`. It then parses the trip, prints a short summary (days, items, bookings, budget), and prints each validation problem. With `--drop-sample` it also deletes trip id `sample` after the write. A good run exits zero even when validation prints errors. Missing file path or trip id throws `usage: import-trip.ts <trip.json> <tripId>` and exits non-zero.
+
+### Entrypoint
+
+From the repo root:
+
+```
+node --import tsx scripts/import-trip.ts <trip.json> <tripId>
+```
+
+`npx tsx scripts/import-trip.ts <trip.json> <tripId>` is the same entrypoint. Optional flag `--drop-sample` may sit after the trip id. `package.json` has no npm script for it.
+
+### File shape
+
+The JSON object has:
+
+- `Trip`: an array of `[key, value]` pairs (name, travellers, dates, currencies, and the rest). Keys are lower-cased for storage.
+- One optional array per data tab (`Days`, `Itinerary`, `Bookings`, and so on). Each row is an object whose keys are column names (`ID`, `Day`, `What`, …). Booleans become `TRUE` or `FALSE`; other values become strings. Missing tabs become empty.
+
+### Folders
+
+- `TANDEM_DATA_DIR` is the folder that holds `tandem.sqlite`. Unset, the script uses `data`.
+
+A trial run sets `TANDEM_DATA_DIR` to an empty folder so it does not touch the real database.
+
+### How to test
+
+`tests/import-trip.test.ts` runs the script against a temporary folder. It checks that the named trip is written, that `--drop-sample` removes the sample trip, that a missing argument exits with usage, and that AGENTS.md names the entrypoint and data folder.
+
+```
+npx vitest run tests/import-trip.test.ts
+```
+
+`npm test` includes that file.
+
+To try it by hand:
+
+```
+mkdir -p /tmp/tandem-import
+# write a trip.json with Trip pairs and tab row objects, then:
+TANDEM_DATA_DIR=/tmp/tandem-import node --import tsx scripts/import-trip.ts /tmp/tandem-import/trip.json demo
+```
+
+A good run prints a line like `Import Demo: 3 days, 0 items, 1 bookings`, then a budget line, then any validation lines.
