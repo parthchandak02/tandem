@@ -290,8 +290,34 @@ describe('GooglePhotos', () => {
       return new Response(null, { status: 502 })
     }
     const google = new GooglePhotos(store, 'test-api-key', fetcher)
-    expect(await google.find('Nowhere')).toEqual([])
-    expect(await google.media('places/p1/photos/ph1')).toBeNull()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await google.find('Nowhere')).toEqual([])
+      expect(spy).not.toHaveBeenCalled()
+      expect(await google.media('places/p1/photos/ph1')).toBeNull()
+      expect(spy).toHaveBeenCalledWith('google-photos', 'media', 'places/p1/photos/ph1', 'HTTP 502')
+    } finally {
+      spy.mockRestore()
+    }
+    store.close()
+  })
+
+  it('names the Google Places call that failed', async () => {
+    const store = new Store(':memory:')
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const searchFail = new GooglePhotos(store, 'test-api-key', async () => new Response(null, { status: 503 }))
+      expect(await searchFail.find('Hotel Gion')).toEqual([])
+      expect(spy).toHaveBeenCalledWith('google-photos', 'search', 'Hotel Gion', 'HTTP 503')
+
+      spy.mockClear()
+      store.putKv('google-place:hotel gion', 'place-kyoto-1')
+      const photosFail = new GooglePhotos(store, 'test-api-key', async () => new Response(null, { status: 502 }))
+      expect(await photosFail.find('Hotel Gion')).toEqual([])
+      expect(spy).toHaveBeenCalledWith('google-photos', 'photos', 'place-kyoto-1', 'HTTP 502')
+    } finally {
+      spy.mockRestore()
+    }
     store.close()
   })
 })

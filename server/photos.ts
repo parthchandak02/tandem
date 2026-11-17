@@ -131,7 +131,10 @@ export class GooglePhotos {
         body: JSON.stringify({ textQuery: query, maxResultCount: 1, ...(near ? { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 20_000 } } } : {}) }),
         signal: AbortSignal.timeout(10_000),
       })
-      if (!res.ok) return []
+      if (!res.ok) {
+        console.error('google-photos', 'search', query, `HTTP ${res.status}`)
+        return []
+      }
       placeId = ((await res.json()) as { places?: { id: string }[] }).places?.[0]?.id ?? ''
       if (!placeId) return []
       this.store.putKv(cacheKey, placeId)
@@ -140,7 +143,10 @@ export class GooglePhotos {
       headers: { 'X-Goog-Api-Key': this.key, 'X-Goog-FieldMask': 'photos' },
       signal: AbortSignal.timeout(10_000),
     })
-    if (!res.ok) return []
+    if (!res.ok) {
+      console.error('google-photos', 'photos', placeId, `HTTP ${res.status}`)
+      return []
+    }
     const body = (await res.json()) as { photos?: { name: string; authorAttributions?: { displayName?: string }[] }[] }
     return (body.photos ?? []).slice(0, 6).map((p) => ({ name: p.name, credit: p.authorAttributions?.[0]?.displayName ?? 'Google' }))
   }
@@ -149,6 +155,10 @@ export class GooglePhotos {
   async media(name: string, width = 900): Promise<Response | null> {
     if (!this.key || !/^places\/[\w-]+\/photos\/[\w-]+$/.test(name)) return null
     const res = await this.fetcher(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=${Math.min(Math.max(width, 200), 1600)}&key=${this.key}`, { signal: AbortSignal.timeout(15_000) })
-    return res.ok ? res : null
+    if (!res.ok) {
+      console.error('google-photos', 'media', name, `HTTP ${res.status}`)
+      return null
+    }
+    return res
   }
 }
