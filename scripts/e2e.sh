@@ -31,5 +31,13 @@ TANDEM_DATA_DIR=$DATA npx tsx scripts/seed.ts >/dev/null
 TANDEM_JOBS=off TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT VIEW_PORT=$VIEW_PORT TANDEM_CONNECTOR_PASSPHRASE= node --import tsx server/main.ts >"$DATA/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$DATA"' EXIT
-for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf 127.0.0.1:$PORT/api/health >/dev/null && break; sleep 1; done
+ok=
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  if curl -sf 127.0.0.1:$PORT/api/health >/dev/null; then ok=1; break; fi
+  sleep 1
+done
+if [ -z "$ok" ]; then
+  echo "Throwaway server on port $PORT never became healthy" >&2
+  exit 1
+fi
 TANDEM_DATA_DIR=$DATA PORT=$PORT VIEW_PORT=$VIEW_PORT node "e2e/$1.mjs"
