@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { computeBudget, spent } from '../shared/budget'
+import { computeBudget, itemCost, nights, spent, stayCost } from '../shared/budget'
 import { trip, setCell } from './helpers'
-import { fmt, money } from '../shared/money'
+import { fmt, money, moneyLine } from '../shared/money'
+
+describe('what one plan or stay costs', () => {
+  it('uses the total when set, else multiplies per-person by who is travelling', () => {
+    const t = trip()
+    const tea = t.items.find((i) => i.id === 'it-0005')!
+    expect(tea.costTotal).toBe(12000)
+    expect(itemCost(t, tea)).toBe(12000)
+    expect(itemCost(t, { ...tea, costTotal: null, costPerPerson: 5000 })).toBe(10000)
+    expect(itemCost(t, { ...tea, costTotal: null, costPerPerson: null })).toBe(0)
+  })
+
+  it('counts nights from check-in to check-out, and prices a stay from total or per night', () => {
+    const stay = trip().stays.find((s) => s.id === 'st-0001')!
+    expect(nights(stay)).toBe(2)
+    expect(stayCost(stay)).toBe(50000)
+    expect(stayCost({ ...stay, total: null })).toBe(50000) // 25000 * 2
+    expect(stayCost({ ...stay, total: null, pricePerNight: null })).toBe(0)
+    expect(nights({ ...stay, checkIn: '', checkOut: '2027-04-13' })).toBe(0)
+  })
+})
 
 describe('budget', () => {
   it('adds items, picks, standalone bookings and planned extras, without double counting', () => {
@@ -74,4 +94,12 @@ describe('showing amounts', () => {
     expect(money(t, 100, t.homeCurrency)).toEqual({ main: fmt(100, t.homeCurrency), sub: fmt(100 / t.fxRate, t.localCurrency) })
   })
   it('still shows a currency the browser does not know', () => expect(fmt(5, 'ZZZ')).toContain('5'))
+
+  it('shows a budget line in home currency, with local underneath when they differ', () => {
+    const t = trip()
+    const line = { label: 'Stays', local: 110000, home: 770 }
+    expect(moneyLine(t, line)).toEqual({ main: fmt(770, t.homeCurrency), sub: fmt(110000, t.localCurrency) })
+    const same = { ...t, localCurrency: t.homeCurrency }
+    expect(moneyLine(same, line).sub).toBe('')
+  })
 })
