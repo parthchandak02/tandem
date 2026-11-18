@@ -199,3 +199,51 @@ ls -l public/icon.svg public/apple-touch-icon.png public/icon-192.png public/ico
 ```
 
 A good run exits zero and refreshes those six files. Commit the new binaries when the art change is meant to ship.
+
+## Browser e2e
+
+`scripts/e2e.sh` runs one Playwright browser test against a throwaway server on the sample trip, then stops only that server. Use it before shipping a screen change (CLAUDE.md lists the named checks). It does not touch the real `data/` database or the live system service.
+
+### Purpose
+
+The script picks the Node binary the system service uses (so Playwright and the server match production), refuses to start when its ports are already taken, seeds a temporary data folder with trip `sample`, starts `server/main.ts` with jobs off and an empty connector passphrase, waits until `/api/health` answers, then runs `e2e/<name>.mjs`. On exit it kills that server and deletes the temporary folder. A stale `PLAYWRIGHT_BROWSERS_PATH` that does not hold Chromium is unset so the matching browser under the cache is used. A good run exits zero with the test's own `PASS` lines. If the throwaway server never becomes healthy it prints `Throwaway server on port ... never became healthy` and exits non-zero. If a listed port is already in use it prints that the port is in use and exits non-zero without starting anything.
+
+### Entrypoint
+
+From the repo root:
+
+```
+sh scripts/e2e.sh <name>
+```
+
+`<name>` is the basename of a file under `e2e/` without `.mjs` (for example `cards`, `view`, `looks`). `package.json` has no npm script for it. Playwright must be installed (it is a devDependency) and its Chromium browser available.
+
+CLAUDE.md asks for these named checks before a screen change ships: `features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`, `tripmode`, `expanded`, `wear`, `nightline`. For design screenshots run `looks` and inspect files under `local/shots/`. Run `view` before deploying so the passwordless view-only copy still works.
+
+### Ports and folders
+
+Defaults (override when those ports are busy):
+
+- `E2E_PORT` (app server): `8896`
+- `E2E_VIEW_PORT` (view-only server): `8897`
+- `E2E_CONNECTOR_PORT` (connector): `8898`
+
+The temporary data folder is created with `mktemp` and removed on exit. `TANDEM_DATA_DIR` for the throwaway server points only at that folder. Screenshots from some tests land under `local/shots/` (git-ignored).
+
+### How to test
+
+`tests/e2e.test.ts` checks that AGENTS.md names the entrypoint, default ports, and the CLAUDE.md check list, that the script seeds a throwaway folder and runs `e2e/$1.mjs`, and that each named check file exists under `e2e/`.
+
+```
+npx vitest run tests/e2e.test.ts
+```
+
+`npm test` includes that file.
+
+To try one browser check by hand:
+
+```
+sh scripts/e2e.sh cards
+```
+
+A good run prints `PASS` lines from the test and exits zero. A busy default port fails fast with a message that the port is in use.
