@@ -260,7 +260,13 @@ describe('/trips/:id/google-photos/:rowId and /google-photo', () => {
     expect(find).toHaveBeenLastCalledWith('Tea ceremony', expect.objectContaining({ id: 'pl-gion', lat: 35.0037, lng: 135.7788 }))
 
     find.mockRejectedValueOnce(new Error('quota'))
-    expect(await (await api.request('/trips/sample/google-photos/st-0001')).json()).toEqual({ photos: [] })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await (await api.request('/trips/sample/google-photos/st-0001')).json()).toEqual({ photos: [] })
+      expect(spy).toHaveBeenCalledWith('google-photos', 'find', 'Hotel Kyoto Sample Kyoto', 'quota')
+    } finally {
+      spy.mockRestore()
+    }
 
     const photoOk = await api.request('/google-photo?name=places%2Fp1%2Fphotos%2Fph1')
     expect(photoOk.status).toBe(200)
