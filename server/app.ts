@@ -160,7 +160,9 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
     try {
       const found = await google.find(name, place)
       return c.json({ photos: found.map((p) => ({ src: `/api/google-photo?name=${encodeURIComponent(p.name)}`, credit: `${p.credit} via Google` })) })
-    } catch {
+    } catch (e) {
+      // Keep the empty list for the phone; name the query so a quota or network fail shows up in the Mac mini log.
+      console.error('google-photos', 'find', name, e instanceof Error ? e.message : String(e))
       return c.json({ photos: [] })
     }
   })
