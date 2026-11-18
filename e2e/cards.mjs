@@ -52,9 +52,13 @@ await page.waitForTimeout(350)
 await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Lists`)
 await page.getByRole('heading', { name: 'To do' }).waitFor()
 await page.getByRole('button', { name: /^Like / }).first().click()
-await page.waitForTimeout(500)
-d = await doc()
-check('a like reaches the database', d.tabs.Stays.some((r) => r.Votes === 'Alex'))
+// Like writes through sync; poll like the booking tick below.
+let liked = false
+for (let i = 0; i < 20 && !liked; i++) {
+  await page.waitForTimeout(250)
+  liked = (await doc()).tabs.Stays.some((r) => r.Votes === 'Alex')
+}
+check('a like reaches the database', liked)
 await page.screenshot({ path: 'local/shots/lists-sample.png' })
 
 await page.getByRole('link', { name: /^To book/ }).click()
