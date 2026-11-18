@@ -3,6 +3,7 @@ import { VIEW } from '../lib/view'
 import { useEffect, useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
+import { dueLabel } from '../../shared/checklist'
 import { dayLabel, localDate } from '../../shared/time'
 import { type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
 import { validate, type Problem } from '../../shared/validate'
@@ -272,17 +273,20 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
         <section key={category} aria-label={category}>
           <h2 className={heading}>{category}</h2>
           <ul className={card}>
-            {trip.checklist.filter((c) => c.category === category).map((c) => (
+            {trip.checklist.filter((c) => c.category === category).map((c) => {
+              const due = dueLabel(c.due)
+              return (
               <li key={c.id} data-row={c.id} className={`flex items-stretch ${row}`}>
                 <Tick done={c.done} label={c.task} onTick={() => actions.onChecklist(c)} />
                 <div className="min-h-12 min-w-0 flex-1 py-2.5 pr-2">
                   <p className={`text-[15px] leading-snug font-semibold ${c.done ? 'text-muted' : ''}`}>{c.task}</p>
-                  {(c.due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[c.due && `By ${dayLabel(c.due)}`, c.notes].filter(Boolean).join('. ')}</p>}
+                  {(due || c.notes) && <p className="mt-0.5 text-[13px] leading-snug font-medium text-muted">{[due && `By ${due}`, c.notes].filter(Boolean).join('. ')}</p>}
                 </div>
                 {c.link && <a href={c.link} target="_blank" rel="noreferrer" aria-label={`Open the link for ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-teal"><Icon name="link" size={18} /></a>}
                 <button data-edit onClick={() => actions.onDeleteCheck(c)} aria-label={`Delete ${c.task}`} className="press flex w-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
       ))}
