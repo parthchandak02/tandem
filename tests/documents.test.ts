@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docsFor, previewUrl } from '../shared/documents'
+import { docHref, docsFor, isImage, isPdf, previewUrl } from '../shared/documents'
 import { trip } from './helpers'
 
 describe('documents', () => {
@@ -14,5 +14,16 @@ describe('documents', () => {
   it('finds the documents linked to a booking', () => {
     expect(docsFor(trip(), 'bk-0003').map((d) => d.title)).toEqual(['Hotel Kyoto confirmation'])
     expect(docsFor(trip(), 'bk-0001')).toEqual([])
+  })
+
+  it('opens the uploaded copy first, and knows photos from PDFs', () => {
+    const conf = trip().documents.find((d) => d.id === 'dc-0001')!
+    expect(docHref(conf)).toBe(conf.link)
+    expect(docHref({ ...conf, file: '/files/sample/ticket.pdf' })).toBe('/files/sample/ticket.pdf')
+    expect(isPdf('/files/sample/ticket.pdf')).toBe(true)
+    expect(isPdf('/files/sample/ticket.PDF')).toBe(true)
+    expect(isImage('/files/sample/boarding.webp')).toBe(true)
+    expect(isImage('/files/sample/boarding.heic')).toBe(true)
+    expect(isImage('/files/sample/ticket.pdf')).toBe(false)
   })
 })

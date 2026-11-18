@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, clockRange, countdown, dayItems, itemEnd, itemStart, todayView, whenLabel, zonedInstant, zoneName } from '../shared/time'
+import { agoLabel, clock, clockRange, countdown, dayItems, daysUntil, itemEnd, itemStart, todayView, whenLabel, zonedInstant, zoneName } from '../shared/time'
 import { trip, setCell } from './helpers'
 
 const at = (s: string) => Date.parse(s)
@@ -84,6 +84,21 @@ describe('Today', () => {
     expect(countdown(90 * 60_000)).toBe('in 1 h 30 min')
     expect(countdown(4 * 3_600_000)).toBe('in 4 h')
     expect(countdown(3 * 86_400_000)).toBe('in 3 days')
+  })
+
+  it('counts whole days until a book-by or trip start', () => {
+    expect(daysUntil('2027-03-05', '2027-03-01')).toBe(4)
+    expect(daysUntil('2027-03-01', '2027-03-01')).toBe(0)
+    expect(daysUntil('2027-02-28', '2027-03-01')).toBe(-1)
+  })
+
+  it('says how long since this phone last synced', () => {
+    const at = Date.parse('2027-03-01T12:00:00Z')
+    expect(agoLabel(null, at)).toBe('Not synced yet')
+    expect(agoLabel('2027-03-01T11:59:30Z', at)).toBe('Synced just now')
+    expect(agoLabel('2027-03-01T11:45:00Z', at)).toBe('Synced 15 min ago')
+    expect(agoLabel('2027-03-01T09:00:00Z', at)).toBe('Synced 3 h ago')
+    expect(agoLabel('2027-02-27T12:00:00Z', at)).toBe('Synced 2 days ago')
   })
 })
 
