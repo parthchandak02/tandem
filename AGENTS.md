@@ -151,3 +151,51 @@ TANDEM_DATA_DIR=/tmp/tandem-import node --import tsx scripts/import-trip.ts /tmp
 ```
 
 A good run prints a line like `Import Demo: 3 days, 0 items, 1 bookings`, then a budget line, then any validation lines.
+
+## App icons
+
+`scripts/icons.mjs` draws every app icon from one SVG scene (two peaks, a sun, and two travellers on a trail) and writes the files the PWA and phone home screens use. Run it when the art changes, not on every deploy. The picture fills the square because iPhone and Android cut their own corners.
+
+### Purpose
+
+The script writes a rounded `public/icon.svg`, then opens Chromium through Playwright and screenshots PNG sizes into `public/`. It builds `public/favicon.ico` from a 48 px PNG by wrapping that PNG in a small ICO header, so no image library is needed. A good run exits zero and leaves those files updated under `public/`.
+
+### Entrypoint
+
+From the repo root:
+
+```
+node scripts/icons.mjs
+```
+
+`package.json` has no npm script for it. Playwright must be installed (it is a devDependency) and its Chromium browser available.
+
+### Outputs
+
+- `public/icon.svg` (rounded corners)
+- `public/apple-touch-icon.png` (180 px)
+- `public/icon-192.png` and `public/icon-512.png` (PWA)
+- `public/favicon-32.png` and `public/favicon.ico`
+
+A temporary 48 px PNG is written under `/tmp` only while building the favicon, then unused.
+
+`index.html`, `server/view.ts`, and the Vite build read these paths. Changing art without re-running the script leaves phones on the old icons.
+
+### How to test
+
+`tests/icons.test.ts` checks that AGENTS.md names the entrypoint and outputs, that the script lists those public paths, and that the committed icon files exist.
+
+```
+npx vitest run tests/icons.test.ts
+```
+
+`npm test` includes that file.
+
+To try it by hand:
+
+```
+node scripts/icons.mjs
+ls -l public/icon.svg public/apple-touch-icon.png public/icon-192.png public/icon-512.png public/favicon-32.png public/favicon.ico
+```
+
+A good run exits zero and refreshes those six files. Commit the new binaries when the art change is meant to ship.
