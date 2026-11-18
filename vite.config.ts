@@ -71,7 +71,12 @@ export default defineConfig({
   },
   // maplibre-gl is already its own chunk at about 1.1 MB, and the app shell is about 660 kB.
   // Both are expected, so the limit sits above them instead of the 500 kB default.
-  build: { chunkSizeWarningLimit: 1200 },
+  // The PWA closeBundle and map worker load often take a few seconds; that is expected, so
+  // Rolldown's PLUGIN_TIMINGS check stays off rather than printing on every CI build.
+  build: {
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: { checks: { bundlerTimings: false } },
+  },
   // One worker per test file, so a mock or a warning cannot leak into the next file.
   // Written down on purpose: left unset, Vitest suggests sharing workers instead.
   test: { isolate: true },

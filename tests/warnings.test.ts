@@ -57,6 +57,10 @@ describe('build and test warnings', () => {
     expect(config.build?.chunkSizeWarningLimit).toBe(1200)
   })
 
+  it('turns off Rolldown plugin timing warnings for the PWA build', () => {
+    expect(config.build?.rolldownOptions?.checks?.bundlerTimings).toBe(false)
+  })
+
   it('chooses a fresh worker per test file', () => {
     expect(config.test?.isolate).toBe(true)
   })
@@ -91,5 +95,28 @@ describe('build and test warnings', () => {
       const text = fs.readFileSync(file, 'utf8')
       expect(text, file).not.toMatch(/(?<![.\w])tandemMap\b/)
     }
+  })
+
+  it('stops the browser test when the throwaway server never becomes healthy', () => {
+    const script = fs.readFileSync('scripts/e2e.sh', 'utf8')
+    expect(script).toContain('never became healthy')
+    const health = script.indexOf('/api/health')
+    const fail = script.indexOf('never became healthy')
+    const run = script.indexOf('e2e/$1.mjs')
+    expect(health).toBeGreaterThanOrEqual(0)
+    expect(fail).toBeGreaterThan(health)
+    expect(run).toBeGreaterThan(fail)
+  })
+
+  it('polls the trip document for a stay like sync', () => {
+    const text = fs.readFileSync('e2e/cards.mjs', 'utf8')
+    const like = text.indexOf("getByRole('button', { name: /^Like / })")
+    const votes = text.indexOf("r.Votes === 'Alex'", like)
+    const poll = text.indexOf('for (let i = 0; i < 20 && !liked; i++)', like)
+    expect(like).toBeGreaterThanOrEqual(0)
+    expect(votes).toBeGreaterThan(like)
+    expect(poll).toBeGreaterThan(like)
+    expect(poll).toBeLessThan(votes)
+    expect(text.slice(like, votes)).not.toMatch(/waitForTimeout\(500\)\s*\n\s*d = await doc\(\)/)
   })
 })
