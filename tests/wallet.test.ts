@@ -91,6 +91,16 @@ describe('passes at the counter', () => {
     expect(stay.link).toBe('https://ryokan.example')
   })
 
+  it('omits a night count when check-out is missing or before check-in', () => {
+    const missing = trip((raw) => setCell(raw, 'Stays', 'st-0001', 'Check-out', ''))
+    expect(passes(missing).find((p) => p.id === 'st-0001')!.whenLabel).toBe(dayLabel('2027-04-11'))
+    const swapped = trip((raw) => {
+      setCell(raw, 'Stays', 'st-0001', 'Check-in', '2027-04-13')
+      setCell(raw, 'Stays', 'st-0001', 'Check-out', '2027-04-11')
+    })
+    expect(passes(swapped).find((p) => p.id === 'st-0001')!.whenLabel).toBe(dayLabel('2027-04-13'))
+  })
+
   it('falls back to the booking link when the stay has none', () => {
     const t = trip((raw) => {
       setCell(raw, 'Stays', 'st-0001', 'Link', '')

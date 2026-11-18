@@ -45,9 +45,10 @@ export function passes(trip: Trip): Pass[] {
     const b = booking(s.bookingId)
     if (b) used.add(b.id)
     const n = nights(s)
+    const nightsLabel = n > 0 ? `${n} night${n === 1 ? '' : 's'}` : ''
     out.push({
       id: s.id, kind: 'Stay', title: s.place, detail: s.address || s.base,
-      when: s.checkIn, whenLabel: `${s.checkIn ? dayLabel(s.checkIn) : ''}, ${n} night${n === 1 ? '' : 's'}`, booked: !!b?.booked,
+      when: s.checkIn, whenLabel: [s.checkIn ? dayLabel(s.checkIn) : '', nightsLabel].filter(Boolean).join(', '), booked: !!b?.booked,
       confirmation: b?.confirmation ?? '', bookingId: s.bookingId, link: s.link || (b?.link ?? ''), flightId: '',
     })
   }

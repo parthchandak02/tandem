@@ -10,7 +10,9 @@ export const itemCost = (trip: Trip, i: Item): number =>
 
 export function nights(s: Stay): number {
   if (!s.checkIn || !s.checkOut) return 0
-  return Math.round((Date.parse(s.checkOut) - Date.parse(s.checkIn)) / 86_400_000)
+  const n = Math.round((Date.parse(s.checkOut) - Date.parse(s.checkIn)) / 86_400_000)
+  // A swapped or unreadable pair must not invent negative nights (that undercounts the budget).
+  return Number.isFinite(n) && n > 0 ? n : 0
 }
 
 export const stayCost = (s: Stay): number => s.total ?? (s.pricePerNight ?? 0) * nights(s)

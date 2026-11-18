@@ -21,6 +21,23 @@ describe('what one plan or stay costs', () => {
     expect(stayCost({ ...stay, total: null, pricePerNight: null })).toBe(0)
     expect(nights({ ...stay, checkIn: '', checkOut: '2027-04-13' })).toBe(0)
   })
+
+  it('does not invent a negative night count when check-out is before check-in', () => {
+    // A swapped or mistyped pair used to make nights() negative, so price-per-night
+    // stays undercounted the budget and Wallet showed "-2 nights".
+    const stay = trip().stays.find((s) => s.id === 'st-0001')!
+    const swapped = { ...stay, checkIn: '2027-04-13', checkOut: '2027-04-11', total: null }
+    expect(nights(swapped)).toBe(0)
+    expect(stayCost(swapped)).toBe(0)
+    const t = trip((r) => {
+      setCell(r, 'Stays', 'st-0001', 'Check-in', '2027-04-13')
+      setCell(r, 'Stays', 'st-0001', 'Check-out', '2027-04-11')
+      setCell(r, 'Stays', 'st-0001', 'Total', '')
+      setCell(r, 'Stays', 'st-0001', 'Price per night', '25000')
+    })
+    // Only the Hakone pick (60000) remains; the Kyoto pick must not subtract 50000.
+    expect(computeBudget(t).lines.find((x) => x.label === 'Stays')?.local).toBe(60000)
+  })
 })
 
 describe('budget', () => {
