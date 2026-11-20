@@ -50,4 +50,19 @@ describe('documents', () => {
     expect(hasOfflineDoc(t, 'bk-0004')).toBe(false)
     expect(missingOfflineDocs(t).map((b) => b.id)).toEqual(['bk-0003', 'bk-0004'])
   })
+
+  it('counts a file linked only to the booking\'s item or stay', () => {
+    // it-0001 belongs to bk-0001, st-0003 belongs to bk-0004
+    const t = trip((raw) => {
+      setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE')
+      addRow(raw, 'Documents', { ID: 'dc-item', Title: 'E-ticket', Kind: 'Confirmation', File: '/files/sample/ticket.pdf', 'Linked to': 'it-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-stay', Title: 'Stay PDF', Kind: 'Confirmation', File: '/files/sample/stay.pdf', 'Linked to': 'st-0003' })
+    })
+    expect(hasOfflineDoc(t, 'bk-0001')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0004')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0003')).toBe(false)
+    expect(missingOfflineDocs(t).map((b) => b.id)).not.toContain('bk-0001')
+    expect(missingOfflineDocs(t).map((b) => b.id)).not.toContain('bk-0004')
+  })
 })

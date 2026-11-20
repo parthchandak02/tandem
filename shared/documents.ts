@@ -32,9 +32,17 @@ export const docsFor = (trip: Trip, ...ids: string[]): TripDocument[] =>
 /** Where a document opens: the uploaded copy first, since it works with no signal. */
 export const docHref = (d: TripDocument) => d.file || d.link
 
-/** True when at least one linked document has an uploaded file copy that opens with no signal. */
+/** The ids plus the items, stays and flights that belong to any of them as a booking, since a
+ *  booking's confirmation is often linked to its item or stay rather than the booking itself. */
+const withBookedRows = (trip: Trip, ids: string[]): string[] => [
+  ...ids,
+  ...[...trip.items, ...trip.stays, ...trip.flights].filter((r) => r.bookingId && ids.includes(r.bookingId)).map((r) => r.id),
+]
+
+/** True when at least one linked document has an uploaded file copy that opens with no signal.
+ *  For a booking id this also counts files linked to its items, stays and flights. */
 export const hasOfflineDoc = (trip: Trip, ...ids: string[]): boolean =>
-  docsFor(trip, ...ids).some((d) => Boolean(d.file))
+  docsFor(trip, ...withBookedRows(trip, ids)).some((d) => Boolean(d.file))
 
 /** Booked bookings that still lack an uploaded confirmation file (link-only or no document). */
 export const missingOfflineDocs = (trip: Trip) =>
