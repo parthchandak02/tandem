@@ -52,6 +52,14 @@ await page.getByRole('region', { name: 'Day 2' }).getByRole('button', { name: /M
 await page.getByText('Offline').waitFor()
 await page.getByText('1 to send').waitFor()
 await page.screenshot({ path: `${out}/today-offline.png` })
+// The calendar file is built on the phone, so it saves with no signal.
+await page.getByRole('button', { name: 'Profile' }).first().click()
+const profile = page.getByRole('dialog', { name: 'Profile' })
+const [download] = await Promise.all([page.waitForEvent('download'), profile.getByRole('button', { name: 'Add to calendar' }).click()])
+const ics = fs.readFileSync(await download.path(), 'utf8')
+check('calendar file saves offline', download.suggestedFilename().endsWith('.ics') && ics.startsWith('BEGIN:VCALENDAR') && ics.includes('SUMMARY:ZZ101 SEA to KIX'))
+check('calendar save says what it did', await profile.getByText(/Saved \d+ events/).isVisible())
+await profile.getByRole('button', { name: 'Close' }).click()
 d = await api()
 check('offline tick has not reached the database yet', row(d, 'it-0005').Done !== 'TRUE')
 
