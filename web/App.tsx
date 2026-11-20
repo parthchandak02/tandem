@@ -2,9 +2,10 @@ import { VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
+import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
-import { plannedStatus, sheetItems } from '../shared/time'
+import { dayLabel, plannedStatus, sheetItems } from '../shared/time'
 import { autoMode, type Mode } from '../shared/map'
 import type { Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
@@ -439,6 +440,10 @@ export function App() {
       void setCell(doc, 'Bookings', b.id, 'Started at', on ? new Date(now).toISOString() : '')
     },
     onUnbook: (b) => actions.onBooked(b),
+    onBookBy: (b, date) => {
+      const value = bookByValue(date)
+      change(value ? `${b.what}: book by ${dayLabel(value)}` : `${b.what}: no deadline`, [{ tab: 'Bookings', rowId: b.id, column: 'Book by', value }])
+    },
     onBooked: (b, cells) => change(`Booked ${b.what}`, Object.entries(cells).map(([column, value]) => ({ tab: 'Bookings' as const, rowId: b.id, column, value }))),
     onDoc: setDocOpen,
     onAddDoc: (bookingId) => setAddDoc({ linkTo: bookingId }),
