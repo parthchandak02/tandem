@@ -2,6 +2,7 @@
 // shows on the other phone, so nothing gets booked twice. Claude can do the clicking.
 import { useState } from 'react'
 import { bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt } from '../../shared/booking'
+import { hasOfflineDoc, missingOfflineDocs } from '../../shared/documents'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
 import type { Booking, Trip, TripDocument } from '../../shared/trip'
 import { usePeople } from '../lib/people'
@@ -51,6 +52,7 @@ export function MarkBookedForm({
   onDone: () => void
   onAddDoc: BookActions['onAddDoc']
 }) {
+  const hasFile = hasOfflineDoc(trip, booking.id)
   return (
     <form
       aria-label="Mark booked"
@@ -77,6 +79,7 @@ export function MarkBookedForm({
         <input name="cancel" type="date" defaultValue={booking.cancelBy} className={`mt-1 ${field}`} />
       </label>
       <button className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Mark booked</button>
+      {!hasFile && <p className="text-center text-[13px] font-semibold text-hot">No offline confirmation file yet</p>}
       <button type="button" onClick={() => onAddDoc(booking.id)} className="press min-h-11 text-sm font-bold text-teal">Add the confirmation as a document</button>
     </form>
   )
@@ -176,9 +179,15 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
       {ctx.documents.length > 0 && <DocLinks docs={ctx.documents} onOpen={actions.onDoc} />}
 
       {booking.booked && !saving ? (
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => setSaving(true)} className={`${btn} border-2 border-line text-sm`}>Edit details</button>
-          <button onClick={() => actions.onUnbook(booking)} className={`${btn} border-2 border-line text-sm`}><Icon name="undo" size={16} />Undo booking</button>
+        <div className="grid gap-2">
+          {!hasOfflineDoc(trip, booking.id) && (
+            <p className="rounded-card border-2 border-sun bg-card px-4 py-2.5 text-sm font-semibold">No offline confirmation file yet. Upload a PDF or photo so it opens with no signal.</p>
+          )}
+          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className={`${btn} border-2 border-teal text-sm text-teal`}><Icon name="upload" size={16} />Add the confirmation as a document</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setSaving(true)} className={`${btn} border-2 border-line text-sm`}>Edit details</button>
+            <button onClick={() => actions.onUnbook(booking)} className={`${btn} border-2 border-line text-sm`}><Icon name="undo" size={16} />Undo booking</button>
+          </div>
         </div>
       ) : !saving ? (
         <button onClick={() => setSaving(true)} className={`${btn} border-2 border-teal text-teal`}><Icon name="check" size={18} />I booked it</button>
@@ -195,10 +204,11 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
   const [skipped, setSkipped] = useState<string[]>([])
   // Pinned, so changing the book-by date re-sorts the queue without jumping to another card.
   const [currentId, setCurrentId] = useState<string | null>(startId ?? queue[0]?.id ?? null)
-  const [stamp, setStamp] = useState('')
+  const [stamp, setStamp] = useState<{ id: string; what: string } | null>(null)
   const rest = queue.filter((b) => !skipped.includes(b.id))
-  const current = queue.find((b) => b.id === currentId) ?? rest[0] ?? queue[0]
+  const current = trip.bookings.find((b) => b.id === currentId) ?? rest[0] ?? queue[0]
   const booked = trip.bookings.length - queue.length
+  const missingDocs = missingOfflineDocs(trip)
   const next = () => {
     if (current) setSkipped([...skipped.filter((id) => id !== current.id), current.id])
     setCurrentId(null)
@@ -217,13 +227,33 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
       <div className="mb-3 h-2 overflow-hidden rounded-full bg-line">
         <div className="h-full rounded-full bg-gradient-to-r from-teal to-sun transition-[width] duration-500" style={{ width: `${trip.bookings.length ? Math.max((booked / trip.bookings.length) * 100, 2) : 0}%` }} />
       </div>
-      {stamp && <p role="status" className="enter mb-3 rounded-card bg-teal px-4 py-3 font-bold text-on-teal">Booked {stamp}. {trip.travellers.filter((n) => n !== who).join(' and ')} will see it.</p>}
+      {stamp && (
+        <div role="status" className="enter mb-3 grid gap-2 rounded-card bg-teal px-4 py-3 text-on-teal">
+          <p className="font-bold">Booked {stamp.what}. {trip.travellers.filter((n) => n !== who).join(' and ')} will see it.</p>
+          {!hasOfflineDoc(trip, stamp.id) && (
+            <button type="button" onClick={() => actions.onAddDoc(stamp.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-card px-3 text-sm font-bold text-teal">
+              <Icon name="upload" size={16} />Add the confirmation as a document
+            </button>
+          )}
+        </div>
+      )}
       {current ? (
-        <Card key={current.id} trip={trip} booking={current} who={who} now={now} actions={actions} onDone={() => { setStamp(current.what); setCurrentId(null) }} />
+        <Card key={current.id} trip={trip} booking={current} who={who} now={now} actions={actions} onDone={() => { setStamp({ id: current.id, what: current.what }); setCurrentId(null) }} />
       ) : (
         <div className="rounded-card bg-card p-5 text-center">
           <p className="text-2xl font-extrabold">Everything's booked</p>
           <p className="mt-1 text-muted">Free cancellation dates and the trip itself will show up in Alerts.</p>
+          {missingDocs.length > 0 && (
+            <div className="mt-4 grid gap-2 border-t-2 border-dashed border-line pt-3 text-left">
+              <p className="text-sm font-bold text-hot">{missingDocs.length} booked without an offline confirmation file</p>
+              {missingDocs.map((b) => (
+                <button key={b.id} type="button" onClick={() => actions.onAddDoc(b.id)} className="press flex min-h-11 items-center justify-between gap-2 rounded-xl bg-paper px-3 text-sm font-bold text-teal">
+                  <span className="truncate text-ink">{b.what}</span>
+                  <span className="shrink-0">Add file</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </Sheet>

@@ -2,11 +2,11 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { allAlerts } from '../shared/alerts'
-import { bookByValue, bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS, deadlineTag } from '../shared/booking'
+import { bookByValue, bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS, deadlineTag, hasOfflineDoc, missingOfflineDocs } from '../shared/booking'
 import { overlay } from '../shared/changes'
 import { blankPerson } from '../shared/people'
 import { parseTrip } from '../shared/trip'
-import { DueLine, MarkBookedForm } from '../web/components/BookFlow'
+import { BookFlow, DueLine, MarkBookedForm } from '../web/components/BookFlow'
 import { addRow, doc, setCell, trip } from './helpers'
 
 describe('the booking queue', () => {
@@ -224,8 +224,72 @@ describe('Mark booked form cells and pre-fill', () => {
     )
     expect(emptyHtml).toMatch(/<input[^>]*name="paid"[^>]*value=""/)
   })
-})
 
+  it('flags booked items missing an offline confirmation file and keeps the add-document action visible', () => {
+    const t = trip((raw) => {
+      // bk-0001: booked + uploaded file -> ok
+      setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE')
+      addRow(raw, 'Documents', {
+        ID: 'dc-file',
+        Title: 'Flight ticket PDF',
+        Kind: 'Confirmation',
+        File: '/files/sample/flights.pdf',
+        'File name': 'flights.pdf',
+        'Linked to': 'bk-0001',
+      })
+      // bk-0003: booked + link only (dc-0001 in sample has Link only) -> gap
+      setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+      // bk-0004: booked + no docs -> gap
+      setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE')
+    })
+
+    expect(hasOfflineDoc(t, 'bk-0001')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0003')).toBe(false)
+    expect(hasOfflineDoc(t, 'bk-0004')).toBe(false)
+    expect(missingOfflineDocs(t).map((b) => b.id)).toEqual(['bk-0003', 'bk-0004'])
+
+    // MarkBookedForm shows the gap when no file is uploaded, and hides it when an offline file exists.
+    const withFileForm = renderToStaticMarkup(
+      createElement(MarkBookedForm, {
+        trip: t,
+        booking: t.bookings.find((b) => b.id === 'bk-0001')!,
+        who: 'Alex',
+        onBooked: () => {},
+        onDone: () => {},
+        onAddDoc: () => {},
+      }),
+    )
+    expect(withFileForm).not.toContain('No offline confirmation file yet')
+    expect(withFileForm).toContain('Add the confirmation as a document')
+
+    const linkOnlyForm = renderToStaticMarkup(
+      createElement(MarkBookedForm, {
+        trip: t,
+        booking: t.bookings.find((b) => b.id === 'bk-0003')!,
+        who: 'Alex',
+        onBooked: () => {},
+        onDone: () => {},
+        onAddDoc: () => {},
+      }),
+    )
+    expect(linkOnlyForm).toContain('No offline confirmation file yet')
+    expect(linkOnlyForm).toContain('Add the confirmation as a document')
+
+    // BookFlow opened on a booked item without an offline file shows the gap and the add-document action.
+    const bookedCardHtml = renderToStaticMarkup(
+      createElement(BookFlow, {
+        trip: t,
+        who: 'Alex',
+        now: Date.parse('2027-03-01T18:00:00Z'),
+        startId: 'bk-0003',
+        actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+        onClose: () => {},
+      }),
+    )
+    expect(bookedCardHtml).toContain('No offline confirmation file yet')
+    expect(bookedCardHtml).toContain('Add the confirmation as a document')
+  })
+})
 
 describe('setting a book-by date on a booking with none', () => {
   const zone = 'America/Los_Angeles'
