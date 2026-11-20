@@ -14,6 +14,10 @@ const shots = [
   ['phone-money-light', { width: 390, height: 844 }, 'light', '2027-03-01T18:00:00Z', '#Money'],
   ['phone-money-dark', { width: 390, height: 844 }, 'dark', '2027-03-01T18:00:00Z', '#Money'],
   ['phone-checklist-light', { width: 390, height: 844 }, 'light', '2027-03-01T18:00:00Z', '#Lists/Checklist'],
+  ['phone-profile-light', { width: 390, height: 844 }, 'light', '2027-03-01T18:00:00Z', '#Plan'],
+  ['phone-profile-dark', { width: 390, height: 844 }, 'dark', '2027-03-01T18:00:00Z', '#Plan'],
+  ['wide-profile-light', { width: 1280, height: 860 }, 'light', '2027-03-01T18:00:00Z', '#Plan'],
+  ['wide-profile-dark', { width: 1280, height: 860 }, 'dark', '2027-03-01T18:00:00Z', '#Plan'],
 ]
 for (const [name, viewport, scheme, now, hash] of shots) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: scheme, timezoneId: 'America/Los_Angeles' })
@@ -21,7 +25,13 @@ for (const [name, viewport, scheme, now, hash] of shots) {
   const page = await ctx.newPage()
   await page.goto(`${base}/?now=${now}${hash}`)
   await page.getByRole('button', { name: 'Alex' }).click()
-  await page.waitForTimeout(2500)
+  if (name.includes('-profile-')) {
+    await page.getByRole('button', { name: 'Profile' }).first().click()
+    await page.getByRole('dialog', { name: 'Profile' }).waitFor()
+    await page.waitForTimeout(800)
+  } else {
+    await page.waitForTimeout(2500)
+  }
   await page.screenshot({ path: `${out}/${name}.png` })
   if (name === 'phone-money-dark') {
     await page.screenshot({ path: `${out}/phone-money-dark-open.png`, fullPage: true })

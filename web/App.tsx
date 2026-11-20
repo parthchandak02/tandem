@@ -514,6 +514,7 @@ export function App() {
           trips={trips}
           who={who}
           synced={doc.fetchedAt}
+          queued={queued}
           onClose={() => setProfile(false)}
           onTrip={(id) => { void setPref('trip', id); setTripId(id) }}
           onSwitch={() => { setProfile(false); void setPref('who', '').then(() => setWho('')) }}
