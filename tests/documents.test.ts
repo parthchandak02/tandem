@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { docHref, docsFor, isImage, isPdf, previewUrl } from '../shared/documents'
-import { trip } from './helpers'
+import { docHref, docsFor, hasOfflineDoc, isImage, isPdf, missingOfflineDocs, previewUrl } from '../shared/documents'
+import { addRow, setCell, trip } from './helpers'
 
 describe('documents', () => {
   it('shows Google Drive and Docs files inside the app', () => {
@@ -25,5 +25,29 @@ describe('documents', () => {
     expect(isImage('/files/sample/boarding.webp')).toBe(true)
     expect(isImage('/files/sample/boarding.heic')).toBe(true)
     expect(isImage('/files/sample/ticket.pdf')).toBe(false)
+  })
+
+  it('flags booked rows with link-only or no docs, and passes booked rows with an uploaded file', () => {
+    // bk-0001: booked + uploaded file -> ok
+    // bk-0003: booked + link only (dc-0001 in sample has Link but no File) -> gap
+    // bk-0004: booked + no docs -> gap
+    // bk-0002: unbooked + no docs -> ignored
+    const t = trip((raw) => {
+      setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE')
+      addRow(raw, 'Documents', {
+        ID: 'dc-file',
+        Title: 'Flight e-ticket PDF',
+        Kind: 'Confirmation',
+        File: '/files/sample/flights.pdf',
+        'File name': 'flights.pdf',
+        'Linked to': 'bk-0001',
+      })
+    })
+    expect(hasOfflineDoc(t, 'bk-0001')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0003')).toBe(false)
+    expect(hasOfflineDoc(t, 'bk-0004')).toBe(false)
+    expect(missingOfflineDocs(t).map((b) => b.id)).toEqual(['bk-0003', 'bk-0004'])
   })
 })

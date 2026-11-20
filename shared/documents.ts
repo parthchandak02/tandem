@@ -31,3 +31,11 @@ export const docsFor = (trip: Trip, ...ids: string[]): TripDocument[] =>
 
 /** Where a document opens: the uploaded copy first, since it works with no signal. */
 export const docHref = (d: TripDocument) => d.file || d.link
+
+/** True when at least one linked document has an uploaded file copy that opens with no signal. */
+export const hasOfflineDoc = (trip: Trip, ...ids: string[]): boolean =>
+  docsFor(trip, ...ids).some((d) => Boolean(d.file))
+
+/** Booked bookings that still lack an uploaded confirmation file (link-only or no document). */
+export const missingOfflineDocs = (trip: Trip) =>
+  trip.bookings.filter((b) => b.booked && !hasOfflineDoc(trip, b.id))

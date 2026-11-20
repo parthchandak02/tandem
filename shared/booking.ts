@@ -2,10 +2,13 @@
 // for the app and for Claude alike.
 
 import { ENUMS } from './format'
+import { hasOfflineDoc, missingOfflineDocs } from './documents'
 import { bookingFlights, flightSearch } from './links'
 import { codesFor, type Code, type Person } from './people'
 import { dayLabel, daysUntil } from './time'
 import type { Booking, Item, Stay, Trip, TripDocument } from './trip'
+
+export { hasOfflineDoc, missingOfflineDocs }
 
 /** A claim lasts this long, so a booking someone walked away from frees itself. */
 export const CLAIM_MS = 3 * 60 * 60_000
