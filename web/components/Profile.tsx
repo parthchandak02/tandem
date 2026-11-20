@@ -4,6 +4,8 @@ import { agoLabel, dayLabel } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
 import type { TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
+import { pushState, type PushState } from '../lib/push'
+import { isStandalone, phoneReadiness } from '../lib/readiness'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
 import { usePeople } from '../lib/people'
@@ -135,17 +137,23 @@ const PROMPTS = [
   'Look at the weather for our trip in Tandem and suggest swaps for any rough days.',
 ]
 
-export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, unit, onUnit, onAlerts }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void; unit: 'F' | 'C'; onUnit: (u: 'F' | 'C') => void; onAlerts: () => void }) {
+export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onSwitch, unit, onUnit, onAlerts }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; queued: number; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void; unit: 'F' | 'C'; onUnit: (u: 'F' | 'C') => void; onAlerts: () => void }) {
   const [map, setMap] = useState<MapState | null>(null)
+  const [push, setPush] = useState<PushState | null>(null)
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
   const [cards, setCards] = useState(cardStyle)
   const [people, savePerson] = usePeople()
-  useEffect(() => void mapState().then(setMap), [])
+  useEffect(() => {
+    void mapState().then(setMap)
+    void pushState().then(setPush)
+  }, [])
   const go = (hash: string) => {
     location.hash = hash
     onClose()
   }
+  const rows = phoneReadiness({ standalone: isStandalone(), synced, now: Date.now(), map, push, queued })
+  const allReady = rows.every((r) => r.status === 'ok')
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] mx-auto w-full max-w-xl rounded-t-sheet bg-card px-4 pt-2.5 md:m-3 md:px-5 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
@@ -156,6 +164,41 @@ export function Profile({ trip, trips, who, synced, onClose, onTrip, onSwitch, u
           </div>
           <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
         </div>
+
+        <section aria-label="Ready for no signal" className={section}>
+          <h3 className={label}>Ready for no signal</h3>
+          {map === null || push === null ? (
+            <div className="shimmer h-11 rounded-xl" />
+          ) : allReady ? (
+            <p className="flex min-h-11 items-center gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
+              Ready for no signal on this phone
+            </p>
+          ) : (
+            <ul className="grid gap-1.5">
+              {rows.map((r) => (
+                <li key={r.key} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {r.status === 'ok' ? (
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
+                    ) : (
+                      <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold leading-snug">{r.label}</p>
+                      <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
+                    </div>
+                  </div>
+                  {r.action && (
+                    <button onClick={() => (r.action === 'map' ? go('Map') : onAlerts())} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+                      {r.actionLabel}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section aria-label="Trips" className={section}>
           <h3 className={label}>Trips</h3>
