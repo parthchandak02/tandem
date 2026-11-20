@@ -167,8 +167,10 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
 
         <section aria-label="Ready for no signal" className={section}>
           <h3 className={label}>Ready for no signal</h3>
-          {allReady ? (
-            <p className="flex items-center gap-2 rounded-xl bg-ok/15 px-3 py-2.5 text-sm font-bold text-ok">
+          {map === null || push === null ? (
+            <div className="shimmer h-11 rounded-xl" />
+          ) : allReady ? (
+            <p className="flex min-h-11 items-center gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
               Ready for no signal on this phone
             </p>
@@ -180,7 +182,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                     {r.status === 'ok' ? (
                       <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
                     ) : (
-                      <span className="mt-0.5 size-5 shrink-0 rounded-full border-2 border-hot" />
+                      <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
                     )}
                     <div className="min-w-0">
                       <p className="text-sm font-bold leading-snug">{r.label}</p>

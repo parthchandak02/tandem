@@ -34,19 +34,21 @@ describe('phoneReadiness', () => {
     expect(row.action).toBeUndefined()
   })
 
-  it('marks trip saved on this phone as fix when not synced yet', () => {
-    const row = phoneReadiness({ ...allReady, synced: null }).find((r) => r.key === 'trip')!
-    expect(row.status).toBe('fix')
-    expect(row.detail).toBe('Not synced yet')
+  it('marks trip saved on this phone as fix when not synced yet or invalid', () => {
+    for (const synced of [null, '', 'not-a-date']) {
+      const row = phoneReadiness({ ...allReady, synced }).find((r) => r.key === 'trip')!
+      expect(row.status).toBe('fix')
+      expect(row.detail).toBe('Not synced yet')
+    }
   })
 
   it('marks offline map saved as fix with the map action when not saved', () => {
-    const row = phoneReadiness({
-      ...allReady,
-      map: { saved: false, persisted: false, bytes: 0, supported: true },
-    }).find((r) => r.key === 'map')!
-    expect(row.status).toBe('fix')
-    expect(row.action).toBe('map')
+    for (const map of [{ saved: false, persisted: false, bytes: 0, supported: true }, null]) {
+      const row = phoneReadiness({ ...allReady, map }).find((r) => r.key === 'map')!
+      expect(row.status).toBe('fix')
+      expect(row.action).toBe('map')
+      expect(row.actionLabel).toBe('Save map')
+    }
   })
 
   it('marks alerts on as fix with the alerts action when notifications are off or blocked', () => {
@@ -54,7 +56,10 @@ describe('phoneReadiness', () => {
       const row = phoneReadiness({ ...allReady, push }).find((r) => r.key === 'alerts')!
       expect(row.status).toBe('fix')
       expect(row.action).toBe('alerts')
+      expect(row.actionLabel).toBe('Alerts')
     }
+    expect(phoneReadiness({ ...allReady, push: 'blocked' }).find((r) => r.key === 'alerts')?.detail).toContain('Settings')
+    expect(phoneReadiness({ ...allReady, push: 'needs-home-screen' }).find((r) => r.key === 'alerts')?.detail).toContain('Home Screen')
   })
 
   it('marks nothing waiting to sync as fix when the outbox has edits waiting', () => {

@@ -30,11 +30,21 @@ export const isStandalone = (): boolean =>
     (navigator as { standalone?: boolean }).standalone === true)
 
 export function phoneReadiness(input: ReadinessInput): ReadyRow[] {
+  const tripSaved = !!input.synced && Number.isFinite(Date.parse(input.synced))
   const mapSaved = !!input.map?.saved
   const mapDetail = mapSaved
     ? `Saved, ${Math.max(1, Math.round((input.map?.bytes ?? 0) / 1_000_000))} MB`
-    : 'Not saved yet. You still get towns and main roads.'
+    : 'Towns and main roads only'
   const alertsOk = input.push === 'on'
+  const alertsDetail = alertsOk
+    ? 'Notifications on'
+    : input.push === 'blocked'
+      ? 'Blocked in phone Settings'
+      : input.push === 'needs-home-screen'
+        ? 'Add to Home Screen first'
+        : input.push === 'unsupported'
+          ? 'Not available in this browser'
+          : 'Off on this phone'
   return [
     {
       key: 'home',
@@ -44,9 +54,9 @@ export function phoneReadiness(input: ReadinessInput): ReadyRow[] {
     },
     {
       key: 'trip',
-      label: input.synced ? 'Trip saved on this phone' : 'Trip not saved yet',
-      detail: agoLabel(input.synced, input.now),
-      status: input.synced ? 'ok' : 'fix',
+      label: tripSaved ? 'Trip saved on this phone' : 'Trip not saved yet',
+      detail: tripSaved ? agoLabel(input.synced, input.now) : 'Not synced yet',
+      status: tripSaved ? 'ok' : 'fix',
     },
     {
       key: 'map',
@@ -58,7 +68,7 @@ export function phoneReadiness(input: ReadinessInput): ReadyRow[] {
     {
       key: 'alerts',
       label: alertsOk ? 'Alerts on' : 'Turn on alerts',
-      detail: alertsOk ? 'Notifications on for this phone' : 'Reminders on this phone',
+      detail: alertsDetail,
       status: alertsOk ? 'ok' : 'fix',
       ...(alertsOk ? {} : { action: 'alerts' as const, actionLabel: 'Alerts' }),
     },
