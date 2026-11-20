@@ -36,6 +36,7 @@ export const docHref = (d: TripDocument) => d.file || d.link
  *  booking's confirmation is often linked to its item or stay rather than the booking itself. */
 const withBookedRows = (trip: Trip, ids: string[]): string[] => [
   ...ids,
+  ...trip.bookings.filter((b) => ids.includes(b.id)).flatMap((b) => b.itemIds),
   ...[...trip.items, ...trip.stays, ...trip.flights].filter((r) => r.bookingId && ids.includes(r.bookingId)).map((r) => r.id),
 ]
 

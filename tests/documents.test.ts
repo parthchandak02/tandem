@@ -52,17 +52,29 @@ describe('documents', () => {
   })
 
   it('counts a file linked only to the booking\'s item or stay', () => {
-    // it-0001 belongs to bk-0001, st-0003 belongs to bk-0004
+    // it-0001 -> bk-0001 via item.bookingId only; it-0007 -> bk-0005 via booking.itemIds only; st-0003 -> bk-0004 via stay.bookingId
+    // bk-0002 (it-0005) and bk-0003 (st-0001) only get link-only docs on their item/stay, plus files on unrelated it-0003 and st-0002
     const t = trip((raw) => {
+      setCell(raw, 'Bookings', 'bk-0001', 'Item IDs', '')
       setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0002', 'Booked', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
       setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE')
-      addRow(raw, 'Documents', { ID: 'dc-item', Title: 'E-ticket', Kind: 'Confirmation', File: '/files/sample/ticket.pdf', 'Linked to': 'it-0001' })
-      addRow(raw, 'Documents', { ID: 'dc-stay', Title: 'Stay PDF', Kind: 'Confirmation', File: '/files/sample/stay.pdf', 'Linked to': 'st-0003' })
+      setCell(raw, 'Bookings', 'bk-0005', 'Item IDs', 'it-0007')
+      setCell(raw, 'Bookings', 'bk-0005', 'Booked', 'TRUE')
+      addRow(raw, 'Documents', { ID: 'dc-item1', Title: 'E-ticket', Kind: 'Confirmation', File: '/files/sample/ticket.pdf', 'Linked to': 'it-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-item2', Title: 'Rail pass PDF', Kind: 'Confirmation', File: '/files/sample/rail.pdf', 'Linked to': 'it-0007' })
+      addRow(raw, 'Documents', { ID: 'dc-stay1', Title: 'Stay PDF', Kind: 'Confirmation', File: '/files/sample/stay.pdf', 'Linked to': 'st-0003' })
+      addRow(raw, 'Documents', { ID: 'dc-link1', Title: 'Tea link', Kind: 'Confirmation', Link: 'https://example.com/tea', 'Linked to': 'it-0005' })
+      addRow(raw, 'Documents', { ID: 'dc-link2', Title: 'Hotel link', Kind: 'Confirmation', Link: 'https://example.com/hotel', 'Linked to': 'st-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-other1', Title: 'Other item PDF', Kind: 'Confirmation', File: '/files/sample/other-item.pdf', 'Linked to': 'it-0003' })
+      addRow(raw, 'Documents', { ID: 'dc-other2', Title: 'Other stay PDF', Kind: 'Confirmation', File: '/files/sample/other-stay.pdf', 'Linked to': 'st-0002' })
     })
     expect(hasOfflineDoc(t, 'bk-0001')).toBe(true)
     expect(hasOfflineDoc(t, 'bk-0004')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0005')).toBe(true)
+    expect(hasOfflineDoc(t, 'bk-0002')).toBe(false)
     expect(hasOfflineDoc(t, 'bk-0003')).toBe(false)
-    expect(missingOfflineDocs(t).map((b) => b.id)).not.toContain('bk-0001')
-    expect(missingOfflineDocs(t).map((b) => b.id)).not.toContain('bk-0004')
+    expect(missingOfflineDocs(t).map((b) => b.id)).toEqual(['bk-0002', 'bk-0003'])
   })
 })
