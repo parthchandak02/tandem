@@ -157,3 +157,9 @@ export function bookedCells(who: string, form: BookedForm): Record<string, strin
   return cells
 }
 
+
+/** The Book by cell for a date picked on a phone: an ISO day, or '' to clear the deadline. */
+export function bookByValue(input: string): string {
+  const day = input.trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(`${day}T00:00:00Z`)) ? day : ''
+}

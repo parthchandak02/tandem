@@ -1,11 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS, hasOfflineDoc, missingOfflineDocs } from '../shared/booking'
+import { allAlerts } from '../shared/alerts'
+import { bookByValue, bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS, deadlineTag, hasOfflineDoc, missingOfflineDocs } from '../shared/booking'
 import { overlay } from '../shared/changes'
 import { blankPerson } from '../shared/people'
 import { parseTrip } from '../shared/trip'
-import { BookFlow, MarkBookedForm } from '../web/components/BookFlow'
+import { BookFlow, DueLine, MarkBookedForm } from '../web/components/BookFlow'
 import { addRow, doc, setCell, trip } from './helpers'
 
 describe('the booking queue', () => {
@@ -281,7 +282,7 @@ describe('Mark booked form cells and pre-fill', () => {
         who: 'Alex',
         now: Date.parse('2027-03-01T18:00:00Z'),
         startId: 'bk-0003',
-        actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+        actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onDoc: () => {}, onAddDoc: () => {} },
         onClose: () => {},
       }),
     )
@@ -290,3 +291,41 @@ describe('Mark booked form cells and pre-fill', () => {
   })
 })
 
+describe('setting a book-by date on a booking with none', () => {
+  const zone = 'America/Los_Angeles'
+  const now = Date.parse('2027-03-01T18:00:00Z')
+  const withBookBy = (value: string) => trip((raw) => setCell(raw, 'Bookings', 'bk-0005', 'Book by', value))
+
+  it('keeps only a real ISO day, and an empty value clears it', () => {
+    expect(bookByValue(' 2027-03-05 ')).toBe('2027-03-05')
+    expect(bookByValue('')).toBe('')
+    expect(bookByValue('5 March')).toBe('')
+    expect(bookByValue('2027-13-45')).toBe('')
+  })
+
+  it('with no date the booking sorts last, has no tag and never alerts', () => {
+    const t = withBookBy(bookByValue(''))
+    const rail = t.bookings.find((b) => b.id === 'bk-0005')!
+    expect(bookingQueue(t).at(-1)?.id).toBe('bk-0005')
+    expect(deadlineTag(rail, '2027-03-01', now)).toBeNull()
+    expect(allAlerts(t, { now, zone }).some((a) => a.body.includes('Rail passes'))).toBe(false)
+  })
+
+  it('once a date is saved it sorts, tags and alerts like any other booking', () => {
+    const t = withBookBy(bookByValue('2027-03-05'))
+    const rail = t.bookings.find((b) => b.id === 'bk-0005')!
+    expect(bookingQueue(t).map((b) => b.id).indexOf('bk-0005')).toBeLessThan(bookingQueue(t).map((b) => b.id).indexOf('bk-0002'))
+    expect(deadlineTag(rail, '2027-03-01', now)).toEqual({ text: 'Fri', tone: 'soon' })
+    const today = allAlerts(t, { now, zone }).find((a) => a.key === 'book:2027-03-05:0')
+    expect(today?.body).toBe('Rail passes')
+  })
+
+  it('offers Set date on the due line only while the booking is not booked', () => {
+    const rail = { ...withBookBy('').bookings.find((b) => b.id === 'bk-0005')! }
+    const line = (b: typeof rail) => renderToStaticMarkup(createElement(DueLine, { booking: b, today: '2027-03-01', onBookBy: () => {} }))
+    expect(line(rail)).toContain('No deadline')
+    expect(line(rail)).toContain('Set date')
+    expect(line(rail)).toContain('data-edit')
+    expect(line({ ...rail, booked: true })).not.toContain('Set date')
+  })
+})

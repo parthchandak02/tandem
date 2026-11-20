@@ -19,6 +19,8 @@ export interface BookActions {
   onBooked: (b: Booking, cells: Record<string, string>) => void
   /** Puts a booked row back to not booked, for a slip of the finger or a cancelled booking. */
   onUnbook: (b: Booking) => void
+  /** Sets the book-by date, or clears it with ''. */
+  onBookBy: (b: Booking, date: string) => void
   onDoc: (d: TripDocument) => void
   onAddDoc: (bookingId: string) => void
 }
@@ -83,12 +85,38 @@ export function MarkBookedForm({
   )
 }
 
+/** The due line, and a tap on it to set, change or clear the book-by date. */
+export function DueLine({ booking, today, onBookBy }: { booking: Booking; today: string; onBookBy: BookActions['onBookBy'] }) {
+  const [open, setOpen] = useState(false)
+  const when = due(booking, today)
+  const tone = when.urgent ? 'text-hot' : 'text-muted'
+  if (booking.booked) return <p className={`text-sm font-bold ${tone}`}>{when.text}</p>
+  const save = (date: string) => {
+    onBookBy(booking, date)
+    setOpen(false)
+  }
+  return (
+    <>
+      <button data-edit onClick={() => setOpen(!open)} aria-expanded={open} className={`press -mx-1 flex min-h-11 items-center gap-1.5 px-1 text-sm font-bold ${tone}`}>
+        {when.text}
+        {booking.bookBy ? <Icon name="plan" size={15} /> : <span className="rounded-full border-2 border-teal px-2 py-0.5 text-teal">Set date</span>}
+      </button>
+      {open && (
+        <form aria-label="Set book-by date" className="enter mt-1 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(String(new FormData(e.currentTarget).get('bookBy') ?? '')) }}>
+          <input name="bookBy" type="date" aria-label="Book by" defaultValue={booking.bookBy} autoFocus className={`${field} min-w-0 flex-1`} />
+          <button className={`${btn} min-h-11 bg-teal text-sm text-on-teal`}>Save</button>
+          {booking.bookBy && <button type="button" onClick={() => save('')} className={`${btn} min-h-11 border-2 border-line text-sm`}>Clear</button>}
+        </form>
+      )}
+    </>
+  )
+}
+
 /** The details for one booking, and the two ways to book it: yourself, or with Claude. */
 function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; booking: Booking; who: string; now: number; actions: BookActions; onDone: () => void }) {
   const [people] = usePeople()
   const today = localDate(now, trip.timeZone)
   const ctx = bookingContext(trip, booking, people, today)
-  const when = due(booking, today)
   const other = claimedBy(booking, now)
   const mine = other === who
   const [copied, setCopied] = useState('')
@@ -103,7 +131,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
   return (
     <article aria-label={booking.what} className="grid gap-2.5">
       <div className="ticket rounded-card bg-card px-4 py-3">
-        <p className={`text-sm font-bold ${when.urgent ? 'text-hot' : 'text-muted'}`}>{when.text}</p>
+        <DueLine booking={booking} today={today} onBookBy={actions.onBookBy} />
         <h3 className="mt-0.5 text-[22px] leading-tight font-extrabold tracking-tight">{booking.what}</h3>
         <p className="mt-1 font-medium text-muted">{[booking.forWhen, booking.costTotal ? null : 'No price yet'].filter(Boolean).join(', ')}{booking.costTotal ? <>{booking.forWhen ? ', about ' : 'About '}<Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : null}</p>
         {other && !mine && <p className="mt-2 rounded-xl bg-sun/25 px-3 py-2 text-sm font-bold">{other} is booking this now</p>}
@@ -174,7 +202,8 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
 export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: Trip; who: string; now: number; startId?: string; actions: BookActions; onClose: () => void }) {
   const queue = bookingQueue(trip)
   const [skipped, setSkipped] = useState<string[]>([])
-  const [currentId, setCurrentId] = useState(startId ?? null)
+  // Pinned, so changing the book-by date re-sorts the queue without jumping to another card.
+  const [currentId, setCurrentId] = useState<string | null>(startId ?? queue[0]?.id ?? null)
   const [stamp, setStamp] = useState<{ id: string; what: string } | null>(null)
   const rest = queue.filter((b) => !skipped.includes(b.id))
   const current = trip.bookings.find((b) => b.id === currentId) ?? rest[0] ?? queue[0]
