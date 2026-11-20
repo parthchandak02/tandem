@@ -23,7 +23,7 @@ import { db } from '../lib/db'
 import { BookingTag } from '../components/BookingTag'
 import { Progress } from '../components/Progress'
 import { Choice, dayOptions } from '../components/Choice'
-import { docsFor } from '../../shared/documents'
+import { docsFor, hasOfflineDoc } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
 
@@ -68,9 +68,21 @@ const CHIP_ICON: Record<Category, string> = { Visas: 'passport', Flights: 'plane
 
 const daysWord = (n: number) => `${n} night${n === 1 ? '' : 's'}`
 
+function BookedBadge({ trip, booking }: { trip: Trip; booking: Booking }) {
+  const hasFile = hasOfflineDoc(trip, booking.id)
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+      <span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>
+      {booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}
+      {booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}
+      {!hasFile && <span className="inline-flex h-6 items-center gap-1 rounded-full bg-hot/12 px-2.5 text-[12px] text-hot"><Icon name="offline" size={13} />No offline file</span>}
+    </p>
+  )
+}
+
 function StayStatus({ trip, stay }: { trip: Trip; stay: Stay }) {
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
-  if (booking?.booked) return <p className="flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
+  if (booking?.booked) return <BookedBadge trip={trip} booking={booking} />
   return <p><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span></p>
 }
 
@@ -85,6 +97,7 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
   const total = stayCost(stay)
   const liked = stay.votes.includes(who)
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
+  const hasFile = booking ? hasOfflineDoc(trip, booking.id) : true
   const leg = optionLegs(trip).find((l) => l.stayId === stay.id)
   const drive = leg && lines[leg.key]
   return (
@@ -100,6 +113,7 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
       </>}
       actions={<>
         {isPlan && booking && !booking.booked && <button data-edit onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
+        {isPlan && booking?.booked && !hasFile && <button data-edit onClick={() => actions.onAddDoc(booking.id)} className={`${small} border-teal text-teal`}><Icon name="upload" size={16} />Add confirmation file</button>}
         {isPlan && booking?.booked && <button data-edit onClick={() => actions.onBooked(booking)} className={small}><Icon name="undo" size={16} />Undo booking</button>}
         {canChoose && <button data-edit onClick={() => actions.onChoose(stay)} className={primary}><Icon name="check" size={17} />Choose</button>}
         {!VIEW && <IconButton icon="heart" label={liked ? `Unlike ${stay.place}` : `Like ${stay.place}`} pressed={liked} onClick={() => actions.onLike(stay)} />}
@@ -142,6 +156,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
   const [people] = usePeople()
   const codes = codesFor(people, booking.what)
   const docs = docsFor(trip, booking.id)
+  const hasFile = hasOfflineDoc(trip, booking.id)
   const tag = deadlineTag(booking, today, now)
   const view = bookingView(trip, booking)
   const legs = bookingFlights(trip, booking.id)
@@ -157,7 +172,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
     <OptionCard
       tripId={trip.id} rowId={booking.id} name={booking.what} kind={view.kind} link={booking.link} research={view.research} rating={view.rating} why={view.why}
       status={booking.booked
-        ? <p className="flex flex-wrap items-center gap-2 text-sm font-bold"><span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>{booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}{booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}</p>
+        ? <BookedBadge trip={trip} booking={booking} />
         : <p className="flex flex-wrap items-center gap-2"><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span><BookingTag tag={tag} /></p>}
       chips={<>
         {booking.costTotal ? <Chip label="Cost"><Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></Chip> : null}
@@ -166,6 +181,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
       </>}
       actions={<>
         {!booking.booked && <button data-edit onClick={() => actions.onBookFlow(booking.id)} className={primary}><Icon name="ticket" size={17} />Book</button>}
+        {booking.booked && !hasFile && <button data-edit onClick={() => actions.onAddDoc(booking.id)} className={`${small} border-teal text-teal`}><Icon name="upload" size={16} />Add confirmation file</button>}
         <button data-edit onClick={mark} aria-pressed={booking.booked} aria-label={booking.booked ? undefined : `Mark booked: ${booking.what}`} className={`${small} ${booking.booked ? '' : 'border-ok text-ok'}`}><Icon name={booking.booked ? 'undo' : 'check'} size={16} />{booking.booked ? 'Undo booking' : 'Mark booked'}</button>
         <IconButton icon="chevron" label={open ? 'Hide details' : 'Details'} expanded={open} onClick={() => setOpen(!open)} />
       </>}
@@ -189,6 +205,9 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
           </label>
           {search && <FlightLinks search={search} />}
           <DocLinks docs={docs} onOpen={actions.onDoc} />
+          {booking.booked && !hasFile && (
+            <p className="text-[13px] font-semibold text-hot">{docs.length ? 'Only a web link is attached. Upload a PDF or photo for no signal.' : 'No offline confirmation file yet. Upload a PDF or photo for no signal.'}</p>
+          )}
           <button data-edit onClick={() => actions.onAddDoc(booking.id)} className="press min-h-11 justify-self-start text-sm font-bold text-teal">Add a document</button>
           {codes.map(({ person, code }) => (
             <p key={code.id} className="rounded-xl bg-paper px-3 py-2 text-sm"><span className="font-semibold text-muted">{code.label}{people.length > 1 ? `, ${person}'s` : ''}: </span><span className="font-mono font-bold select-text">{code.code}</span>{code.notes ? <span className="text-muted">. {code.notes}</span> : null}</p>
