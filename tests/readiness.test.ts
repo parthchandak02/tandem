@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { phoneReadiness, type ReadinessInput } from '../web/lib/readiness'
+
+const now = Date.parse('2027-01-10T12:00:00Z')
+
+const allReady: ReadinessInput = {
+  standalone: true,
+  synced: '2027-01-10T11:45:00Z',
+  now,
+  map: { saved: true, persisted: true, bytes: 180_000_000, supported: true },
+  push: 'on',
+  queued: 0,
+}
+
+describe('phoneReadiness', () => {
+  it('marks every row ok when the phone is fully ready', () => {
+    const rows = phoneReadiness(allReady)
+    expect(rows.map((r) => [r.key, r.status])).toEqual([
+      ['home', 'ok'],
+      ['trip', 'ok'],
+      ['map', 'ok'],
+      ['alerts', 'ok'],
+      ['outbox', 'ok'],
+    ])
+    expect(rows.find((r) => r.key === 'trip')?.detail).toBe('Synced 15 min ago')
+    expect(rows.find((r) => r.key === 'map')?.detail).toBe('Saved, 180 MB')
+    expect(rows.every((r) => r.action === undefined)).toBe(true)
+  })
+
+  it('marks added to Home Screen as fix with an explanation and no action button when not standalone', () => {
+    const row = phoneReadiness({ ...allReady, standalone: false }).find((r) => r.key === 'home')!
+    expect(row.status).toBe('fix')
+    expect(row.detail).toContain('Add to Home Screen')
+    expect(row.action).toBeUndefined()
+  })
+
+  it('marks trip saved on this phone as fix when not synced yet', () => {
+    const row = phoneReadiness({ ...allReady, synced: null }).find((r) => r.key === 'trip')!
+    expect(row.status).toBe('fix')
+    expect(row.detail).toBe('Not synced yet')
+  })
+
+  it('marks offline map saved as fix with the map action when not saved', () => {
+    const row = phoneReadiness({
+      ...allReady,
+      map: { saved: false, persisted: false, bytes: 0, supported: true },
+    }).find((r) => r.key === 'map')!
+    expect(row.status).toBe('fix')
+    expect(row.action).toBe('map')
+  })
+
+  it('marks alerts on as fix with the alerts action when notifications are off or blocked', () => {
+    for (const push of ['off', 'blocked', 'needs-home-screen', 'unsupported', null] as const) {
+      const row = phoneReadiness({ ...allReady, push }).find((r) => r.key === 'alerts')!
+      expect(row.status).toBe('fix')
+      expect(row.action).toBe('alerts')
+    }
+  })
+
+  it('marks nothing waiting to sync as fix when the outbox has edits waiting', () => {
+    const row = phoneReadiness({ ...allReady, queued: 3 }).find((r) => r.key === 'outbox')!
+    expect(row.status).toBe('fix')
+    expect(row.label).toBe('3 waiting to sync')
+  })
+})
