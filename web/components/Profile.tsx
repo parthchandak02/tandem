@@ -11,6 +11,7 @@ import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/pre
 import { usePeople } from '../lib/people'
 import { blankPerson, DEFAULT_WEAR, type Person } from '../../shared/people'
 import { Icon } from './Icon'
+import { tripEvents, tripIcs } from '../../shared/ics'
 
 declare const __BUILT__: string
 
@@ -130,6 +131,28 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
   )
 }
 
+/** Booked flights, stays and plans into the phone's own calendar. Built here from the saved trip, so it works with no signal. */
+function Calendar({ trip }: { trip: Trip }) {
+  const [saved, setSaved] = useState('')
+  const save = () => {
+    const url = URL.createObjectURL(new Blob([tripIcs(trip, Date.now())], { type: 'text/calendar' }))
+    const a = Object.assign(document.createElement('a'), { href: url, download: `${trip.name.replace(/[^\w ]+/g, '').trim() || 'Trip'}.ics` })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const n = tripEvents(trip).length
+    setSaved(`Saved ${n} event${n === 1 ? '' : 's'}. Open the file to add them.`)
+  }
+  return (
+    <section aria-label="Calendar" className={section}>
+      <h3 className={label}>Calendar</h3>
+      <button onClick={save} className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+        <Icon name="calendar" size={18} />Add to calendar
+      </button>
+      <p role="status" className="mt-2 text-sm text-muted">{saved || 'Booked flights, stays and plans. No codes or costs.'}</p>
+    </section>
+  )
+}
+
 const PROMPTS = [
   'What needs my attention in Tandem this week?',
   'Book the next thing in Tandem with me, using Claude in Chrome. Stop before paying.',
@@ -214,6 +237,8 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
           </ul>
           <p className="mt-2 text-sm text-muted">To start a new trip, ask Claude to plan it in Tandem.</p>
         </section>
+
+        <Calendar trip={trip} />
 
         <TravelDetails person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
         <Clothes person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />

@@ -168,7 +168,7 @@ MVP is everything we need on the NZ trip; it must be field-tested by 10 Jan 2027
 | MCP server for Claude | v1 | Should | See How Claude works with the app |
 | Read-only share link | Later | Could | For family following along |
 | Trip journal and photos after the trip | Later | Could | Turns the trip into a log |
-| Calendar export (.ics) | Later | Could | Each item as an event |
+| Calendar export (.ics) | v1 | Could | Profile, Add to calendar: booked flights, stays and plans, built on the phone |
 
 ## Screens and UX
 
