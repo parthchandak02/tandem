@@ -34,10 +34,13 @@ describe('the booking queue', () => {
 
 describe('what it takes to book one', () => {
   it('gathers plans, documents and codes, and warns while a visa is pending', () => {
-    const t = trip((raw) => addRow(raw, 'Checklist', { ID: 'ck-0009', Category: 'Documents', Task: 'Japan visa for Sam', Done: 'FALSE' }))
+    const t = trip((raw) => {
+      addRow(raw, 'Checklist', { ID: 'ck-0009', Category: 'Documents', Task: 'Japan visa for Sam', Done: 'FALSE' })
+      addRow(raw, 'Documents', { ID: 'dc-stay', Title: 'Hotel voucher PDF', Kind: 'Confirmation', File: '/files/sample/hotel.pdf', 'Linked to': 'st-0001' })
+    })
     const sam = { ...blankPerson('Sam'), codes: [{ id: 'c1', label: 'Hotel Kyoto rewards', code: 'HK9', notes: '' }] }
     const ctx = bookingContext(t, t.bookings.find((b) => b.id === 'bk-0003')!, [sam], '2027-03-02')
-    expect(ctx.documents.map((d) => d.id)).toEqual(['dc-0001'])
+    expect(ctx.documents.map((d) => d.id)).toEqual(['dc-0001', 'dc-stay'])
     expect(ctx.codes.map((c) => c.code.code)).toEqual(['HK9'])
     expect(ctx.cautions).toEqual(['Not done yet: Japan visa for Sam. Choose a refundable rate until it is.', 'Past its book-by date by 1 day: check it\'s still available.'])
   })

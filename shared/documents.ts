@@ -25,13 +25,6 @@ export function previewUrl(link: string): string | null {
 export const isImage = (path: string) => /\.(jpe?g|png|webp|gif|heic)$/i.test(path)
 export const isPdf = (path: string) => /\.pdf$/i.test(path)
 
-/** The documents that belong to a booking, item, stay or task. */
-export const docsFor = (trip: Trip, ...ids: string[]): TripDocument[] =>
-  trip.documents.filter((d) => d.linkedTo.some((x) => ids.includes(x)))
-
-/** Where a document opens: the uploaded copy first, since it works with no signal. */
-export const docHref = (d: TripDocument) => d.file || d.link
-
 /** The ids plus the items, stays and flights that belong to any of them as a booking, since a
  *  booking's confirmation is often linked to its item or stay rather than the booking itself. */
 const withBookedRows = (trip: Trip, ids: string[]): string[] => [
@@ -40,10 +33,20 @@ const withBookedRows = (trip: Trip, ids: string[]): string[] => [
   ...[...trip.items, ...trip.stays, ...trip.flights].filter((r) => r.bookingId && ids.includes(r.bookingId)).map((r) => r.id),
 ]
 
+/** The documents that belong to a booking, item, stay or task.
+ *  For a booking id this also includes documents linked to its items, stays and flights. */
+export const docsFor = (trip: Trip, ...ids: string[]): TripDocument[] => {
+  const all = withBookedRows(trip, ids)
+  return trip.documents.filter((d) => d.linkedTo.some((x) => all.includes(x)))
+}
+
+/** Where a document opens: the uploaded copy first, since it works with no signal. */
+export const docHref = (d: TripDocument) => d.file || d.link
+
 /** True when at least one linked document has an uploaded file copy that opens with no signal.
  *  For a booking id this also counts files linked to its items, stays and flights. */
 export const hasOfflineDoc = (trip: Trip, ...ids: string[]): boolean =>
-  docsFor(trip, ...withBookedRows(trip, ids)).some((d) => Boolean(d.file))
+  docsFor(trip, ...ids).some((d) => Boolean(d.file))
 
 /** Booked bookings that still lack an uploaded confirmation file (link-only or no document). */
 export const missingOfflineDocs = (trip: Trip) =>

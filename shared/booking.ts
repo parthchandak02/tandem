@@ -2,7 +2,7 @@
 // for the app and for Claude alike.
 
 import { ENUMS } from './format'
-import { hasOfflineDoc, missingOfflineDocs } from './documents'
+import { docsFor, hasOfflineDoc, missingOfflineDocs } from './documents'
 import { bookingFlights, flightSearch } from './links'
 import { codesFor, type Code, type Person } from './people'
 import { dayLabel, daysUntil } from './time'
@@ -55,7 +55,7 @@ export function pendingFirst(trip: Trip): string[] {
 export function bookingContext(trip: Trip, b: Booking, people: Person[], today: string): BookingContext {
   const items = trip.items.filter((i) => b.itemIds.includes(i.id) || i.bookingId === b.id)
   const stays = trip.stays.filter((s) => s.bookingId === b.id)
-  const documents = trip.documents.filter((d) => d.linkedTo.includes(b.id))
+  const documents = docsFor(trip, b.id)
   const cautions: string[] = []
   const first = pendingFirst(trip)
   if (first.length && !/visa/i.test(b.what)) cautions.push(`Not done yet: ${first[0]}. Choose a refundable rate until it is.`)

@@ -11,9 +11,20 @@ describe('documents', () => {
     expect(previewUrl('not a link')).toBeNull()
   })
 
-  it('finds the documents linked to a booking', () => {
+  it('finds the documents linked to a booking, including ones linked to its item, stay or flight', () => {
     expect(docsFor(trip(), 'bk-0003').map((d) => d.title)).toEqual(['Hotel Kyoto confirmation'])
     expect(docsFor(trip(), 'bk-0001')).toEqual([])
+    const t = trip((raw) => {
+      setCell(raw, 'Bookings', 'bk-0001', 'Item IDs', '')
+      setCell(raw, 'Bookings', 'bk-0005', 'Item IDs', 'it-0007')
+      addRow(raw, 'Documents', { ID: 'dc-item1', Title: 'E-ticket', Kind: 'Confirmation', File: '/files/sample/ticket.pdf', 'Linked to': 'it-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-item2', Title: 'Rail pass PDF', Kind: 'Confirmation', File: '/files/sample/rail.pdf', 'Linked to': 'it-0007' })
+      addRow(raw, 'Documents', { ID: 'dc-stay1', Title: 'Stay PDF', Kind: 'Confirmation', File: '/files/sample/stay.pdf', 'Linked to': 'st-0003' })
+      addRow(raw, 'Documents', { ID: 'dc-flight1', Title: 'Boarding pass', Kind: 'Confirmation', File: '/files/sample/boarding.pdf', 'Linked to': 'fl-0001' })
+    })
+    expect(docsFor(t, 'bk-0001').map((d) => d.id)).toEqual(['dc-item1', 'dc-flight1'])
+    expect(docsFor(t, 'bk-0004').map((d) => d.id)).toEqual(['dc-stay1'])
+    expect(docsFor(t, 'bk-0005').map((d) => d.id)).toEqual(['dc-item2'])
   })
 
   it('opens the uploaded copy first, and knows photos from PDFs', () => {
