@@ -1,6 +1,7 @@
 // Travellers' standing details: read from the server, kept on the phone for when there's no signal.
 import { useEffect, useState } from 'react'
 import type { Person } from '../../shared/people'
+import { browserStorage } from './storage'
 import { VIEW } from './view'
 
 const KEY = 'people'
@@ -8,7 +9,7 @@ const KEY = 'people'
 const cached = (): Person[] => {
   if (VIEW) return []
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Person[]
+    return JSON.parse(browserStorage()?.getItem(KEY) ?? '[]') as Person[]
   } catch {
     return []
   }
@@ -22,7 +23,7 @@ export function usePeople(): [Person[], (p: Person) => Promise<string | null>] {
       .then((r) => (r.ok ? (r.json() as Promise<Person[]>) : null))
       .then((list) => {
         if (!list) return
-        localStorage.setItem(KEY, JSON.stringify(list))
+        browserStorage()?.setItem(KEY, JSON.stringify(list))
         setPeople(list)
       })
       .catch(() => {})
@@ -35,7 +36,7 @@ export function usePeople(): [Person[], (p: Person) => Promise<string | null>] {
       if (!res.ok) return 'Could not save. Try again.'
       const saved = (await res.json()) as Person
       const next = [...people.filter((x) => x.name !== saved.name), saved]
-      localStorage.setItem(KEY, JSON.stringify(next))
+      browserStorage()?.setItem(KEY, JSON.stringify(next))
       setPeople(next)
       return null
     } catch {

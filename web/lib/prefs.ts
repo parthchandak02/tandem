@@ -1,6 +1,8 @@
 // Small choices kept on this device. They live in localStorage because the map reads them before
 // anything else has loaded.
 
+import { browserStorage } from './storage'
+
 export type Basemap = 'map' | 'aerial' | 'topo'
 export interface MapView {
   lng: number
@@ -11,19 +13,19 @@ export interface MapView {
 
 const read = <T>(key: string, fallback: T): T => {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = browserStorage()?.getItem(key) ?? null
     return raw === null ? fallback : (JSON.parse(raw) as T)
   } catch {
     return fallback
   }
 }
-const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+const write = (key: string, value: unknown) => browserStorage()?.setItem(key, JSON.stringify(value))
 
 /** On unless someone turns it off in the profile. */
 export const rememberMap = () => read('rememberMap', true)
 export const setRememberMap = (on: boolean) => {
   write('rememberMap', on)
-  if (!on) localStorage.removeItem('mapView')
+  if (!on) browserStorage()?.removeItem('mapView')
 }
 export const savedView = (): MapView | null => (rememberMap() ? read<MapView | null>('mapView', null) : null)
 export const saveView = (view: MapView) => rememberMap() && write('mapView', view)
@@ -63,7 +65,7 @@ export function rememberSearch(query: string) {
     // A full or blocked storage only loses the history.
   }
 }
-export const clearSearches = () => localStorage.removeItem('recentSearches')
+export const clearSearches = () => browserStorage()?.removeItem('recentSearches')
 
 /** How the Plan tab draws a day: expanded spaces plans by the clock, compact is the plain list. */
 export type CardStyle = 'expanded' | 'compact'
