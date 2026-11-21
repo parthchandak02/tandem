@@ -167,7 +167,14 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
     }
   })
   api.get('/google-photo', async (c) => {
-    const res = await services.google?.media(c.req.query('name') ?? '').catch(() => null)
+    const name = c.req.query('name') ?? ''
+    let res: Response | null | undefined = null
+    try {
+      res = await services.google?.media(name)
+    } catch (e) {
+      // Keep the 404 for the phone; name the photo so a timeout or network fail shows up in the Mac mini log.
+      console.error('google-photos', 'media', name, e instanceof Error ? e.message : String(e))
+    }
     if (!res) return c.json({ error: 'not found' }, 404)
     return new Response(res.body, { headers: { 'Content-Type': res.headers.get('content-type') ?? 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } })
   })
