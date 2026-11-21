@@ -1,6 +1,6 @@
 # Agent notes
 
-Design rules, screen checks, and deploy rules live in CLAUDE.md. The sample seed and database backup are below.
+Design rules, screen checks, and deploy rules live in CLAUDE.md. The sample seed, database backup, trip import, app icons, browser e2e, and deploy script are below.
 
 ## Dependencies
 
@@ -251,3 +251,41 @@ sh scripts/e2e.sh cards
 ```
 
 A good run prints `PASS` lines from the test and exits zero. A busy default port fails fast with a message that the port is in use.
+
+## Deploy
+
+`scripts/deploy.sh` runs the unit tests, copies current bundle assets aside for phones with older tabs open, rebuilds the app, restarts the background service, and waits for the health check. Use it to ship a change to the live server (CLAUDE.md forbids deploying during the trip window unless Parth taps it).
+
+### Purpose
+
+The script finds the Node binary that runs the live `tandem-server` service (`systemctl` on the Linux VPS, `PlistBuddy` on macOS `launchd`, or `/usr/local/bin/node` as fallback), puts its folder first on `PATH`, and verifies Node is 22.5 or newer. It runs `npm test`, copies existing `dist/assets/*` files into `data/old-builds/assets/` without overwriting so open phone tabs can still load chunks from the build they started with (`server/main.ts` and `server/view.ts` fall back to `data/old-builds/assets`), runs `npm run build` (`tsc --noEmit && vite build`), deletes files in `data/old-builds/assets` older than 30 days, restarts `tandem-server` (`sudo systemctl restart tandem-server` on Linux, `$HOME/bin/mac-services/restart com.parth.tandem-server` on macOS), and polls `127.0.0.1:8793/api/health` up to 10 times at 1 second intervals. When the server answers, it prints ` live` after the health response and exits zero. If Node is older than 22.5 it prints `Tandem needs Node 22.5 or newer` and exits non-zero; if the server does not answer within 10 tries it prints `server did not come back` and exits non-zero.
+
+### Entrypoint
+
+From the repo root:
+
+```
+sh scripts/deploy.sh
+```
+
+`npm run deploy` runs the same command:
+
+```
+npm run deploy
+```
+
+### Folders and port
+
+- `dist/assets` holds the freshly built client bundles from `vite build`.
+- `data/old-builds/assets` keeps bundle files from the last 30 days of builds for already-open tabs.
+- `127.0.0.1:8793/api/health` is the local health endpoint checked after restarting `tandem-server`.
+
+### How to test
+
+`tests/deploy.test.ts` checks that AGENTS.md names the entrypoints, old-build asset folder, service name, and health check URL, and that `scripts/deploy.sh` runs `npm test`, preserves `dist/assets` into `data/old-builds/assets`, runs `npm run build`, restarts `tandem-server`, and checks `127.0.0.1:8793/api/health` in order.
+
+```
+npx vitest run tests/deploy.test.ts
+```
+
+`npm test` includes that file. Do not run `sh scripts/deploy.sh` as a test because it restarts the live `tandem-server` service.
