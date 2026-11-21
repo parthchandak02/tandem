@@ -2,6 +2,10 @@
 
 Design rules, screen checks, and deploy rules live in CLAUDE.md. The sample seed and database backup are below.
 
+## Dependencies
+
+New dependency versions must be at least 7 days old (enforced by `min-release-age=7` in `.npmrc`); for a security fix that needs a newer release, install an explicit version with `--min-release-age-exclude=<pkg>` (or `--min-release-age=0`).
+
 ## Sample seed
 
 Local runs, `npm run dev`, and `scripts/e2e.sh` need a trip in SQLite. `scripts/seed.ts` loads the fake sample trip from `sample/sample-trip.ts` into `tandem.sqlite`. It replaces only the trip id `sample` and leaves every other trip alone.
