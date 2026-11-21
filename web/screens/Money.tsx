@@ -10,6 +10,7 @@ import { fmt, money } from '../../shared/money'
 import { byDay, byGroup, costLines, summarise, type Bucket, type CostLine } from '../../shared/spend'
 import { localDate } from '../../shared/time'
 import { Choice } from '../components/Choice'
+import { browserStorage } from '../lib/storage'
 
 export type NewExpense = Record<string, string>
 
@@ -95,7 +96,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
   const even = settle(trip)
   const expenses = [...trip.expenses].reverse()
   const people = Math.max(trip.travellers.length, 1)
-  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) ?? 'group')
+  const [view, setView] = useState(() => browserStorage()?.getItem(VIEW_KEY) ?? 'group')
   const [showUnpriced, setShowUnpriced] = useState(false)
   const buckets = view === 'day' ? byDay(trip, lines) : byGroup(lines)
   return (
@@ -131,7 +132,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-hand px-1 text-teal">Where it goes</h2>
-          <div className="w-56"><Choice label="Show by" hideLabel value={view} onChange={(v) => { setView(v); localStorage.setItem(VIEW_KEY, v) }} options={[{ value: 'group', label: 'By group' }, { value: 'day', label: 'By day' }]} /></div>
+          <div className="w-56"><Choice label="Show by" hideLabel value={view} onChange={(v) => { setView(v); browserStorage()?.setItem(VIEW_KEY, v) }} options={[{ value: 'group', label: 'By group' }, { value: 'day', label: 'By day' }]} /></div>
         </div>
         <ul aria-label="Where it goes" className="shadow-card -mt-2 rounded-card bg-card">
           {buckets.map((b) => <Row key={`${view}-${b.key}`} bucket={b} people={people} usd={usd} view={view} onOpen={onOpen} />)}

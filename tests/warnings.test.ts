@@ -1,6 +1,10 @@
 import fs from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import path from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 import config from '../vite.config'
+import { trip } from './helpers'
 
 describe('node sqlite warning', () => {
   it('loads the database modules without the Node 22 experimental warning', async () => {
@@ -118,5 +122,83 @@ describe('build and test warnings', () => {
     expect(poll).toBeGreaterThan(like)
     expect(poll).toBeLessThan(votes)
     expect(text.slice(like, votes)).not.toMatch(/waitForTimeout\(500\)\s*\n\s*d = await doc\(\)/)
+  })
+})
+
+describe('node localStorage warning', () => {
+  it('renders SSR views and reads client preferences without the Node localStorage warning', async () => {
+    const heard: string[] = []
+    const on = (warning: Error) => heard.push(warning.message)
+    process.on('warning', on)
+    try {
+      const { BookFlow } = await import('../web/components/BookFlow')
+      const { Money } = await import('../web/screens/Money')
+      const { getTheme } = await import('../web/lib/theme')
+      const { cardStyle, recentSearches } = await import('../web/lib/prefs')
+      const t = trip()
+      const now = Date.parse('2027-03-01T18:00:00Z')
+      renderToStaticMarkup(
+        createElement(BookFlow, {
+          trip: t,
+          who: 'Alex',
+          now,
+          actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+          onClose: () => {},
+        }),
+      )
+      renderToStaticMarkup(
+        createElement(Money, {
+          trip: t,
+          now,
+          onLog: () => {},
+          onDelete: () => {},
+          onOpen: () => {},
+        }),
+      )
+      expect(getTheme()).toBe('auto')
+      expect(cardStyle()).toBe('compact')
+      expect(recentSearches()).toEqual([])
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(heard.filter((message) => message.includes('localStorage'))).toEqual([])
+    } finally {
+      process.off('warning', on)
+    }
+  })
+
+  it('returns null on the server or when storage is blocked, and returns window.localStorage in the browser', async () => {
+    const { browserStorage } = await import('../web/lib/storage')
+    expect(browserStorage()).toBeNull()
+
+    const fake = { getItem: () => null } as unknown as Storage
+    vi.stubGlobal('window', { localStorage: fake })
+    try {
+      expect(browserStorage()).toBe(fake)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    vi.stubGlobal('window', {
+      get localStorage() {
+        throw new Error('blocked')
+      },
+    })
+    try {
+      expect(browserStorage()).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps localStorage access behind web/lib/storage.ts', () => {
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const full = path.join(dir, e.name)
+        return e.isDirectory() ? walk(full) : /\.(ts|tsx)$/.test(e.name) ? [full] : []
+      })
+    for (const file of walk('web')) {
+      if (file === path.join('web', 'lib', 'storage.ts')) continue
+      const text = fs.readFileSync(file, 'utf8')
+      expect(text, file).not.toMatch(/\blocalStorage\./)
+    }
   })
 })
