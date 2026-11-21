@@ -276,6 +276,17 @@ describe('/trips/:id/google-photos/:rowId and /google-photo', () => {
 
     expect((await api.request('/google-photo?name=bad')).status).toBe(404)
 
+    media.mockRejectedValueOnce(new Error('timeout'))
+    const mediaSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const failed = await api.request('/google-photo?name=places%2Fp1%2Fphotos%2Fph1')
+      expect(failed.status).toBe(404)
+      expect(await failed.json()).toEqual({ error: 'not found' })
+      expect(mediaSpy).toHaveBeenCalledWith('google-photos', 'media', 'places/p1/photos/ph1', 'timeout')
+    } finally {
+      mediaSpy.mockRestore()
+    }
+
     const disabledApi = createApi(store, undefined, { google: { enabled: false } as GooglePhotos })
     expect(await (await disabledApi.request('/trips/sample/google-photos/st-0001')).json()).toEqual({ photos: [] })
   })
