@@ -21,6 +21,8 @@ export interface BookActions {
   onUnbook: (b: Booking) => void
   /** Sets the book-by date, or clears it with ''. */
   onBookBy: (b: Booking, date: string) => void
+  /** Marks an unneeded booking deleted, with Undo. */
+  onRemove: (b: Booking) => void
   onDoc: (d: TripDocument) => void
   onAddDoc: (bookingId: string) => void
 }
@@ -190,7 +192,10 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
           </div>
         </div>
       ) : !saving ? (
-        <button onClick={() => setSaving(true)} className={`${btn} border-2 border-teal text-teal`}><Icon name="check" size={18} />I booked it</button>
+        <div className="grid gap-1">
+          <button onClick={() => setSaving(true)} className={`${btn} border-2 border-teal text-teal`}><Icon name="check" size={18} />I booked it</button>
+          <button type="button" data-edit onClick={() => actions.onRemove(booking)} className="press min-h-11 w-full text-sm font-semibold text-muted">Not needed, remove</button>
+        </div>
       ) : (
         <MarkBookedForm trip={trip} booking={booking} who={who} onBooked={actions.onBooked} onDone={onDone} onAddDoc={actions.onAddDoc} />
       )}

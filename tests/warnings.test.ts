@@ -142,7 +142,7 @@ describe('node localStorage warning', () => {
           trip: t,
           who: 'Alex',
           now,
-          actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+          actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onRemove: () => {}, onDoc: () => {}, onAddDoc: () => {} },
           onClose: () => {},
         }),
       )
