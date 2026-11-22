@@ -4,6 +4,7 @@ import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/
 import type { Row } from '../../shared/doc'
 import type { DataTab } from '../../shared/format'
 import type { Lines } from '../../shared/map'
+import type { ReadinessRowSummary, ReadinessSummary } from '../../shared/readiness'
 import { db, getPref, setPref, type StoredDoc } from './db'
 
 export type NetState = 'online' | 'offline' | 'password'
@@ -184,4 +185,19 @@ export function startSync(tripId: string): () => void {
     window.removeEventListener('offline', off)
     document.removeEventListener('visibilitychange', tick)
   }
+}
+
+export async function getReadiness(): Promise<Record<string, ReadinessSummary> | null> {
+  if (VIEW) return null
+  const res = await call('/api/readiness')
+  return res?.ok ? ((await res.json()) as Record<string, ReadinessSummary>) : null
+}
+
+export async function postReadiness(who: string, rows: ReadinessRowSummary[], at = new Date().toISOString()): Promise<void> {
+  if (VIEW || !who) return
+  await call('/api/readiness', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'X-Tandem-Who': who },
+    body: JSON.stringify({ at, rows }),
+  })
 }

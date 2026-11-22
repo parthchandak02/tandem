@@ -1,13 +1,16 @@
 // Whether this phone is ready to work with no signal: Home Screen app, saved trip copy,
 // saved offline map, booking files saved, notifications on, and an empty outbox.
 import { agoLabel } from '../../shared/time'
+import type { ReadyKey, ReadinessRowSummary, ReadinessSummary } from '../../shared/readiness'
 import type { MapState } from './offlineMap'
 import type { PushState } from './push'
+
+export type { ReadyKey, ReadinessRowSummary, ReadinessSummary }
 
 export type ReadyAction = 'map' | 'files' | 'alerts'
 
 export interface ReadyRow {
-  key: 'home' | 'trip' | 'map' | 'files' | 'alerts' | 'outbox'
+  key: ReadyKey
   label: string
   detail: string
   status: 'ok' | 'fix'
@@ -96,4 +99,38 @@ export function phoneReadiness(input: ReadinessInput): ReadyRow[] {
       status: input.queued === 0 ? 'ok' : 'fix',
     },
   ]
+}
+
+const STALE_MS = 3 * 86_400_000
+
+const FIX_LABELS: Record<ReadyKey, string> = {
+  home: 'Add to Home Screen',
+  trip: 'Trip not saved yet',
+  map: 'Save the offline map',
+  files: 'Save files',
+  alerts: 'Turn on alerts',
+  outbox: 'Edits waiting to sync',
+}
+
+export interface OtherPhoneStatus {
+  state: 'ready' | 'fix' | 'missing'
+  line: string
+  checked: string
+  fixes: { key: ReadyKey; label: string; detail: string }[]
+}
+
+/** Summarises another traveller's phone readiness for Profile: ready, N to fix, or Not seen yet. */
+export function otherPhoneReadiness(name: string, summary: ReadinessSummary | null | undefined, now: number): OtherPhoneStatus {
+  const at = summary?.at ? Date.parse(summary.at) : NaN
+  if (!summary || !Number.isFinite(at) || now - at > STALE_MS) {
+    return { state: 'missing', line: `${name}'s phone: Not seen yet`, checked: '', fixes: [] }
+  }
+  const checked = `checked ${agoLabel(summary.at, now).replace(/^Synced /, '')}`
+  const fixes = summary.rows
+    .filter((r) => r.status === 'fix')
+    .map((r) => ({ key: r.key, label: r.label || FIX_LABELS[r.key] || r.key, detail: r.detail }))
+  if (fixes.length === 0) {
+    return { state: 'ready', line: `${name}'s phone: ready`, checked, fixes: [] }
+  }
+  return { state: 'fix', line: `${name}'s phone: ${fixes.length} to fix`, checked, fixes }
 }
