@@ -383,6 +383,74 @@ describe('offline editing and flush', () => {
     expect(mem.outbox.size).toBe(1)
   })
 
+  it('keeps applied edits in the local doc when post-flush refresh fails, preventing revert and false conflicts', async () => {
+    const sync = await import('../web/lib/sync')
+    await sync.refresh('sample')
+    const initialLastSync = mem.prefs.get('lastSync')
+    const stored = mem.docs.get('sample')!
+    const initialVersion = stored.version
+
+    const waitOffline = goOffline()
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:00')
+    await waitOffline(1)
+
+    // POST /changes succeeds, but the follow-up GET /trips/sample fails with 500.
+    vi.stubGlobal('fetch', apiFetch(api, (url, init) => {
+      if (url === '/api/trips/sample' && (!init?.method || init.method === 'GET')) {
+        return new Response('unavailable', { status: 500 })
+      }
+      return undefined
+    }))
+    await sync.flush('sample')
+
+    expect(store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:00')
+    expect(mem.outbox.size).toBe(0)
+    expect(mem.prefs.get('lastSync')).toBe(initialLastSync)
+    expect(mem.docs.get('sample')!.version).toBe(initialVersion)
+    expect(mem.docs.get('sample')!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:00')
+
+    // A follow-up edit before a successful refresh uses 14:00 as its base, not stale 13:00.
+    const waitOffline2 = goOffline()
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:30')
+    await waitOffline2(1)
+    expect([...mem.outbox.values()][0]).toMatchObject({ oldValue: '14:00', newValue: '14:30' })
+
+    // POST /changes succeeds, then connection drops before GET /trips/sample finishes.
+    vi.stubGlobal('fetch', apiFetch(api, (url, init) => {
+      if (url === '/api/trips/sample' && (!init?.method || init.method === 'GET')) {
+        throw new TypeError('offline')
+      }
+      return undefined
+    }))
+    await sync.flush('sample')
+
+    expect(store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
+    expect(mem.outbox.size).toBe(0)
+    expect(mem.conflicts.size).toBe(0)
+    expect(mem.docs.get('sample')!.version).toBe(initialVersion)
+    expect(mem.docs.get('sample')!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
+
+    // Another person updates the server before our phone can refresh again.
+    const curNotes = store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Notes ?? ''
+    store.applyChanges('sample', 'Sam', [
+      { op: 'set', id: 'srv-2', tripId: 'sample', tab: 'Itinerary', rowId: 'it-0005', column: 'Notes', oldValue: curNotes, newValue: 'Arrive early', at: AT },
+    ])
+
+    // Once back online, re-flushing fetches the newer server version cleanly with zero conflicts.
+    await new Promise((r) => setTimeout(r, 5))
+    vi.stubGlobal('fetch', apiFetch(api))
+    await sync.flush('sample')
+
+    expect(mem.conflicts.size).toBe(0)
+    expect(mem.outbox.size).toBe(0)
+    const serverDoc = store.getDoc('sample', AT)!
+    const localDoc = mem.docs.get('sample')!
+    expect(localDoc.version).toBe(serverDoc.version)
+    expect(localDoc.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
+    expect(localDoc.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Notes).toBe('Arrive early')
+    expect(mem.prefs.get('lastSync')).not.toBe(initialLastSync)
+  })
+
   it('records conflicts, removes conflicted items from outbox, refreshes doc, and applies non-conflicting edits', async () => {
     const sync = await import('../web/lib/sync')
     await sync.refresh('sample')

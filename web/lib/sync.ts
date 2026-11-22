@@ -71,17 +71,19 @@ export async function listTrips(): Promise<TripChoice[]> {
   return JSON.parse((await getPref('trips')) ?? '[]') as TripChoice[]
 }
 
-export async function refresh(tripId: string): Promise<void> {
+export async function refresh(tripId: string): Promise<boolean> {
   const stored = await db.docs.get(tripId)
   const res = await call(`/api/trips/${tripId}`, {
     headers: stored ? { 'If-None-Match': `"${stored.version}"` } : {},
   })
-  if (!res) return
+  if (!res) return false
   const at = new Date().toISOString()
   if (res.status === 304 && stored) await db.docs.put({ ...stored, fetchedAt: at })
   else if (res.ok) await db.docs.put((await res.json()) as StoredDoc)
+  else return false
   await setPref('lastSync', at)
   await refreshLines(tripId)
+  return true
 }
 
 /** Road shapes for the map. A failure just leaves the last ones in place. */
@@ -123,10 +125,22 @@ export async function flush(tripId: string): Promise<void> {
           }
         }
       })
-      // Sent edits leave the queue only once the fresh copy has them, so the phone is never
-      // briefly behind and a quick follow-up edit, like Undo, knows what it is changing.
-      await refresh(tripId)
-      await db.outbox.bulkDelete(results.map((r) => r.id))
+      // Sent edits leave the queue only once the local copy has them, so the phone is never
+      // behind and a quick follow-up edit, like Undo, knows what it is changing.
+      if (await refresh(tripId)) {
+        await db.outbox.bulkDelete(results.map((r) => r.id))
+      } else {
+        const appliedIds = new Set(results.filter((r) => r.status === 'applied').map((r) => r.id))
+        const applied = changes.filter((c) => appliedIds.has(c.id))
+        await db.transaction('rw', db.docs, db.outbox, async () => {
+          const current = await db.docs.get(tripId)
+          if (!current) return
+          if (applied.length) {
+            await db.docs.put({ ...overlay(current, applied), version: current.version, fetchedAt: current.fetchedAt })
+          }
+          await db.outbox.bulkDelete(results.map((r) => r.id))
+        })
+      }
     } else {
       await refresh(tripId)
     }
