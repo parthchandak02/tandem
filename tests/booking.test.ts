@@ -285,7 +285,7 @@ describe('Mark booked form cells and pre-fill', () => {
         who: 'Alex',
         now: Date.parse('2027-03-01T18:00:00Z'),
         startId: 'bk-0003',
-        actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+        actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onRemove: () => {}, onDoc: () => {}, onAddDoc: () => {} },
         onClose: () => {},
       }),
     )
@@ -332,3 +332,48 @@ describe('setting a book-by date on a booking with none', () => {
     expect(line({ ...rail, booked: true })).not.toContain('Set date')
   })
 })
+
+describe('removing an unneeded booking', () => {
+  it('offers "Not needed, remove" only while the booking is not booked', () => {
+    const t = trip()
+    const html = (startId: string, tr = t) =>
+      renderToStaticMarkup(
+        createElement(BookFlow, {
+          trip: tr,
+          who: 'Alex',
+          now: Date.parse('2027-03-01T18:00:00Z'),
+          startId,
+          actions: { onClaim: () => {}, onBooked: () => {}, onUnbook: () => {}, onBookBy: () => {}, onRemove: () => {}, onDoc: () => {}, onAddDoc: () => {} },
+          onClose: () => {},
+        }),
+      )
+
+    const unbooked = html('bk-0005')
+    expect(unbooked).toContain('Not needed, remove')
+    expect(unbooked).toMatch(/<button[^>]*data-edit[^>]*>Not needed, remove<\/button>/)
+
+    const bookedTrip = trip((raw) => setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE'))
+    const booked = html('bk-0003', bookedTrip)
+    expect(booked).not.toContain('Not needed, remove')
+  })
+
+  it('drops a deleted booking from the queue into deleted without touching linked plans or stays, and restores it', () => {
+    const deleted = trip((raw) => setCell(raw, 'Bookings', 'bk-0002', 'Deleted', 'TRUE'))
+    expect(deleted.bookings.some((b) => b.id === 'bk-0002')).toBe(false)
+    expect(bookingQueue(deleted).some((b) => b.id === 'bk-0002')).toBe(false)
+    expect(deleted.deleted).toContainEqual({ tab: 'Bookings', id: 'bk-0002', label: 'Tea ceremony', from: 'Bookings' })
+    expect(deleted.items.some((i) => i.id === 'it-0005' && i.bookingId === 'bk-0002')).toBe(true)
+
+    const stayDeleted = trip((raw) => setCell(raw, 'Bookings', 'bk-0003', 'Deleted', 'TRUE'))
+    expect(stayDeleted.stays.some((s) => s.id === 'st-0001' && s.bookingId === 'bk-0003')).toBe(true)
+
+    const restored = trip((raw) => {
+      setCell(raw, 'Bookings', 'bk-0002', 'Deleted', 'TRUE')
+      setCell(raw, 'Bookings', 'bk-0002', 'Deleted', '')
+    })
+    expect(restored.bookings.some((b) => b.id === 'bk-0002')).toBe(true)
+    expect(bookingQueue(restored).some((b) => b.id === 'bk-0002')).toBe(true)
+    expect(restored.deleted.some((d) => d.id === 'bk-0002')).toBe(false)
+  })
+})
+

@@ -115,6 +115,43 @@ check('it moves on to the next one', (await flow.locator('article h3').textConte
 check('and says it was booked', await flow.getByText(/Booked Return flights/).isVisible())
 await flow.getByRole('button', { name: 'Close' }).click()
 
+// Removing an unneeded booking closes the sheet, offers Undo, drops it from Book next, and Restore brings it back.
+const railCard = page.getByRole('article', { name: 'Rail passes' })
+await railCard.getByRole('button', { name: 'Book', exact: true }).click()
+await flow.waitFor()
+await flow.getByRole('button', { name: 'Not needed, remove' }).click()
+await flow.waitFor({ state: 'hidden' })
+const toast = page.getByRole('status').filter({ hasText: 'Deleted Rail passes' })
+check('removing a booking closes the sheet and shows the Undo toast', !(await flow.isVisible()) && await toast.isVisible())
+await toast.getByRole('button', { name: 'Undo' }).click()
+await page.waitForTimeout(800)
+check('tapping Undo brings the booking back', await railCard.isVisible())
+await railCard.getByRole('button', { name: 'Book', exact: true }).click()
+await flow.waitFor()
+await flow.getByRole('button', { name: 'Not needed, remove' }).click()
+await flow.waitFor({ state: 'hidden' })
+let removedRow = await row('Bookings', 'bk-0005')
+for (let i = 0; i < 20 && removedRow.Deleted !== 'TRUE'; i++) {
+  await page.waitForTimeout(200)
+  removedRow = await row('Bookings', 'bk-0005')
+}
+check('removing saves Deleted=TRUE and drops the booking from the list and left-to-book count', removedRow.Deleted === 'TRUE' && !(await railCard.isVisible()) && await page.getByRole('group', { name: '1 of 4 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 3' }).isVisible())
+await page.getByRole('button', { name: /Book next, one at a time/ }).click()
+await flow.waitFor()
+check('removed booking is gone from Book next and its count', await flow.getByText('1 of 4 booked, 3 to go').isVisible())
+await flow.getByRole('button', { name: 'Close' }).click()
+await page.getByRole('link', { name: /^Deleted/ }).click()
+const deletedRow = page.locator('[data-row="bk-0005"]')
+check('removed booking appears under Lists, Deleted', await deletedRow.isVisible())
+await deletedRow.getByRole('button', { name: 'Restore' }).click()
+let restoredRow = await row('Bookings', 'bk-0005')
+for (let i = 0; i < 20 && restoredRow.Deleted === 'TRUE'; i++) {
+  await page.waitForTimeout(200)
+  restoredRow = await row('Bookings', 'bk-0005')
+}
+await page.getByRole('link', { name: /^To book/ }).click()
+check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await railCard.isVisible() && await page.getByRole('group', { name: '1 of 5 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
+
 // Stays say whether they're booked, and book from right there.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Stays`)
 await page.waitForTimeout(600)
