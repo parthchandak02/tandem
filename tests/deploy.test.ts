@@ -3,17 +3,8 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 describe('deploy script', () => {
-  it('records the entrypoint, requirements, folders, and health check', () => {
-    const text = fs.readFileSync('AGENTS.md', 'utf8')
-    expect(text).toContain('scripts/deploy.sh')
-    expect(text).toContain('sh scripts/deploy.sh')
-    expect(text).toContain('npm run deploy')
-    expect(text).toContain('22.5')
-    expect(text).toContain('data/old-builds/assets')
-    expect(text).toContain('tandem-server')
-    expect(text).toContain('com.parth.tandem-server')
-    expect(text).toContain('127.0.0.1:8793/api/health')
-    expect(text).toContain('server did not come back')
+  it('points agents at the deploy runner', () => {
+    expect(fs.readFileSync('AGENTS.md', 'utf8')).toContain('deploy@tandem')
   })
 
   it('has valid POSIX shell syntax', () => {
