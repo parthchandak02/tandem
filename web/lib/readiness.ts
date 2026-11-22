@@ -1,13 +1,13 @@
 // Whether this phone is ready to work with no signal: Home Screen app, saved trip copy,
-// saved offline map, notifications on, and an empty outbox.
+// saved offline map, booking files saved, notifications on, and an empty outbox.
 import { agoLabel } from '../../shared/time'
 import type { MapState } from './offlineMap'
 import type { PushState } from './push'
 
-export type ReadyAction = 'map' | 'alerts'
+export type ReadyAction = 'map' | 'files' | 'alerts'
 
 export interface ReadyRow {
-  key: 'home' | 'trip' | 'map' | 'alerts' | 'outbox'
+  key: 'home' | 'trip' | 'map' | 'files' | 'alerts' | 'outbox'
   label: string
   detail: string
   status: 'ok' | 'fix'
@@ -22,6 +22,9 @@ export interface ReadinessInput {
   map: MapState | null
   push: PushState | null
   queued: number
+  /** Uploaded document files on the trip, and how many of them are in this phone's cache. */
+  files: number
+  filesSaved: number
 }
 
 export const isStandalone = (): boolean =>
@@ -65,6 +68,20 @@ export function phoneReadiness(input: ReadinessInput): ReadyRow[] {
       status: mapSaved ? 'ok' : 'fix',
       ...(mapSaved ? {} : { action: 'map' as const, actionLabel: 'Save map' }),
     },
+    ...(input.files > 0
+      ? [
+          input.filesSaved >= input.files
+            ? { key: 'files' as const, label: 'Files saved on this phone', detail: `${input.files} of ${input.files}`, status: 'ok' as const }
+            : {
+                key: 'files' as const,
+                label: 'Save files',
+                detail: `${input.filesSaved} of ${input.files} saved`,
+                status: 'fix' as const,
+                action: 'files' as const,
+                actionLabel: 'Save files',
+              },
+        ]
+      : []),
     {
       key: 'alerts',
       label: alertsOk ? 'Alerts on' : 'Turn on alerts',

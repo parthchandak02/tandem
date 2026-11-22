@@ -153,6 +153,38 @@ function Calendar({ trip }: { trip: Trip }) {
   )
 }
 
+/** Uploaded booking files, and how many this phone has in its cache. Save fetches the rest while there's signal. */
+function useSavedFiles(trip: Trip) {
+  const files = [...new Set((trip.documents ?? []).map((d) => d.file).filter(Boolean))]
+  const key = files.join('|')
+  const [saved, setSaved] = useState<number | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const has = async (f: string) => !!(await caches.match(f).catch(() => undefined))
+  const count = async () => ('caches' in window ? (await Promise.all(files.map(has))).filter(Boolean).length : 0)
+  useEffect(() => {
+    void count().then(setSaved)
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    if (!navigator.onLine || !('caches' in window)) return setNote('Connect to save files')
+    setBusy(true)
+    setNote('Saving files...')
+    await Promise.all(
+      files.map(async (f) => {
+        if (await has(f)) return
+        const res = await fetch(f, { credentials: 'same-origin' }).catch(() => null)
+        // The service worker usually keeps a copy; this makes sure it's there before recounting.
+        if (res?.ok && !(await has(f))) await caches.open('documents').then((c) => c.put(f, res)).catch(() => {})
+      }),
+    )
+    const n = await count()
+    setSaved(n)
+    setBusy(false)
+    setNote(n >= files.length ? `${n} file${n === 1 ? '' : 's'} saved on this phone` : `Saved ${n} of ${files.length}. Try again with better signal`)
+  }
+  return { total: files.length, saved, note, busy, save }
+}
+
 const PROMPTS = [
   'What needs my attention in Tandem this week?',
   'Book the next thing in Tandem with me, using Claude in Chrome. Stop before paying.',
@@ -167,6 +199,17 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const [remember, setRemember] = useState(rememberMap)
   const [cards, setCards] = useState(cardStyle)
   const [people, savePerson] = usePeople()
+  const [online, setOnline] = useState(navigator.onLine)
+  const files = useSavedFiles(trip)
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', on)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', on)
+    }
+  }, [])
   useEffect(() => {
     void mapState().then(setMap)
     void pushState().then(setPush)
@@ -175,7 +218,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
     location.hash = hash
     onClose()
   }
-  const rows = phoneReadiness({ standalone: isStandalone(), synced, now: Date.now(), map, push, queued })
+  const rows = phoneReadiness({ standalone: isStandalone(), synced, now: Date.now(), map, push, queued, files: files.total, filesSaved: files.saved ?? 0 })
   const allReady = rows.every((r) => r.status === 'ok')
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
@@ -190,7 +233,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
 
         <section aria-label="Ready for no signal" className={section}>
           <h3 className={label}>Ready for no signal</h3>
-          {map === null || push === null ? (
+          {map === null || push === null || files.saved === null ? (
             <div className="shimmer h-11 rounded-xl" />
           ) : allReady ? (
             <p className="flex min-h-11 items-center gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
@@ -212,7 +255,11 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                       <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
                     </div>
                   </div>
-                  {r.action && (
+                  {r.action === 'files' ? (
+                    <button data-edit onClick={() => void files.save()} disabled={!online || files.busy} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal disabled:opacity-50">
+                      {r.actionLabel}
+                    </button>
+                  ) : r.action && (
                     <button onClick={() => (r.action === 'map' ? go('Map') : onAlerts())} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
                       {r.actionLabel}
                     </button>
@@ -220,6 +267,9 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                 </li>
               ))}
             </ul>
+          )}
+          {files.total > 0 && (files.note || (!online && (files.saved ?? 0) < files.total)) && (
+            <p role="status" className="mt-2 text-sm text-muted">{online ? files.note : 'Connect to save files'}</p>
           )}
         </section>
 
