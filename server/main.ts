@@ -32,7 +32,7 @@ const vapid = process.env.TANDEM_VAPID_PUBLIC && process.env.TANDEM_VAPID_PRIVAT
 const push = new PushService(store, weather, vapid)
 const filesDir = path.join(dataDir, 'files')
 const google = new GooglePhotos(store, process.env.TANDEM_GOOGLE_PLACES_KEY)
-app.route('/api', createApi(store, lines, { weather, push, vapidPublic: vapid?.publicKey, filesDir, google, logosDir: path.join(dataDir, 'photos', 'logos') }))
+app.route('/api', createApi(store, lines, { weather, push, vapidPublic: vapid?.publicKey, filesDir, google, logosDir: path.join(dataDir, 'photos', 'logos'), readinessFile: path.join(dataDir, 'readiness.json') }))
 // Everything is private: the password gate sits behind Cloudflare, so anything the edge may
 // cache would be served to people without the password. The phone keeps its own offline copy.
 app.use('*', async (c, next) => {
