@@ -10,6 +10,8 @@ const allReady: ReadinessInput = {
   map: { saved: true, persisted: true, bytes: 180_000_000, supported: true },
   push: 'on',
   queued: 0,
+  files: 0,
+  filesSaved: 0,
 }
 
 describe('phoneReadiness', () => {
@@ -66,5 +68,20 @@ describe('phoneReadiness', () => {
     const row = phoneReadiness({ ...allReady, queued: 3 }).find((r) => r.key === 'outbox')!
     expect(row.status).toBe('fix')
     expect(row.label).toBe('3 waiting to sync')
+  })
+
+  it('shows no files row when the trip has no uploaded files', () => {
+    expect(phoneReadiness(allReady).some((r) => r.key === 'files')).toBe(false)
+  })
+
+  it('marks files saved on this phone as ok when every file is cached', () => {
+    const row = phoneReadiness({ ...allReady, files: 12, filesSaved: 12 }).find((r) => r.key === 'files')!
+    expect(row).toMatchObject({ label: 'Files saved on this phone', detail: '12 of 12', status: 'ok' })
+    expect(row.action).toBeUndefined()
+  })
+
+  it('marks files as fix with the save files action when some are not cached', () => {
+    const row = phoneReadiness({ ...allReady, files: 12, filesSaved: 9 }).find((r) => r.key === 'files')!
+    expect(row).toMatchObject({ label: 'Save files', detail: '9 of 12 saved', status: 'fix', action: 'files', actionLabel: 'Save files' })
   })
 })

@@ -157,6 +157,23 @@ check('the upload is saved and linked to its booking', !!tea && /^\/files\/sampl
 check('the uploaded file is served', (await fetch(`${base}${tea.File}`)).ok)
 await page.screenshot({ path: `${out}/docs.png` })
 
+// Profile shows whether each uploaded file is saved on this phone, and saves the rest in one tap.
+await page.evaluate(() => caches.delete('documents'))
+await page.getByRole('button', { name: 'Profile' }).first().click()
+const ready = page.getByRole('dialog', { name: 'Profile' }).getByRole('region', { name: 'Ready for no signal' })
+await ready.getByText('0 of 1 saved').waitFor()
+await ctx.setOffline(true)
+await ready.getByText('Connect to save files').waitFor()
+check('offline, Save files is off and says to connect', await ready.getByRole('button', { name: 'Save files' }).isDisabled())
+await ctx.setOffline(false)
+await page.waitForTimeout(500)
+await page.screenshot({ path: `${out}/profile-files-before.png` })
+await ready.getByRole('button', { name: 'Save files' }).click()
+await ready.getByText('Files saved on this phone').waitFor()
+check('Save files saves the file and says so', await ready.getByRole('status').getByText('1 file saved on this phone').isVisible() && await ready.getByText('1 of 1').isVisible())
+await page.screenshot({ path: `${out}/profile-files-after.png` })
+await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
+
 // Money lists every cost, and each one opens what it pays for.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Money`)
 await page.waitForTimeout(800)
