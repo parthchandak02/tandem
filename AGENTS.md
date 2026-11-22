@@ -251,3 +251,48 @@ sh scripts/e2e.sh cards
 ```
 
 A good run prints `PASS` lines from the test and exits zero. A busy default port fails fast with a message that the port is in use.
+
+## Deploy
+
+`scripts/deploy.sh` runs the unit tests, builds the client UI, restarts the live server service behind the tunnel, and waits for `/api/health` to answer. Run it only on the host that serves Tandem (not in CI or a throwaway worktree). Before deploying a screen change, run `sh scripts/e2e.sh view` and the screen checks listed in `CLAUDE.md`.
+
+### Purpose
+
+The script changes directory to the repo root, resolves the Node binary used by the system service (via `PlistBuddy` on macOS from `/Library/LaunchDaemons/com.parth.tandem-server.plist` or `~/Library/LaunchAgents/com.parth.tandem-server.plist`, or via `systemctl show` for `tandem-server` falling back to `/usr/local/bin/node` on Linux), puts that binary's directory on `PATH`, and verifies Node is `22.5` or newer. It runs `npm test` and exits immediately on any failure. Before building, it copies current files from `dist/assets/` into `data/old-builds/assets/` (`cp -pn`) so phones still open on an earlier build keep working (`server/main.ts` and `server/view.ts` fall back to `data/old-builds`). It then runs `npm run build`, deletes `data/old-builds/assets/` files older than 30 days, restarts the service (`sudo systemctl restart tandem-server` on Linux or `$HOME/bin/mac-services/restart com.parth.tandem-server` on macOS), and polls `127.0.0.1:8793/api/health` once per second for up to 10 seconds. A good run prints the health response followed by `live` and exits zero; if the server does not come back, it prints `server did not come back` and exits non-zero.
+
+### Entrypoint
+
+From the repo root:
+
+```
+sh scripts/deploy.sh
+```
+
+`npm run deploy` runs the same command (`package.json` defines `"deploy": "sh scripts/deploy.sh"`).
+
+Requires Node `22.5` or newer, `curl`, and permission to restart `tandem-server` (via `sudo systemctl` on Linux or `launchd` on macOS).
+
+### Folders
+
+- `dist/` receives the new production build from `npm run build`.
+- `data/old-builds/assets/` keeps the previous 30 days of files from `dist/assets/` for tabs already open on phones.
+
+### How to test
+
+`tests/deploy.test.ts` checks that `AGENTS.md` records the entrypoint, Node version requirement, old-builds folder, service names, and health check, that `scripts/deploy.sh` passes `sh -n` syntax validation, and that the script keeps its test, asset-preservation, build, restart, and health-check steps in order without restarting a live service.
+
+```
+npx vitest run tests/deploy.test.ts
+```
+
+`npm test` includes that file.
+
+To verify syntax, tests, and the production build safely without restarting the host service:
+
+```
+sh -n scripts/deploy.sh
+npm test
+npm run build
+```
+
+A good check exits zero on all three commands. Do not run `sh scripts/deploy.sh` in a worktree or CI, because it writes `dist/` and `data/old-builds/assets/` and restarts the host's `tandem-server` service.
