@@ -445,6 +445,10 @@ export function App() {
       change(value ? `${b.what}: book by ${dayLabel(value)}` : `${b.what}: no deadline`, [{ tab: 'Bookings', rowId: b.id, column: 'Book by', value }])
     },
     onBooked: (b, cells) => change(`Booked ${b.what}`, Object.entries(cells).map(([column, value]) => ({ tab: 'Bookings' as const, rowId: b.id, column, value }))),
+    onRemove: (b) => {
+      setBookFlow(null)
+      remove('Bookings', b.id, b.what)
+    },
     onDoc: setDocOpen,
     onAddDoc: (bookingId) => setAddDoc({ linkTo: bookingId }),
   }
