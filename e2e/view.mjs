@@ -23,7 +23,7 @@ check('booking codes, seats and phone numbers are not in what the server sends',
 check('spending is not sent', doc.tabs.Expenses.length === 0)
 const post = await fetch(`${view}/view/api/trips/sample/changes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
 check('changes are refused', post.status === 405)
-for (const path of ['/view/api/people', '/view/api/resolve-link?url=https://example.com', '/view/api/trips/sample/google-photos/st-0001', '/api/trips/sample', '/files/x.pdf', '/photos/looks/a.png']) {
+for (const path of ['/view/api/people', '/view/api/readiness', '/view/api/resolve-link?url=https://example.com', '/view/api/trips/sample/google-photos/st-0001', '/api/trips/sample', '/files/x.pdf', '/photos/looks/a.png']) {
   const res = await fetch(view + path)
   check(`private route closed: ${path}`, res.status === 404, String(res.status))
 }

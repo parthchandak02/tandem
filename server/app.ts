@@ -12,6 +12,7 @@ import type { PushService } from './push'
 import type { WeatherService } from './weather'
 import { parseTrip } from '../shared/trip'
 import { publicUrl, type GooglePhotos } from './photos'
+import { READY_KEYS, type ReadinessRowSummary, type ReadinessSummary } from '../shared/readiness'
 
 export interface Services {
   weather?: WeatherService
@@ -22,6 +23,8 @@ export interface Services {
   google?: GooglePhotos
   /** Where site logos are kept once fetched, like data/photos/logos. */
   logosDir?: string
+  /** Where each phone's latest readiness summary lives, like data/readiness.json. */
+  readinessFile?: string
 }
 
 /** Documents people upload: PDFs and photos of them, nothing that runs. */
@@ -50,8 +53,37 @@ function validChange(c: Change): boolean {
 /** Edits that can change which roads the trip uses. */
 const MOVES_ROUTE = new Set(['Places', 'Itinerary', 'Days', 'Stays'])
 
+const READY_KEY_SET = new Set<string>(READY_KEYS)
+const validReadinessRow = (r: unknown): r is ReadinessRowSummary => {
+  const row = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
+  return typeof row.key === 'string' && READY_KEY_SET.has(row.key) && (row.status === 'ok' || row.status === 'fix') && typeof row.detail === 'string' && (row.label === undefined || typeof row.label === 'string')
+}
+const travellers = (store: Store) =>
+  new Set(store.listTrips().flatMap((t) => store.getDoc(t.id, '')?.settings.travellers?.split(',').map((n) => n.trim()).filter(Boolean) ?? []))
+
 export function createApi(store: Store, lines?: LineBuilder, services: Services = {}) {
   const api = new Hono()
+
+  let memReadiness: Record<string, ReadinessSummary> = {}
+  const readReadiness = (): Record<string, ReadinessSummary> => {
+    const file = services.readinessFile
+    if (!file) return memReadiness
+    try {
+      const parsed = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, ReadinessSummary>) : {}
+    } catch { return {} }
+  }
+  const writeReadiness = (next: Record<string, ReadinessSummary>) => {
+    const file = services.readinessFile
+    if (!file) { memReadiness = next; return }
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 })
+      fs.chmodSync(tmp, 0o600)
+      fs.renameSync(tmp, file)
+    } catch (e) { fs.rmSync(tmp, { force: true }); throw e }
+  }
 
   // Each phone says which build it runs, so a phone stuck on an old copy shows up in the profile.
   const seen = new Map<string, string>()
@@ -71,9 +103,24 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
 
   api.get('/health', (c) => c.json({ ok: true }))
   // The build each traveller's phone last ran, and when it was last seen.
-  api.get('/clients', (c) => {
-    const names = new Set(store.listTrips().flatMap((t) => store.getDoc(t.id, '')?.settings.travellers?.split(',').map((n) => n.trim()).filter(Boolean) ?? []))
-    return c.json([...names].map((name) => ({ name, ...(store.getKv<{ built: string; at: string }>(`client:${name}`) ?? { built: '', at: '' }) })))
+  api.get('/clients', (c) => c.json([...travellers(store)].map((name) => ({ name, ...(store.getKv<{ built: string; at: string }>(`client:${name}`) ?? { built: '', at: '' }) }))))
+  // Each traveller's latest no-signal readiness summary, kept in its own small file.
+  api.get('/readiness', (c) => c.json(readReadiness()))
+  api.post('/readiness', async (c) => {
+    const who = c.req.header('X-Tandem-Who')?.trim() ?? ''
+    if (!who || !travellers(store).has(who)) return c.json({ error: 'unknown traveller' }, 400)
+    const body = (await c.req.json().catch(() => null)) as { at?: unknown; rows?: unknown } | null
+    if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.rows) || !body.rows.length || body.rows.length > 20 || !body.rows.every(validReadinessRow)) {
+      return c.json({ error: 'bad request' }, 400)
+    }
+    if (body.at !== undefined && (typeof body.at !== 'string' || !Number.isFinite(Date.parse(body.at)))) return c.json({ error: 'bad request' }, 400)
+    const summary: ReadinessSummary = {
+      who,
+      at: typeof body.at === 'string' ? body.at : new Date().toISOString(),
+      rows: body.rows.map((r) => ({ key: r.key, status: r.status, detail: r.detail.slice(0, 200), ...(typeof r.label === 'string' && r.label.trim() ? { label: r.label.trim().slice(0, 120) } : {}) })),
+    }
+    writeReadiness({ ...readReadiness(), [who]: summary })
+    return c.json(summary)
   })
   // LINZ keys are free and sent with every tile request, so the phone may see it.
   api.get('/map-config', (c) => c.json({ linzKey: process.env.TANDEM_LINZ_KEY ?? '' }))
@@ -105,10 +152,7 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
   })
   api.get('/trips', (c) => c.json(store.listTrips()))
   // Everyone on any trip, with their details filled in from defaults when nothing is saved yet.
-  api.get('/people', (c) => {
-    const names = new Set(store.listTrips().flatMap((t) => store.getDoc(t.id, '')?.settings.travellers?.split(',').map((n) => n.trim()).filter(Boolean) ?? []))
-    return c.json([...names].map((n) => store.person(n)))
-  })
+  api.get('/people', (c) => c.json([...travellers(store)].map((n) => store.person(n))))
   api.put('/people/:name', async (c) => {
     const body = await c.req.json().catch(() => null)
     if (!body) return c.json({ error: 'bad body' }, 400)

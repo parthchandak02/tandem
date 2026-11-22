@@ -123,9 +123,10 @@ describe('view-only server', () => {
     expect(listed.map((t) => t.id)).toEqual(['sample'])
   })
 
-  it('does not serve people, uploads, link following, or the real API', async () => {
+  it('does not serve people, readiness, uploads, link following, or the real API', async () => {
     for (const path of [
       '/view/api/people',
+      '/view/api/readiness',
       '/view/api/trips/sample/changes',
       '/view/api/trips/sample/files',
       '/view/api/resolve-link?url=https://maps.google.com/',

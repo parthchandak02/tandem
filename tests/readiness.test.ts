@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phoneReadiness, type ReadinessInput } from '../web/lib/readiness'
+import { otherPhoneReadiness, phoneReadiness, type ReadinessInput } from '../web/lib/readiness'
 
 const now = Date.parse('2027-01-10T12:00:00Z')
 
@@ -85,3 +85,46 @@ describe('phoneReadiness', () => {
     expect(row).toMatchObject({ label: 'Save files', detail: '9 of 12 saved', status: 'fix', action: 'files', actionLabel: 'Save files' })
   })
 })
+
+describe('otherPhoneReadiness', () => {
+  it('says Not seen yet when never seen or older than 3 days', () => {
+    expect(otherPhoneReadiness('Sam', null, now)).toEqual({ state: 'missing', line: "Sam's phone: Not seen yet", checked: '', fixes: [] })
+    expect(otherPhoneReadiness('Sam', {
+      who: 'Sam',
+      at: '2027-01-07T11:59:59Z',
+      rows: [{ key: 'map', status: 'fix', detail: 'Towns and main roads only' }],
+    }, now)).toEqual({ state: 'missing', line: "Sam's phone: Not seen yet", checked: '', fixes: [] })
+  })
+
+  it('shows ready and check age when every row is ok within 3 days', () => {
+    expect(otherPhoneReadiness('Sam', {
+      who: 'Sam',
+      at: '2027-01-07T12:00:00Z',
+      rows: [
+        { key: 'home', status: 'ok', detail: 'Opened from Home Screen' },
+        { key: 'map', status: 'ok', detail: 'Saved, 180 MB' },
+      ],
+    }, now)).toEqual({ state: 'ready', line: "Sam's phone: ready", checked: 'checked 3 days ago', fixes: [] })
+  })
+
+  it('counts and lists only rows that need fixing with no action buttons', () => {
+    expect(otherPhoneReadiness('Sam', {
+      who: 'Sam',
+      at: '2027-01-10T11:45:00Z',
+      rows: [
+        { key: 'home', status: 'ok', detail: 'Opened from Home Screen' },
+        { key: 'map', status: 'fix', detail: 'Towns and main roads only' },
+        { key: 'alerts', status: 'fix', label: 'Turn on alerts', detail: 'Off on this phone' },
+      ],
+    }, now)).toEqual({
+      state: 'fix',
+      line: "Sam's phone: 2 to fix",
+      checked: 'checked 15 min ago',
+      fixes: [
+        { key: 'map', label: 'Save the offline map', detail: 'Towns and main roads only' },
+        { key: 'alerts', label: 'Turn on alerts', detail: 'Off on this phone' },
+      ],
+    })
+  })
+})
+

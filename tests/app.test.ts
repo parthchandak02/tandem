@@ -406,3 +406,60 @@ describe('which build each phone runs', () => {
     expect(store.getKv('client:<script>')).toBeNull()
   })
 })
+
+describe('/readiness', () => {
+  it('stores and reads the latest summary per traveller in mode 600 JSON, and refuses unknown names', async () => {
+    const readinessFile = path.join(dir, 'readiness.json')
+    const api = createApi(store, undefined, { readinessFile })
+
+    expect(await (await api.request('/readiness')).json()).toEqual({})
+
+    const rows = [
+      { key: 'home', status: 'ok', detail: 'Opened from Home Screen' },
+      { key: 'map', status: 'fix', detail: 'Towns and main roads only' },
+    ]
+    expect((await api.request('/readiness', jsonPost({ at: AT, rows }))).status).toBe(400)
+    expect((await api.request('/readiness', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Tandem-Who': 'Stranger' },
+      body: JSON.stringify({ at: AT, rows }),
+    })).status).toBe(400)
+    expect((await api.request('/readiness', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Tandem-Who': 'Sam' },
+      body: JSON.stringify({ at: AT, rows: [] }),
+    })).status).toBe(400)
+
+    const saved = await api.request('/readiness', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Tandem-Who': 'Sam' },
+      body: JSON.stringify({ at: AT, rows }),
+    })
+    expect(saved.status).toBe(200)
+    expect((fs.statSync(readinessFile).mode & 0o777)).toBe(0o600)
+    expect(fs.readdirSync(dir)).toEqual(['readiness.json'])
+
+    const reread = createApi(store, undefined, { readinessFile })
+    expect(await (await reread.request('/readiness')).json()).toEqual({
+      Sam: { who: 'Sam', at: AT, rows },
+    })
+
+    const later = '2027-01-05T12:00:00Z'
+    const allOk = rows.map((r) => ({ ...r, status: 'ok' as const }))
+    await reread.request('/readiness', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Tandem-Who': 'Sam' },
+      body: JSON.stringify({ at: later, rows: allOk }),
+    })
+    await reread.request('/readiness', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Tandem-Who': 'Alex' },
+      body: JSON.stringify({ at: AT, rows }),
+    })
+    expect(await (await reread.request('/readiness')).json()).toEqual({
+      Sam: { who: 'Sam', at: later, rows: allOk },
+      Alex: { who: 'Alex', at: AT, rows },
+    })
+  })
+})
+

@@ -2,10 +2,10 @@
 import { useEffect, useState } from 'react'
 import { agoLabel, dayLabel } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
-import type { TripChoice } from '../lib/sync'
+import { getReadiness, postReadiness, type TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
 import { pushState, type PushState } from '../lib/push'
-import { isStandalone, phoneReadiness } from '../lib/readiness'
+import { isStandalone, otherPhoneReadiness, phoneReadiness, type ReadinessRowSummary, type ReadinessSummary } from '../lib/readiness'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
 import { usePeople } from '../lib/people'
@@ -200,6 +200,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const [cards, setCards] = useState(cardStyle)
   const [people, savePerson] = usePeople()
   const [online, setOnline] = useState(navigator.onLine)
+  const [others, setOthers] = useState<Record<string, ReadinessSummary> | null>(null)
   const files = useSavedFiles(trip)
   useEffect(() => {
     const on = () => setOnline(navigator.onLine)
@@ -213,13 +214,22 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   useEffect(() => {
     void mapState().then(setMap)
     void pushState().then(setPush)
+    void getReadiness().then((r) => setOthers(r ?? {}))
   }, [])
   const go = (hash: string) => {
     location.hash = hash
     onClose()
   }
-  const rows = phoneReadiness({ standalone: isStandalone(), synced, now: Date.now(), map, push, queued, files: files.total, filesSaved: files.saved ?? 0 })
+  const now = Date.now()
+  const ready = map !== null && push !== null && files.saved !== null
+  const rows = ready ? phoneReadiness({ standalone: isStandalone(), synced, now, map, push, queued, files: files.total, filesSaved: files.saved ?? 0 }) : []
   const allReady = rows.every((r) => r.status === 'ok')
+  const summaryKey = ready ? JSON.stringify(rows.map(({ key, status, label: rowLabel, detail }) => ({ key, status, label: rowLabel, detail }))) : ''
+  useEffect(() => {
+    if (!summaryKey || !online) return
+    void postReadiness(who, JSON.parse(summaryKey) as ReadinessRowSummary[])
+  }, [who, summaryKey, online])
+  const otherTravellers = trip.travellers.filter((n) => n !== who)
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] mx-auto w-full max-w-xl rounded-t-sheet bg-card px-4 pt-2.5 md:m-3 md:px-5 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
@@ -233,7 +243,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
 
         <section aria-label="Ready for no signal" className={section}>
           <h3 className={label}>Ready for no signal</h3>
-          {map === null || push === null || files.saved === null ? (
+          {!ready ? (
             <div className="shimmer h-11 rounded-xl" />
           ) : allReady ? (
             <p className="flex min-h-11 items-center gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
@@ -271,6 +281,46 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
           {files.total > 0 && (files.note || (!online && (files.saved ?? 0) < files.total)) && (
             <p role="status" className="mt-2 text-sm text-muted">{online ? files.note : 'Connect to save files'}</p>
           )}
+          {others && otherTravellers.map((name) => {
+            const other = otherPhoneReadiness(name, others[name], now)
+            if (other.state === 'ready') {
+              return (
+                <div key={name} className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
+                  <span className="flex items-center gap-2">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
+                    {other.line}
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold opacity-80">{other.checked}</span>
+                </div>
+              )
+            }
+            if (other.state === 'fix') {
+              return (
+                <div key={name} className="mt-2 rounded-xl bg-paper px-3 py-2">
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <span className="text-sm font-bold">{other.line}</span>
+                    <span className="shrink-0 text-xs font-semibold text-muted">{other.checked}</span>
+                  </div>
+                  <ul className="mt-1.5 grid gap-1.5">
+                    {other.fixes.map((r) => (
+                      <li key={r.key} className="flex items-start gap-2.5 py-0.5">
+                        <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold leading-snug">{r.label}</p>
+                          <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            }
+            return (
+              <p key={name} className="mt-2 flex min-h-11 items-center rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-muted">
+                {other.line}
+              </p>
+            )
+          })}
         </section>
 
         <section aria-label="Trips" className={section}>
