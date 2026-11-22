@@ -109,20 +109,33 @@ describe('/resolve-link', () => {
     expect(await blocked.json()).toEqual({ error: 'not a map link' })
   })
 
-  it('returns 502 when a short link has no redirect location, errors, or exceeds 5 hops', async () => {
+  it('returns 502 and logs the URL and reason when a short link has no redirect location, errors, or exceeds 5 hops', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const api = createApi(store)
+    try {
+      fetchSpy.mockResolvedValueOnce(new Response('ok', { status: 200 }))
+      const noLoc = await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/noloc')}`)
+      expect(noLoc.status).toBe(502)
+      expect(await noLoc.json()).toEqual({ error: 'link did not lead anywhere' })
+      expect(errSpy).toHaveBeenCalledWith('resolve-link', 'https://maps.app.goo.gl/noloc', 'HTTP 200 without location')
 
-    fetchSpy.mockResolvedValueOnce(new Response('ok', { status: 200 }))
-    expect((await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/noloc')}`)).status).toBe(502)
+      errSpy.mockClear()
+      fetchSpy.mockRejectedValueOnce(new Error('network down'))
+      const errRes = await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/err')}`)
+      expect(errRes.status).toBe(502)
+      expect(await errRes.json()).toEqual({ error: 'link did not lead anywhere' })
+      expect(errSpy).toHaveBeenCalledWith('resolve-link', 'https://maps.app.goo.gl/err', 'network down')
 
-    fetchSpy.mockRejectedValueOnce(new Error('network down'))
-    expect((await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/err')}`)).status).toBe(502)
-
-    fetchSpy.mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://maps.app.goo.gl/loop' } }))
-    const loop = await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/loop')}`)
-    expect(loop.status).toBe(502)
-    expect(await loop.json()).toEqual({ error: 'too many hops' })
+      errSpy.mockClear()
+      fetchSpy.mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://maps.app.goo.gl/loop' } }))
+      const loop = await api.request(`/resolve-link?url=${encodeURIComponent('https://maps.app.goo.gl/loop')}`)
+      expect(loop.status).toBe(502)
+      expect(await loop.json()).toEqual({ error: 'too many hops' })
+      expect(errSpy).toHaveBeenCalledWith('resolve-link', 'https://maps.app.goo.gl/loop', 'too many hops')
+    } finally {
+      errSpy.mockRestore()
+    }
   })
 })
 

@@ -89,11 +89,18 @@ export function createApi(store: Store, lines?: LineBuilder, services: Services 
     for (let hop = 0; hop < 5; hop++) {
       if (url.protocol !== 'https:' || !MAP_HOSTS.includes(url.hostname)) return c.json({ error: 'not a map link' }, 400)
       if (!SHORT_LINK_HOSTS.includes(url.hostname)) return c.json({ url: url.href })
-      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000) }).catch(() => null)
+      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000) }).catch((e) => {
+        console.error('resolve-link', url.href, e instanceof Error ? e.message : String(e))
+        return null
+      })
       const next = res?.headers.get('location')
-      if (!next) return c.json({ error: 'link did not lead anywhere' }, 502)
+      if (!next) {
+        if (res) console.error('resolve-link', url.href, `HTTP ${res.status} without location`)
+        return c.json({ error: 'link did not lead anywhere' }, 502)
+      }
       url = new URL(next, url)
     }
+    console.error('resolve-link', url.href, 'too many hops')
     return c.json({ error: 'too many hops' }, 502)
   })
   api.get('/trips', (c) => c.json(store.listTrips()))
