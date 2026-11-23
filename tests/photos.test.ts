@@ -129,19 +129,28 @@ describe('savePhotos', () => {
       return new Response(null, { status: 404 })
     }
 
-    const out = await savePhotos(
-      dir,
-      'st-0002',
-      [`https://${PUBLIC_HOST}/start`, `https://${PUBLIC_HOST}/ssrf`, `https://${PUBLIC_HOST}/loop`],
-      fetcher,
-    )
-    expect(out.saved).toHaveLength(1)
-    expect(out.saved[0]).toMatch(/\.webp$/)
-    expect(out.skipped).toEqual([`https://${PUBLIC_HOST}/ssrf`, `https://${PUBLIC_HOST}/loop`])
-    expect(calls).not.toContain('http://127.0.0.1/secret.jpg')
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const out = await savePhotos(
+        dir,
+        'st-0002',
+        [`https://${PUBLIC_HOST}/start`, `https://${PUBLIC_HOST}/ssrf`, `https://${PUBLIC_HOST}/loop`],
+        fetcher,
+      )
+      expect(out.saved).toHaveLength(1)
+      expect(out.saved[0]).toMatch(/\.webp$/)
+      expect(out.skipped).toEqual([`https://${PUBLIC_HOST}/ssrf`, `https://${PUBLIC_HOST}/loop`])
+      expect(calls).not.toContain('http://127.0.0.1/secret.jpg')
+      expect(spy.mock.calls).toEqual([
+        ['photos', 'save', 'st-0002', `https://${PUBLIC_HOST}/ssrf`, 'blocked or invalid URL'],
+        ['photos', 'save', 'st-0002', `https://${PUBLIC_HOST}/loop`, 'too many redirects'],
+      ])
+    } finally {
+      spy.mockRestore()
+    }
   })
 
-  it('skips non-images, tiny files, oversized files, errors, and caps at 8 URLs', async () => {
+  it('skips non-images, tiny files, oversized files, errors, and caps at 8 URLs while logging each reason', async () => {
     const fetcher: typeof fetch = async (input) => {
       const url = String(input)
       if (url.endsWith('/html')) return new Response('<html>hi</html>', { status: 200, headers: { 'content-type': 'text/html' } })
@@ -162,10 +171,43 @@ describe('savePhotos', () => {
       `https://${PUBLIC_HOST}/8.png`,
       `https://${PUBLIC_HOST}/9.png`,
     ]
-    const out = await savePhotos(dir, 'st-0003', urls, fetcher)
-    expect(out.saved).toHaveLength(4)
-    expect(out.skipped).toHaveLength(4)
-    expect(out.skipped).not.toContain(`https://${PUBLIC_HOST}/9.png`)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const out = await savePhotos(dir, 'st-0003', urls, fetcher)
+      expect(out.saved).toHaveLength(4)
+      expect(out.skipped).toHaveLength(4)
+      expect(out.skipped).not.toContain(`https://${PUBLIC_HOST}/9.png`)
+      expect(spy.mock.calls).toEqual([
+        ['photos', 'save', 'st-0003', `https://${PUBLIC_HOST}/html`, 'unsupported content-type text/html'],
+        ['photos', 'save', 'st-0003', `https://${PUBLIC_HOST}/tiny`, 'too small (500 bytes)'],
+        ['photos', 'save', 'st-0003', `https://${PUBLIC_HOST}/huge`, `too large (${8 * 1024 * 1024 + 1} bytes)`],
+        ['photos', 'save', 'st-0003', `https://${PUBLIC_HOST}/throw`, 'network error'],
+      ])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('logs HTTP errors and strips credentials, query and fragment from logged URLs when skipping photos', async () => {
+    const fetcher: typeof fetch = async () => new Response('forbidden', { status: 403 })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const credUrl = `https://user:secret@${PUBLIC_HOST}/private.jpg`
+      const notFound = `https://${PUBLIC_HOST}/403.jpg`
+      const tokenUrl = `https://${PUBLIC_HOST}/signed.jpg?token=secret&guest=Sam#secret`
+      const out = await savePhotos(dir, 'st-0004', [credUrl, notFound, tokenUrl, 'not a url secret'], fetcher)
+      expect(out.saved).toEqual([])
+      expect(out.skipped).toEqual([credUrl, notFound, tokenUrl, 'not a url secret'])
+      expect(spy.mock.calls).toEqual([
+        ['photos', 'save', 'st-0004', `https://${PUBLIC_HOST}/private.jpg`, 'blocked or invalid URL'],
+        ['photos', 'save', 'st-0004', notFound, 'HTTP 403'],
+        ['photos', 'save', 'st-0004', `https://${PUBLIC_HOST}/signed.jpg`, 'HTTP 403'],
+        ['photos', 'save', 'st-0004', '<invalid url>', 'blocked or invalid URL'],
+      ])
+      expect(JSON.stringify(spy.mock.calls)).not.toContain('secret')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
@@ -197,13 +239,27 @@ describe('listingPhotos', () => {
     ])
   })
 
-  it('returns empty for private links or non-HTML responses without throwing', async () => {
-    const fetcher = vi.fn<typeof fetch>(async () =>
-      new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }),
-    )
-    expect(await listingPhotos('http://127.0.0.1/listing', fetcher)).toEqual([])
-    expect(fetcher).not.toHaveBeenCalled()
-    expect(await listingPhotos(`https://${PUBLIC_HOST}/api`, fetcher)).toEqual([])
+  it('returns empty and logs the reason for private links, non-HTML responses, HTTP errors, and network failures', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response('denied', { status: 403 }))
+      .mockRejectedValueOnce(new Error('timeout'))
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await listingPhotos('http://127.0.0.1/listing', fetcher)).toEqual([])
+      expect(fetcher).not.toHaveBeenCalled()
+      expect(await listingPhotos(`https://${PUBLIC_HOST}/api`, fetcher)).toEqual([])
+      expect(await listingPhotos(`https://${PUBLIC_HOST}/blocked`, fetcher)).toEqual([])
+      expect(await listingPhotos(`https://${PUBLIC_HOST}/timeout`, fetcher)).toEqual([])
+      expect(spy.mock.calls).toEqual([
+        ['photos', 'listing', 'http://127.0.0.1/listing', 'blocked or invalid URL'],
+        ['photos', 'listing', `https://${PUBLIC_HOST}/api`, 'unexpected content-type application/json'],
+        ['photos', 'listing', `https://${PUBLIC_HOST}/blocked`, 'HTTP 403'],
+        ['photos', 'listing', `https://${PUBLIC_HOST}/timeout`, 'timeout'],
+      ])
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
