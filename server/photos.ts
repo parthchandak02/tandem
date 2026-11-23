@@ -44,11 +44,14 @@ type FetchResult = { res: Response; reason?: never } | { res?: never; reason: st
 function safeLogUrl(raw: string): string {
   try {
     const u = new URL(raw)
+    // Log only origin and path: credentials, query and fragment can hold tokens or guest details.
     u.username = ''
     u.password = ''
+    u.search = ''
+    u.hash = ''
     return u.toString()
   } catch {
-    return raw
+    return '<invalid url>'
   }
 }
 

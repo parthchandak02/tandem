@@ -188,19 +188,23 @@ describe('savePhotos', () => {
     }
   })
 
-  it('logs HTTP errors and strips credentials from logged URLs when skipping photos', async () => {
+  it('logs HTTP errors and strips credentials, query and fragment from logged URLs when skipping photos', async () => {
     const fetcher: typeof fetch = async () => new Response('forbidden', { status: 403 })
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const credUrl = `https://user:secret@${PUBLIC_HOST}/private.jpg`
       const notFound = `https://${PUBLIC_HOST}/403.jpg`
-      const out = await savePhotos(dir, 'st-0004', [credUrl, notFound], fetcher)
+      const tokenUrl = `https://${PUBLIC_HOST}/signed.jpg?token=secret&guest=Sam#secret`
+      const out = await savePhotos(dir, 'st-0004', [credUrl, notFound, tokenUrl, 'not a url secret'], fetcher)
       expect(out.saved).toEqual([])
-      expect(out.skipped).toEqual([credUrl, notFound])
+      expect(out.skipped).toEqual([credUrl, notFound, tokenUrl, 'not a url secret'])
       expect(spy.mock.calls).toEqual([
         ['photos', 'save', 'st-0004', `https://${PUBLIC_HOST}/private.jpg`, 'blocked or invalid URL'],
         ['photos', 'save', 'st-0004', notFound, 'HTTP 403'],
+        ['photos', 'save', 'st-0004', `https://${PUBLIC_HOST}/signed.jpg`, 'HTTP 403'],
+        ['photos', 'save', 'st-0004', '<invalid url>', 'blocked or invalid URL'],
       ])
+      expect(JSON.stringify(spy.mock.calls)).not.toContain('secret')
     } finally {
       spy.mockRestore()
     }
