@@ -120,6 +120,7 @@ export function todayView(trip: Trip, at: number): TodayView {
   const timed = ordered
     .map((item) => ({ item, start: itemStart(trip, item), end: itemEnd(trip, item) }))
     .filter((x): x is { item: Item; start: number; end: number } => x.start !== null && x.end !== null)
+    .sort((a, b) => a.start - b.start)
 
   const nextEntry = timed.find((x) => x.start > at && !x.item.done) ?? null
   const nowEntry = [...timed].reverse().find((x) => x.start <= at && at < x.end && !x.item.done) ?? null
@@ -129,10 +130,11 @@ export function todayView(trip: Trip, at: number): TodayView {
   const calendarDay = trip.days.find((d) => d.date === date)
 
   // The trip zone can be ahead of where we are on the way out (NZ is 7.5 h ahead of Mumbai),
-  // so the upcoming item holds Today back until we actually reach that day.
+  // so an active or upcoming item keeps Today on that item's day until we move past it.
   const upcoming = nextEntry?.item.day ?? null
   let dayNumber: number | null = null
-  if (calendarDay) dayNumber = upcoming === null ? calendarDay.day : Math.min(calendarDay.day, upcoming)
+  if (nowEntry) dayNumber = nowEntry.item.day
+  else if (calendarDay) dayNumber = upcoming === null ? calendarDay.day : Math.min(calendarDay.day, upcoming)
 
   const day = trip.days.find((d) => d.day === dayNumber) ?? null
   const phase: TodayView['phase'] = day ? 'during' : last && date > last.date ? 'after' : 'before'
