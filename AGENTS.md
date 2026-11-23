@@ -251,3 +251,69 @@ sh scripts/e2e.sh cards
 ```
 
 A good run prints `PASS` lines from the test and exits zero. A busy default port fails fast with a message that the port is in use.
+
+## App server
+
+`server/main.ts` is the server entrypoint for Tandem. It starts the main app and API, and can also run the passwordless view-only copy and the Claude MCP connector on separate local ports.
+
+### Purpose
+
+On startup, `server/main.ts` loads `.env` if present (ignoring a missing file), opens `tandem.sqlite` under the data folder, initializes `LineBuilder`, `WeatherService`, `PushService`, and `GooglePhotos`, and binds up to three Hono HTTP servers on `127.0.0.1`:
+
+- Main app and API (`PORT`, default `8793`): serves `/api/*` (`server/app.ts`), private `/photos/*`, `/maps/*`, and `/files/*` from the data folder, built files from `dist/`, fallback `/assets/*` from `<dataDir>/old-builds`, and `dist/index.html` for SPA routes.
+- View-only server (`VIEW_PORT`, default `8799`): serves the redacted read-only `/view` app and `/view/api/*` (`server/view.ts`), unless `VIEW_PORT=off`.
+- Claude connector (`CONNECTOR_PORT`, default `8795`): serves `/mcp`, `/oauth/*`, and `/.well-known/*` (`server/connector.ts`) backed by `connector.sqlite`, only when `TANDEM_CONNECTOR_PASSPHRASE` is non-empty.
+
+It schedules route-line builds for existing trips on boot and starts the hourly weather refresh and 5-minute push notification loop unless `TANDEM_JOBS=off`.
+
+### Entrypoints
+
+From the repo root:
+
+```
+npm start
+```
+
+That runs `tsx server/main.ts` against a built `dist/` (`npm run build` first). These start the same server module:
+
+```
+npm run dev
+node --import tsx server/main.ts
+```
+
+`npm run dev` seeds trip `sample`, runs `tsx watch server/main.ts`, and starts Vite on `127.0.0.1:5173` (`VITE_PORT` overrides it) proxying `/api` to `http://127.0.0.1:${API_PORT:-8793}`. `scripts/e2e.sh` runs `node --import tsx server/main.ts` directly against a throwaway data folder.
+
+### Ports and environment
+
+- `TANDEM_DATA_DIR`: folder for `tandem.sqlite`, `connector.sqlite`, `lines/`, `files/`, `photos/`, `maps/`, `old-builds/`, and `readiness.json` (default `data`).
+- `PORT`: main app and API port (default `8793`).
+- `VIEW_PORT`: view-only server port, or `off` to disable it (default `8799`).
+- `CONNECTOR_PORT`: Claude connector port (default `8795`).
+- `TANDEM_CONNECTOR_PASSPHRASE`: enables the connector server when set and non-empty.
+- `TANDEM_JOBS`: set to `off` in trial runs so background weather and push jobs stay off.
+- `TANDEM_PUBLIC_URL`, `TANDEM_VAPID_PUBLIC`, `TANDEM_VAPID_PRIVATE`, `TANDEM_GOOGLE_PLACES_KEY`, `TANDEM_LINZ_KEY`: optional public URL, Web Push VAPID keys, Google Places key, and LINZ aerial imagery key.
+
+### How to test
+
+Unit tests for the three mounted Hono apps run with Vitest (`npm test` includes them):
+
+```
+npx vitest run tests/app.test.ts tests/view.test.ts tests/connector.test.ts
+```
+
+To try `server/main.ts` by hand without touching `data/` or sending notifications, build `dist/`, seed a temporary folder, and start the server on free ports with `TANDEM_JOBS=off` and an empty `TANDEM_CONNECTOR_PASSPHRASE`:
+
+```
+npm run build
+mkdir -p /tmp/tandem-server
+TANDEM_DATA_DIR=/tmp/tandem-server npx tsx scripts/seed.ts
+TANDEM_JOBS=off TANDEM_CONNECTOR_PASSPHRASE= TANDEM_DATA_DIR=/tmp/tandem-server PORT=8893 VIEW_PORT=8894 node --import tsx server/main.ts
+```
+
+A good start prints `tandem on 127.0.0.1:8893` and `view-only on 127.0.0.1:8894`, and both health checks answer `200`:
+
+```
+curl -sf http://127.0.0.1:8893/api/health
+curl -sf http://127.0.0.1:8894/view/api/health
+```
+
