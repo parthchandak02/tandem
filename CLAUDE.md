@@ -58,7 +58,7 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
   `api()`, and any new private field must be redacted in shared/redact.ts. Run
   `sh scripts/e2e.sh view` before deploying.
 
-- Deploy with `sh scripts/deploy.sh`; it tests, builds and restarts the system service.
+- Deploys go through `deploy@tandem` (the Review app's Deploy), never by hand; see Deploy in AGENTS.md.
 - The app database is the only source of truth. Back it up to `~/Backups/tandem` before any
   bulk data change, and write data through `POST /api/trips/:id/changes` so phones sync.
 - Secrets live only in the git-ignored `.env`. Real trip data never goes in the repo.

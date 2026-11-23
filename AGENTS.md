@@ -317,3 +317,20 @@ curl -sf http://127.0.0.1:8893/api/health
 curl -sf http://127.0.0.1:8894/view/api/health
 ```
 
+## Deploy
+
+Deploys go through `sudo systemctl start deploy@tandem`, started from the Review app (Deploy tab, or Merge and deploy) or a trigger, and never by hand. That runner holds the lock, checks CI on the exact commit, takes a backup, builds, restarts `tandem-server`, checks `/api/health` and rolls back on failure. See `deploys/README.md` in the infra repo.
+
+Before a screen change is deployed, run `sh scripts/e2e.sh view` and the screen checks listed in `CLAUDE.md`.
+
+### Legacy script
+
+`scripts/deploy.sh` (also `npm run deploy`) is the old local deploy: it tests, builds, keeps recent asset files in `data/old-builds/assets/` for phones still on an earlier build, restarts the service and waits for health. It skips the runner's lock, CI check, backup and rollback. Agents must not run it, in a worktree, in CI or on the host.
+
+### How to test
+
+`tests/deploy.test.ts` checks that `scripts/deploy.sh` passes `sh -n`, that its steps stay in order, and that this file names `deploy@tandem`. It never runs the script.
+
+```
+npx vitest run tests/deploy.test.ts
+```
