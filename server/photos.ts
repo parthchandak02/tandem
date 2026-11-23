@@ -39,20 +39,36 @@ export function privateAddress(ip: string): boolean {
   return v6 === '::1' || v6 === '::' || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('fe80')
 }
 
-async function fetchPublic(raw: string, accept: string, fetcher: typeof fetch): Promise<Response | null> {
+type FetchResult = { res: Response; reason?: never } | { res?: never; reason: string }
+
+function safeLogUrl(raw: string): string {
+  try {
+    const u = new URL(raw)
+    // Log only origin and path: credentials, query and fragment can hold tokens or guest details.
+    u.username = ''
+    u.password = ''
+    u.search = ''
+    u.hash = ''
+    return u.toString()
+  } catch {
+    return '<invalid url>'
+  }
+}
+
+async function fetchPublic(raw: string, accept: string, fetcher: typeof fetch): Promise<FetchResult> {
   // Redirects are followed by hand, so every hop is checked, not only the first.
   let current = raw
   for (let hop = 0; hop < 4; hop++) {
     const url = await publicUrl(current)
-    if (!url) return null
+    if (!url) return { reason: 'blocked or invalid URL' }
     const res = await fetcher(url, { redirect: 'manual', headers: { 'User-Agent': UA, Accept: accept }, signal: AbortSignal.timeout(15_000) })
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       current = new URL(res.headers.get('location')!, url).toString()
       continue
     }
-    return res.ok ? res : null
+    return res.ok ? { res } : { reason: `HTTP ${res.status}` }
   }
-  return null
+  return { reason: 'too many redirects' }
 }
 
 /** Downloads images and returns the paths they're served at. Anything that isn't an image is skipped. */
@@ -63,17 +79,33 @@ export async function savePhotos(dataDir: string, rowId: string, urls: string[],
   const skipped: string[] = []
   const safeId = rowId.replace(/[^a-z0-9-]/gi, '')
   for (const raw of urls.slice(0, MAX_PHOTOS)) {
+    const loggedUrl = safeLogUrl(raw)
     try {
-      const res = await fetchPublic(raw, 'image/avif,image/webp,image/jpeg,image/png', fetcher)
-      const ext = res && TYPES[(res.headers.get('content-type') ?? '').split(';')[0].trim()]
-      if (!res || !ext) { skipped.push(raw); continue }
-      const body = Buffer.from(await res.arrayBuffer())
-      if (body.length < 2_000 || body.length > MAX_BYTES) { skipped.push(raw); continue }
+      const out = await fetchPublic(raw, 'image/avif,image/webp,image/jpeg,image/png', fetcher)
+      if (!out.res) {
+        console.error('photos', 'save', rowId, loggedUrl, out.reason)
+        skipped.push(raw)
+        continue
+      }
+      const contentType = (out.res.headers.get('content-type') ?? '').split(';')[0].trim()
+      const ext = TYPES[contentType]
+      if (!ext) {
+        console.error('photos', 'save', rowId, loggedUrl, contentType ? `unsupported content-type ${contentType}` : 'missing content-type')
+        skipped.push(raw)
+        continue
+      }
+      const body = Buffer.from(await out.res.arrayBuffer())
+      if (body.length < 2_000 || body.length > MAX_BYTES) {
+        console.error('photos', 'save', rowId, loggedUrl, `${body.length < 2_000 ? 'too small' : 'too large'} (${body.length} bytes)`)
+        skipped.push(raw)
+        continue
+      }
       // A new picture gets a new name, because phones keep old photos cached.
       const name = `${safeId}-${crypto.createHash('sha256').update(body).digest('hex').slice(0, 10)}.${ext}`
       fs.writeFileSync(path.join(dir, name), body)
       saved.push(`/photos/options/${name}`)
-    } catch {
+    } catch (e) {
+      console.error('photos', 'save', rowId, loggedUrl, e instanceof Error ? e.message : String(e))
       skipped.push(raw)
     }
   }
@@ -82,9 +114,24 @@ export async function savePhotos(dataDir: string, rowId: string, urls: string[],
 
 /** Photo addresses a listing page offers for sharing: its preview image and any listed in its data. */
 export async function listingPhotos(link: string, fetcher: typeof fetch = fetch): Promise<string[]> {
-  const res = await fetchPublic(link, 'text/html', fetcher).catch(() => null)
-  if (!res || !(res.headers.get('content-type') ?? '').includes('html')) return []
-  const html = (await res.text()).slice(0, 2_000_000)
+  const loggedLink = safeLogUrl(link)
+  let html: string
+  try {
+    const out = await fetchPublic(link, 'text/html', fetcher)
+    if (!out.res) {
+      console.error('photos', 'listing', loggedLink, out.reason)
+      return []
+    }
+    const contentType = out.res.headers.get('content-type') ?? ''
+    if (!contentType.includes('html')) {
+      console.error('photos', 'listing', loggedLink, contentType ? `unexpected content-type ${contentType}` : 'missing content-type')
+      return []
+    }
+    html = (await out.res.text()).slice(0, 2_000_000)
+  } catch (e) {
+    console.error('photos', 'listing', loggedLink, e instanceof Error ? e.message : String(e))
+    return []
+  }
   const found = new Set<string>()
   const add = (u: string) => {
     try {
