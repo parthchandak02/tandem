@@ -231,7 +231,10 @@ a {
 /* The side gutter every screen uses, so content runs edge to edge with the same small margin at
    every width: 16px on a phone, 24px from tablet width. Sideways card rows (OptionCard's Strip)
    bleed by the same amounts, so change both together. */
-:root { --gutter: 16px; }
+:root { --gutter: 16px; --bar-control: 38px; }
+/* A control drawn smaller than 44 px (the top bar's 38 px buttons) still gets a 44 px tap area. */
+.tap-44 { position: relative; }
+.tap-44::after { content: ''; position: absolute; inset-block: min(0px, calc((100% - 44px) / 2)); inset-inline: min(0px, calc((100% - 44px) / 2)); }
 @media (min-width: 48rem) { :root { --gutter: 24px; } }
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
