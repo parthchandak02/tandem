@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { docHref, docsFor, hasOfflineDoc, isImage, isPdf, missingOfflineDocs, previewUrl } from '../shared/documents'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cacheDocFile, docHref, docsFor, hasOfflineDoc, hasSavedDoc, isImage, isPdf, isValidDocResponse, missingOfflineDocs, previewUrl } from '../shared/documents'
 import { addRow, setCell, trip } from './helpers'
 
 describe('documents', () => {
@@ -87,5 +87,47 @@ describe('documents', () => {
     expect(hasOfflineDoc(t, 'bk-0002')).toBe(false)
     expect(hasOfflineDoc(t, 'bk-0003')).toBe(false)
     expect(missingOfflineDocs(t).map((b) => b.id)).toEqual(['bk-0002', 'bk-0003'])
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('rejects redirected, non-2xx, and HTML responses and evicts poisoned HTML entries from the documents cache', async () => {
+    const entries = new Map<string, Response>()
+    const cache = {
+      match: vi.fn(async (key: string) => entries.get(key)),
+      put: vi.fn(async (key: string, res: Response) => { entries.set(key, res) }),
+      delete: vi.fn(async (key: string) => entries.delete(key)),
+    }
+    vi.stubGlobal('caches', { open: vi.fn(async () => cache), match: vi.fn(async (k: string) => entries.get(k)) })
+
+    const pdfRes = () => new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } })
+    const htmlRes = () => new Response('<!doctype html><title>Tandem</title>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+    const redirectedRes = () => Object.defineProperty(pdfRes(), 'redirected', { value: true })
+
+    expect([isValidDocResponse(pdfRes()), isValidDocResponse(htmlRes()), isValidDocResponse(redirectedRes()), isValidDocResponse(new Response('no', { status: 404 })), isValidDocResponse(null)]).toEqual([true, false, false, false, false])
+
+    for (const [k, bad] of [['/files/sample/poisoned.pdf', htmlRes()], ['/files/sample/redir.pdf', redirectedRes()]] as const) {
+      entries.set(k, bad)
+      expect(await hasSavedDoc(k)).toBe(false)
+      expect(entries.has(k)).toBe(false)
+    }
+
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    for (const [k, res] of [['/files/sample/html.pdf', htmlRes()], ['/files/sample/gate.pdf', redirectedRes()], ['/files/sample/missing.pdf', new Response('{}', { status: 404 })]] as const) {
+      fetchMock.mockResolvedValueOnce(res)
+      expect(await cacheDocFile(k)).toBe(false)
+      expect(entries.has(k)).toBe(false)
+    }
+
+    entries.set('/files/sample/ticket.pdf', htmlRes())
+    fetchMock.mockResolvedValueOnce(pdfRes())
+    expect(await cacheDocFile('/files/sample/ticket.pdf')).toBe(true)
+    expect(await hasSavedDoc('/files/sample/ticket.pdf')).toBe(true)
+    expect(await entries.get('/files/sample/ticket.pdf')?.text()).toBe('%PDF-1.4')
+
+    fetchMock.mockClear()
+    expect(await cacheDocFile('/files/sample/ticket.pdf')).toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
