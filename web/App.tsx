@@ -1,6 +1,6 @@
 import { VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
 import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
@@ -75,7 +75,17 @@ function Private({ title }: { title: string }) {
 
 function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onProfile }: { queued: number; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void; who: string; onProfile: () => void }) {
   const net = useNet()
-  const style = 'glass-crisp flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink'
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = bar.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const set = () => document.documentElement.style.setProperty('--bar-w', `${Math.ceil(el.offsetWidth)}px`)
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    set()
+    return () => ro.disconnect()
+  }, [])
+  const style = 'glass-crisp flex h-(--bar-control) items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
   if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
@@ -83,17 +93,19 @@ function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onPr
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-end px-(--gutter)">
-      <div className="pointer-events-auto mt-1.5 flex items-center gap-1.5">
+      {/* One 44 px row, the same as every screen's title row, so nothing under it is covered.
+          Its width is published as --bar-w, and title rows keep that much space free. */}
+      <div ref={bar} className="pointer-events-auto flex h-11 items-center gap-1.5">
         {note}
         <ModeSwitch mode={mode} onMode={onMode} />
         {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
-        <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-ink">
+        <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={18} />
           {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
-        <button onClick={onSearch} aria-label="Search" className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
+        <button onClick={onSearch} aria-label="Search" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
         {/* Trip mode has no tab bar, so the profile sits up here. */}
-        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press glass-crisp shadow-card flex size-11 items-center justify-center rounded-full text-[13px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
+        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-[13px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
       </div>
     </div>
   )

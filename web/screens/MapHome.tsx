@@ -182,7 +182,7 @@ function BasemapMenu({ value, hasKey, onPick }: { value: Basemap; hasKey: boolea
   const note = (b: Basemap) => (b === 'map' ? 'Works with no signal' : !online ? 'Needs signal' : b === 'aerial' && !hasKey ? 'Needs a LINZ key' : 'Needs signal')
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Map style" className="glass shadow-card press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold"><Icon name="layers" size={16} />{BASEMAPS.find(([b]) => b === value)?.[1]}</button>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Map style" className="glass shadow-card press tap-44 flex h-(--bar-control) items-center gap-1.5 rounded-full px-3 text-[13px] font-bold"><Icon name="layers" size={16} />{BASEMAPS.find(([b]) => b === value)?.[1]}</button>
       {open && (
         <div role="menu" className="glass shadow-card absolute top-10 left-0 z-20 w-52 rounded-card p-1.5">
           {BASEMAPS.map(([b, name]) => {
@@ -482,7 +482,7 @@ export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focu
           )}
           {/* Once the map is saved there is nothing to say here; its status lives in the profile. */}
           {(!offline?.saved || share !== null || panel) && (
-            <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
+            <button onClick={() => setPanel(!panel)} aria-label={offline?.saved ? 'Offline map saved' : 'Save map offline'} className="glass shadow-card press tap-44 flex h-(--bar-control) items-center gap-1.5 rounded-full px-3 text-[13px] font-bold">
               <Icon name={offline?.saved ? 'check' : 'offline'} size={15} />{share !== null ? `Saving ${Math.round(share * 100)}%` : offline?.saved ? 'Map saved' : basic ? 'Basic map' : 'Save map'}
             </button>
           )}
