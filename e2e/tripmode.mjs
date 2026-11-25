@@ -44,6 +44,18 @@ check('a sideways swipe changes the day', await header.getByText(/^Day 3 · /).i
 await swipe(60, box.y + 40, 340, box.y + 46)
 check('and swiping back returns', await header.getByText(/^Day 2 · /).isVisible())
 
+// Tonight shows the stay's booking state, a Book button while unbooked, and its confirmation file.
+const tonight = page.getByRole('region', { name: 'Tonight' })
+await tonight.scrollIntoViewIfNeeded()
+check('Tonight says the stay is not booked yet', await tonight.getByText('Not booked yet').isVisible())
+await tonight.getByRole('button', { name: 'Book', exact: true }).click()
+check('and Book opens Book next', await page.getByRole('dialog', { name: 'Book next' }).isVisible())
+await page.getByRole('dialog', { name: 'Book next' }).getByRole('button', { name: 'Close' }).first().click()
+await tonight.getByRole('button', { name: 'Hotel Kyoto confirmation' }).click()
+check('the stay confirmation opens from Tonight', await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).isVisible())
+await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).getByRole('button', { name: 'Close' }).first().click()
+await page.waitForTimeout(400)
+
 await header.getByRole('button', { name: 'Wallet' }).click()
 await page.getByRole('dialog', { name: 'Wallet' }).waitFor()
 check('Wallet opens over the map', await page.getByRole('heading', { name: 'Wallet' }).isVisible())

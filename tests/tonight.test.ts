@@ -1,0 +1,39 @@
+// Tonight in Trip mode: the stay's files and its booking state, one tap from the map.
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { Tonight } from '../web/components/TripSheet'
+import { setCell, trip } from './helpers'
+
+const day2 = (t: ReturnType<typeof trip>) => t.days.find((d) => d.day === 2)!
+const actions = { onDoc: () => {}, onBookFlow: () => {} }
+
+describe('Tonight', () => {
+  it('shows the stay booking docs as pills', () => {
+    const t = trip()
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), actions }))
+    expect(html).toContain('Hotel Kyoto confirmation')
+  })
+
+  it('shows Not booked yet with a Book button when the stay is unbooked', () => {
+    const t = trip()
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), actions }))
+    expect(html).toContain('Not booked yet')
+    expect(html).toMatch(/<button data-edit="true"[^>]*>(?:(?!<\/button>).)*Book<\/button>/)
+  })
+
+  it('shows Booked and no Book button once booked', () => {
+    const t = trip((raw) => setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE'))
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), actions }))
+    expect(html).toContain('Booked')
+    expect(html).not.toContain('Not booked yet')
+    expect(html).not.toMatch(/>Book<\/button>/)
+  })
+
+  it('leaves out the doc pills and Book when nothing opens them', () => {
+    const t = trip()
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t) }))
+    expect(html).not.toContain('Hotel Kyoto confirmation')
+    expect(html).not.toMatch(/>Book<\/button>/)
+  })
+})
