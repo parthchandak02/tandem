@@ -2,6 +2,7 @@ import { VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
+import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
@@ -256,7 +257,7 @@ export function App() {
   useEffect(() => {
     if (!navigator.onLine || !('caches' in window)) return
     for (const d of trip?.documents ?? []) {
-      if (d.file) void caches.match(d.file).then((hit) => hit ?? fetch(d.file, { credentials: 'same-origin' }).catch(() => null))
+      if (d.file) void cacheDocFile(d.file)
     }
   }, [trip?.documents])
 

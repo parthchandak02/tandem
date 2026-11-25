@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi, MAX_FILE_BYTES } from '../server/app'
+import { createApp } from '../server/main'
 import type { LineBuilder } from '../server/lines'
 import type { GooglePhotos } from '../server/photos'
 import type { PushService } from '../server/push'
@@ -460,6 +461,33 @@ describe('/readiness', () => {
       Sam: { who: 'Sam', at: later, rows: allOk },
       Alex: { who: 'Alex', at: AT, rows },
     })
+  })
+})
+
+describe('static files and SPA fallback', () => {
+  it('serves uploaded files, photos, and maps when present and returns 404 instead of SPA HTML when missing', async () => {
+    const dataDir = path.join(dir, 'data')
+    const distDir = path.join(dir, 'dist')
+    for (const sub of [['files', 'sample'], ['photos', 'sample'], ['maps']]) fs.mkdirSync(path.join(dataDir, ...sub), { recursive: true })
+    fs.mkdirSync(distDir, { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'files', 'sample', 'ticket.pdf'), '%PDF-1.4')
+    fs.writeFileSync(path.join(dataDir, 'photos', 'sample', 'day.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    fs.writeFileSync(path.join(dataDir, 'maps', 'south-island.pmtiles'), 'PMTILES')
+    fs.writeFileSync(path.join(distDir, 'index.html'), '<!doctype html><title>Tandem</title>')
+
+    const app = createApp(store, dataDir, distDir)
+    const fileRes = await app.request('/files/sample/ticket.pdf')
+    expect([fileRes.status, fileRes.headers.get('cache-control'), await fileRes.text()]).toEqual([200, 'private, max-age=31536000, immutable', '%PDF-1.4'])
+    expect((await app.request('/photos/sample/day.jpg')).status).toBe(200)
+    expect(await (await app.request('/maps/south-island.pmtiles')).text()).toBe('PMTILES')
+
+    for (const missing of ['/files/sample/missing.pdf', '/photos/sample/missing.jpg', '/maps/missing.pmtiles']) {
+      const res = await app.request(missing)
+      expect([res.status, res.headers.get('cache-control'), await res.json()], missing).toEqual([404, 'private, no-store', { error: 'not found' }])
+    }
+
+    const spa = await app.request('/Plan')
+    expect([spa.status, (await spa.text()).includes('<title>Tandem</title>')]).toEqual([200, true])
   })
 })
 

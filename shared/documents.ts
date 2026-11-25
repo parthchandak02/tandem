@@ -51,3 +51,33 @@ export const hasOfflineDoc = (trip: Trip, ...ids: string[]): boolean =>
 /** Booked bookings that still lack an uploaded confirmation file (link-only or no document). */
 export const missingOfflineDocs = (trip: Trip) =>
   trip.bookings.filter((b) => b.booked && !hasOfflineDoc(trip, b.id))
+
+const DOC_CACHE = 'documents'
+
+/** True for a real uploaded document response: HTTP 2xx, not redirected, and not an HTML page. */
+export const isValidDocResponse = (res: Response | null | undefined): res is Response =>
+  Boolean(res?.ok && !res.redirected && !(res.headers?.get('content-type') ?? '').toLowerCase().includes('text/html'))
+
+/** True when the phone's documents cache holds a non-HTML copy of this file; evicts any HTML or redirected entry. */
+export async function hasSavedDoc(file: string): Promise<boolean> {
+  if (!file || typeof caches === 'undefined') return false
+  try {
+    const cache = await caches.open(DOC_CACHE)
+    const hit = (await cache.match(file)) ?? (await caches.match?.(file))
+    if (!hit || isValidDocResponse(hit)) return Boolean(hit)
+    await cache.delete?.(file)
+  } catch { /* ignore cache errors */ }
+  return false
+}
+
+/** Fetches and stores an uploaded document in the phone's documents cache, rejecting redirects and HTML. */
+export async function cacheDocFile(file: string): Promise<boolean> {
+  if (!file || typeof caches === 'undefined') return false
+  if (await hasSavedDoc(file)) return true
+  const res = await fetch(file, { credentials: 'same-origin' }).catch(() => null)
+  if (!isValidDocResponse(res)) {
+    await caches.open(DOC_CACHE).then((c) => c.delete?.(file)).catch(() => false)
+    return false
+  }
+  return caches.open(DOC_CACHE).then((c) => c.put(file, res).then(() => true)).catch(() => false)
+}
