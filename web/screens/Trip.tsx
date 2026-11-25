@@ -1,6 +1,6 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { dayItems, dayLabel, optionalItems, sheetItems, todayView } from '../../shared/time'
+import { dateParts, dayItems, dayLabel, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
 import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
@@ -57,7 +57,11 @@ export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+  /** The day you're on: its card lifts and its photo slowly zooms. */
+  active: boolean
+  /** Goes up each time you jump to this day, which plays the gold ring once. */
+  pulse: number
   trip: TripData
   day: Day
   style: CardStyle
@@ -81,16 +85,22 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn, o
   }
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
-      <div className="relative mb-2 flex h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
-        {day.photo && <img src={day.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+      {/* Date block beside the title (Parth picked H2, 25 Nov 2026); weather sits in the corner. */}
+      <div data-day-card data-active={active || undefined} className="day-card relative mb-2 flex min-h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
+        {day.photo && <img src={day.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
-        <div className="relative px-3.5 pb-2.5">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold">
-            Day {day.day}, {dayLabel(day.date)}
-            <DayWeather date={day.date} note={day.weather} />
+        <div className="absolute top-2.5 right-2.5 text-[13px] font-semibold"><DayWeather date={day.date} note={day.weather} /></div>
+        <div className="relative flex items-end gap-3 px-3.5 pt-11 pb-2.5">
+          <p className="grid shrink-0 justify-items-center border-r-[1.5px] border-white/35 pr-3" aria-label={dayLabel(day.date)}>
+            <span className="font-display text-[34px] leading-none font-semibold">{dateParts(day.date).date}</span>
+            <span className="mt-1 text-[12px] leading-none font-bold tracking-wide">{dateParts(day.date).weekday.toUpperCase()} {dateParts(day.date).month.toUpperCase()}</span>
           </p>
-          <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold opacity-85">Day {day.day}</p>
+            <h1 className="line-clamp-3 text-[21px] leading-tight font-semibold">{day.title}</h1>
+          </div>
         </div>
+        {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
       </div>
       <DayBalanceBar b={dayBalance(trip, day)}>
         {canMap && (
@@ -143,6 +153,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
 }) {
   const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
   const [index, setIndex] = useState(startIndex)
+  const [pulse, setPulse] = useState({ i: -1, n: 0 })
+  const ring = (i: number) => setPulse((p) => ({ i, n: p.n + 1 }))
   const balance = useMemo(() => tripBalance(trip), [trip])
   const [style, setStyle] = useState<CardStyle>(cardStyle)
   // Changed from the profile, which sits on top, so it switches straight away with no animation.
@@ -174,6 +186,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   }, [index, visible])
 
   const go = (i: number) => {
+    ring(i)
     const el = pager.current
     if (el) el.scrollTo({ left: pageWidth(el) * i, behavior: 'smooth' })
   }
@@ -184,6 +197,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
     const i = trip.days.findIndex((d) => d.day === jump)
     if (i < 0) return onJumped?.()
     setIndex(i)
+    ring(i)
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = pager.current
       if (el) el.scrollLeft = pageWidth(el) * i
@@ -205,13 +219,17 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 onClick={() => go(i)}
                 aria-current={i === index ? 'true' : undefined}
                 aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
-                className="press relative size-14 shrink-0 overflow-hidden rounded-2xl bg-teal text-white"
+                className="press relative grid h-[72px] w-[70px] shrink-0 grid-rows-[20px_1fr] overflow-hidden rounded-2xl bg-teal text-white"
                 style={{ outline: i === index ? '3px solid var(--teal)' : 'none', outlineOffset: 2 }}
               >
+                {/* Calendar tile (Parth picked S2 with "#8 · FRI" on the band, 25 Nov 2026). */}
                 {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
-                <span className="absolute inset-0 bg-black/40" />
-                <span className="relative block text-lg leading-5 font-extrabold">{d.day}</span>
-                <span className="relative block text-[11px] leading-3 font-semibold">{dayLabel(d.date).split(' ').slice(1).join(' ')}</span>
+                <span className="absolute inset-0 bg-black/45" />
+                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">#{d.day} · {dateParts(d.date).weekday.toUpperCase()}</span>
+                <span className="relative grid content-center justify-items-center">
+                  <span className="font-display text-[22px] leading-none font-semibold">{dateParts(d.date).date}</span>
+                  <span className="mt-0.5 text-[12px] leading-none font-bold">{dateParts(d.date).month}</span>
+                </span>
               </button>
             </div>
           )
@@ -231,8 +249,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         }}
         className="pager relative flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
-        {trip.days.map((d) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
+        {trip.days.map((d, i) => (
+          <DayPage key={d.id} trip={trip} day={d} style={style} active={i === index} pulse={pulse.i === i ? pulse.n : 0} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
         ))}
       </div>
       <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
