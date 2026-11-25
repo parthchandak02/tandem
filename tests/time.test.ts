@@ -59,6 +59,33 @@ describe('Today', () => {
     expect(v.next?.id).toBe('it-0001')
   })
 
+  it('stays on Day 0 while a Day 0 flight is in progress, even when the trip zone is on Day 1', () => {
+    // Flight it-0001 departs 22:30 Seattle (05:30Z); at 05:45Z it is in the air while Tokyo is 14:45 on 11 Apr (Day 1).
+    const v = todayView(trip(), at('2027-04-11T05:45:00Z'))
+    expect(v.phase).toBe('during')
+    expect(v.now?.id).toBe('it-0001')
+    expect(v.day?.day).toBe(0)
+    expect(v.next?.id).toBe('it-0002')
+  })
+
+  it('stays in during while an item on the last day runs past midnight in the trip time zone', () => {
+    const t = trip((r) => setCell(r, 'Itinerary', 'it-0009', 'Start', '23:00'))
+    const v = todayView(t, zonedInstant('2027-04-15', 30, 'Asia/Tokyo'))
+    expect(v.phase).toBe('during')
+    expect(v.day?.day).toBe(4)
+    expect(v.now?.id).toBe('it-0009')
+  })
+
+  it('picks the earliest upcoming item by start time even when a day was manually reordered', () => {
+    const t = trip((r) => {
+      setCell(r, 'Itinerary', 'it-0005', 'Order', '0')
+      setCell(r, 'Itinerary', 'it-0004', 'Order', '1')
+    })
+    expect(dayItems(t, 2).map((i) => i.id)).toEqual(['it-0005', 'it-0004'])
+    const v = todayView(t, zonedInstant('2027-04-12', 7 * 60, 'Asia/Tokyo'))
+    expect(v.next?.id).toBe('it-0004')
+  })
+
   it('before and after the trip', () => {
     expect(todayView(trip(), at('2027-01-01T00:00:00Z')).phase).toBe('before')
     expect(todayView(trip(), at('2027-04-20T00:00:00Z')).phase).toBe('after')
