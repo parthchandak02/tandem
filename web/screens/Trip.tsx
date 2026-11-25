@@ -9,8 +9,10 @@ import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
 import { NightThreads } from '../components/NightThreads'
 import { WearChip } from '../components/Wear'
+import { DayMap, hasDayMap } from '../components/DayMap'
+import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
-import { cardStyle, onCardStyle, type CardStyle } from '../lib/prefs'
+import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
@@ -71,6 +73,12 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn, o
   const left = items.filter((i) => !i.done)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
+  const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
+  const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
+  const toggleMap = (open: boolean) => {
+    setMapOpen(open)
+    setDayMapOpen(day.id, open)
+  }
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       <div className="relative mb-2 flex h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
@@ -84,7 +92,25 @@ function DayPage({ trip, day, style, onOpen, onTick, onAdd, onOrder, onPlanIn, o
           <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
         </div>
       </div>
-      <DayBalanceBar b={dayBalance(trip, day)}><WearChip trip={trip} day={day} onOpen={onWear} /></DayBalanceBar>
+      <DayBalanceBar b={dayBalance(trip, day)}>
+        {canMap && (
+          <button onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
+            <span className={`flex h-6 items-center gap-1 rounded-full border-2 px-1.5 text-[12px] font-bold ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} />Map</span>
+          </button>
+        )}
+        <WearChip trip={trip} day={day} onOpen={onWear} />
+      </DayBalanceBar>
+      {canMap && mapOpen && (
+        <DayMap
+          trip={trip}
+          day={day}
+          onPin={(pin) => {
+            const item = pin.items.find((i) => i.day === day.day) ?? pin.items[0]
+            if (item) onOpen(item.id, item.day ?? day.day)
+            else if (pin.stay) location.hash = 'Lists/Stays'
+          }}
+        />
+      )}
       {items.length > 0 ? (
         <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = 'Lists/Stays' }} />} />
       ) : (

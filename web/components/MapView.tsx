@@ -32,6 +32,9 @@ interface Props {
   onLeg: (leg: LegTap) => void
   basemap: Basemap
   linzKey: string
+  /** A small map inside a page (a day's map on the Plan): no saved view, no locate button, two
+   * fingers to move it so the page still scrolls, and it closes its map when it goes away. */
+  mini?: boolean
 }
 
 const SHOW_TIME_MIN = 5 // Shorter hops would only clutter the line.
@@ -138,7 +141,7 @@ const look = (values: Record<string, string>, other: string) => [
   'match', ['get', 'look'], ...Object.entries(values).flat(), other,
 ]
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin, onLeg, basemap, linzKey }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lines, activeDay, fit, padding, visible, onPin, onLeg, basemap, linzKey, mini = false }, ref) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<MlMap | null>(null)
   const started = useRef(false)
@@ -184,11 +187,11 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       addProtocol('pmtiles', protocol.tile)
       const dark = isDark()
       const c = pinColours(dark)
-      const view = savedView()
+      const view = mini ? null : savedView()
       restored.current = !!view
-      const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, ...(view ? { center: [view.lng, view.lat] as [number, number], zoom: view.zoom } : { bounds: [[167.3, -45.9], [174.2, -42]] as [[number, number], [number, number]] }), transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, ...(view ? { center: [view.lng, view.lat] as [number, number], zoom: view.zoom } : { bounds: [[167.3, -45.9], [174.2, -42]] as [[number, number], [number, number]] }), transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: mini })
       m.touchZoomRotate.disableRotation()
-      m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right')
+      if (!mini) m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right')
       m.addControl(new AttributionControl({ compact: true }), 'top-right')
       m.on('load', () => {
         m.addImage('stay', stayIcon(c.stay, c.halo), { pixelRatio: 2 })
@@ -260,16 +263,23 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
         })
         // The credit stays one tap away instead of sitting open over the map.
         m.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
-        m.on('moveend', () => {
+        if (!mini) m.on('moveend', () => {
           const c = m.getCenter()
           saveView({ lng: c.lng, lat: c.lat, zoom: m.getZoom(), day: dayRef.current })
         })
         setReady(true)
       })
       map.current = m
-      if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { tandemMap: m })
+      if (!mini && (import.meta.env.DEV || new URLSearchParams(location.search).has('debug'))) Object.assign(window, { tandemMap: m })
     })()
   }, [visible])
+
+  // Each map holds a WebGL context and phones allow only a few, so a closed day map lets go of its own.
+  useEffect(() => () => {
+    map.current?.remove()
+    map.current = null
+    started.current = false
+  }, [])
 
   // The map's colours are set when it starts, so a switch to dark mode restarts the screen.
   useEffect(() => {

@@ -30,6 +30,13 @@ export const setRememberMap = (on: boolean) => {
 export const savedView = (): MapView | null => (rememberMap() ? read<MapView | null>('mapView', null) : null)
 export const saveView = (view: MapView) => rememberMap() && write('mapView', view)
 
+/** Days whose map is open on the Plan, by day ID. Closed unless opened, then kept until closed. */
+export const openDayMaps = () => read<string[]>('dayMaps', [])
+export const setDayMapOpen = (dayId: string, open: boolean) => {
+  const rest = openDayMaps().filter((id) => id !== dayId)
+  try { write('dayMaps', open ? [...rest, dayId] : rest) } catch { /* storage full or blocked: it just won't be remembered */ }
+}
+
 export const basemap = () => read<Basemap>('basemap', 'map')
 export const setBasemap = (b: Basemap) => write('basemap', b)
 

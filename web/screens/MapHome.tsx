@@ -16,6 +16,7 @@ import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
 import { TripBody, TripHeader, tripStartDay, type TripSheetActions } from '../components/TripSheet'
 import { OptionalList } from '../components/OptionalList'
+import { MAP_DAY_EVENT } from '../components/DayMap'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
@@ -429,6 +430,14 @@ export function MapHome({ trip, trips, onTrip, now, mode, actions, visible, focu
     if (day === null) el?.scrollTo({ top: 0, behavior: 'smooth' })
     else el?.querySelector(`[data-day="${day}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  // A day's Big map button on the Plan opens this tab on that day.
+  const showDayRef = useRef(showDay)
+  showDayRef.current = showDay
+  useEffect(() => {
+    const on = (e: Event) => showDayRef.current((e as CustomEvent<number>).detail)
+    window.addEventListener(MAP_DAY_EVENT, on)
+    return () => window.removeEventListener(MAP_DAY_EVENT, on)
+  }, [])
 
   const openPin = (p: Pin) => setPin(p)
   const startMove = () => {
