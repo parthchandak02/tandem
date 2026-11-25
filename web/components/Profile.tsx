@@ -1,5 +1,6 @@
 // Who's on this phone, their trips and how the app looks. Opens from the initial at the top of every screen.
 import { useEffect, useState } from 'react'
+import { cacheDocFile, hasSavedDoc } from '../../shared/documents'
 import { agoLabel, dayLabel } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
 import { getReadiness, postReadiness, type TripChoice } from '../lib/sync'
@@ -160,7 +161,7 @@ function useSavedFiles(trip: Trip) {
   const [saved, setSaved] = useState<number | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  const has = async (f: string) => !!(await caches.match(f).catch(() => undefined))
+  const has = (f: string) => hasSavedDoc(f)
   const count = async () => ('caches' in window ? (await Promise.all(files.map(has))).filter(Boolean).length : 0)
   useEffect(() => {
     void count().then(setSaved)
@@ -169,14 +170,7 @@ function useSavedFiles(trip: Trip) {
     if (!navigator.onLine || !('caches' in window)) return setNote('Connect to save files')
     setBusy(true)
     setNote('Saving files...')
-    await Promise.all(
-      files.map(async (f) => {
-        if (await has(f)) return
-        const res = await fetch(f, { credentials: 'same-origin' }).catch(() => null)
-        // The service worker usually keeps a copy; this makes sure it's there before recounting.
-        if (res?.ok && !(await has(f))) await caches.open('documents').then((c) => c.put(f, res)).catch(() => {})
-      }),
-    )
+    await Promise.all(files.map(cacheDocFile))
     const n = await count()
     setSaved(n)
     setBusy(false)
