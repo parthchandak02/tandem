@@ -166,6 +166,14 @@ export function dayLabel(iso: string): string {
   return dateFmt({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(at)).replace(',', '')
 }
 
+/** "2027-01-30" as its parts: { weekday: "Sat", date: "30", month: "Jan" }. */
+export function dateParts(iso: string): { weekday: string; date: string; month: string } {
+  const at = Date.parse(`${iso}T00:00:00Z`)
+  if (!iso || !Number.isFinite(at)) return { weekday: '', date: '', month: '' }
+  const d = new Date(at)
+  return { weekday: dateFmt({ weekday: 'short' }).format(d), date: String(d.getUTCDate()), month: dateFmt({ month: 'short' }).format(d) }
+}
+
 /** "09:30" becomes "9:30 AM". Anything that isn't a clock time is shown as it was written. */
 export function clock(hhmm: string): string {
   const m = hhmm.match(/^(\d{1,2}):(\d{2})/)

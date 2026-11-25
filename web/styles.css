@@ -369,6 +369,23 @@ ul.shadow-card,
 }
 @media (prefers-reduced-motion: reduce) { .found { animation: none; box-shadow: 0 0 0 3px var(--sun); } }
 
+/* The day you're on (Parth picked M3, 25 Nov 2026): its photo card lifts and the photo slowly
+   zooms; the other days' cards sit a little back. Only the photo card moves, so the timeline,
+   drag handles and night lines stay exactly where they are. */
+.day-card { transition: transform .45s cubic-bezier(.2, .7, .2, 1), box-shadow .45s ease; transform: scale(.975); }
+.day-card[data-active] { transform: none; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+.day-photo { transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+.day-card[data-active] .day-photo { transform: scale(1.06); }
+/* One gold ring when you jump to a day. It is drawn inside the card on its own layer with the
+   card's own corner radius, so it traces the rounded outline exactly and is never clipped. */
+.day-pulse { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px var(--sun); opacity: 0; animation: day-pulse 1.4s ease-in-out 1; }
+@keyframes day-pulse { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .day-card, .day-photo { transition: none; }
+  .day-card[data-active] .day-photo { transform: none; }
+  .day-pulse { animation: none; opacity: 1; }
+}
+
 /* The view-only copy at /view hides every control that changes the trip. The server refuses
    changes there anyway; this keeps viewers from seeing buttons that do nothing. */
 .view-only [data-edit] { display: none !important; }

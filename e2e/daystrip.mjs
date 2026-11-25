@@ -1,0 +1,54 @@
+// The day strip and day cards (Parth, 25 Nov 2026): calendar tiles reading "#8 · SAT" over the
+// date, a date block beside each day's title, the day you're on lifted with its photo zoomed,
+// and one gold ring when you jump to a day that traces the card's rounded corners exactly.
+import { chromium } from 'playwright'
+const base = `http://127.0.0.1:${process.env.PORT}`
+const browser = await chromium.launch()
+let failed = 0
+const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failed++ }
+
+for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'], [1440, 900, 'dark']]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, timezoneId: 'America/Los_Angeles' })
+  await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
+  const page = await ctx.newPage()
+  await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
+  await page.getByRole('button', { name: 'Alex' }).click()
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Plan' }).click()
+  await page.evaluate(() => { location.hash = 'Plan' })
+  await page.waitForTimeout(1200)
+
+  const tile = page.getByRole('button', { name: /^Day 2, / }).first()
+  const band = await tile.locator('span').nth(1).textContent()
+  check(/^#2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the tile band reads like "#2 · MON" (${band.trim()})`)
+  const fits = await tile.evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))
+  check(fits, `${width}px: nothing in a tile is cut off`)
+
+  await tile.click()
+  await page.waitForTimeout(150)
+  const ring = await page.evaluate(() => {
+    const pulse = document.querySelector('.day-pulse')
+    if (!pulse) return null
+    const card = pulse.closest('[data-day-card]')
+    const a = card.getBoundingClientRect(), b = pulse.getBoundingClientRect()
+    const cs = getComputedStyle(card), ps = getComputedStyle(pulse)
+    return {
+      day: card.closest('section').getAttribute('aria-label'),
+      sameBox: Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5,
+      sameCorners: ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].every((c) => cs[`border${c}Radius`] === ps[`border${c}Radius`]),
+      inset: ps.boxShadow.includes('inset'),
+      running: document.getAnimations().some((x) => x.animationName === 'day-pulse'),
+    }
+  })
+  check(ring?.day === 'Day 2', `${width}px: jumping to Day 2 rings Day 2's card (${ring?.day})`)
+  check(ring?.sameBox && ring?.sameCorners, `${width}px: the ring has the card's exact box and rounded corners`)
+  check(ring?.inset, `${width}px: the ring is drawn inside the card, so nothing clips it`)
+  check(ring?.running, `${width}px: the ring plays`)
+  await page.waitForTimeout(1800)
+  check(await page.evaluate(() => document.getAnimations().every((x) => x.animationName !== 'day-pulse')), `${width}px: the ring finishes and goes`)
+  check(await page.evaluate(() => document.querySelector('section[aria-label="Day 2"] [data-day-card]')?.hasAttribute('data-active')), `${width}px: Day 2's card is the lifted one`)
+  check(await page.locator('section[aria-label="Day 2"] [data-day-card] h1').evaluate((h) => h.scrollHeight <= h.clientHeight + 1), `${width}px: Day 2's title is not cut off`)
+  await page.screenshot({ path: `local/shots/daystrip-${width}-${scheme}.png` })
+  await ctx.close()
+}
+await browser.close()
+if (failed) { console.log(`${failed} failed`); process.exit(1) }
