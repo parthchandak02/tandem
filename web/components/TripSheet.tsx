@@ -2,11 +2,13 @@
 // directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
 // another day. Everything you reach for on the road is one tap from here: Wallet and Spend.
 import { useState } from 'react'
+import { docsFor } from '../../shared/documents'
 import { directionsUrl } from '../../shared/map'
 import { countdown, dayItems, dayLabel, optionalItems, todayView, whenLabel } from '../../shared/time'
-import type { Day, Item, Trip } from '../../shared/trip'
+import type { Day, Item, Trip, TripDocument } from '../../shared/trip'
 import { WeatherWarning } from '../screens/Today'
 import { VIEW } from '../lib/view'
+import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { DoneFold, ItemRow, NightRow } from './ItemRow'
 import { OptionalList } from './OptionalList'
@@ -21,6 +23,10 @@ export interface TripSheetActions {
   onSpend: () => void
   onRate: (item: Item, stars: number) => void
   onWear: (day: number) => void
+  /** Opens a confirmation or other linked file. */
+  onDoc?: (d: TripDocument) => void
+  /** Opens Book next at a booking. */
+  onBookFlow?: (bookingId?: string) => void
 }
 
 /** Right after something is done, one tap to say how it was. It goes once rated or waved away. */
@@ -102,7 +108,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
 }
 
 /** Where the night is: the place, its address, the code to give at the desk, and the way there. */
-function Tonight({ trip, day }: { trip: Trip; day: Day }) {
+export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?: Pick<TripSheetActions, 'onDoc' | 'onBookFlow'> }) {
   const [copied, setCopied] = useState(false)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   if (!stay) return null
@@ -110,12 +116,20 @@ function Tonight({ trip, day }: { trip: Trip; day: Day }) {
   const place = trip.places.find((p) => p.id === stay.placeId)
   const where = place ? `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(stay.place)}` : `https://maps.apple.com/?q=${encodeURIComponent(stay.address || `${stay.place} ${stay.base}`)}`
   const code = booking?.confirmation
+  const unbooked = booking && !booking.booked && !code
+  const docs = docsFor(trip, ...[stay.bookingId, stay.id].filter((x): x is string => Boolean(x)))
   return (
     <section aria-label="Tonight" className="shadow-card rounded-card bg-card px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted"><Icon name="moon" size={15} />{stay.checkIn === day.date ? 'Check in tonight' : 'Tonight'}</p>
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
+        <Icon name="moon" size={15} />{stay.checkIn === day.date ? 'Check in tonight' : 'Tonight'}
+        {booking && (unbooked
+          ? <span className="ml-auto inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span>
+          : <span className="ml-auto inline-flex h-6 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] font-bold text-on-teal"><Icon name="check" size={12} />Booked</span>)}
+      </p>
       <p className="mt-0.5 text-[17px] leading-tight font-extrabold">{stay.place}</p>
       {stay.address && <p className="text-sm font-medium text-muted">{stay.address}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
+        {unbooked && actions?.onBookFlow && <button data-edit onClick={() => actions.onBookFlow!(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
         <a href={where} target="_blank" rel="noreferrer" className={pill}><Icon name="directions" size={17} />Directions</a>
         {code && (
           <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
@@ -123,6 +137,7 @@ function Tonight({ trip, day }: { trip: Trip; day: Day }) {
           </button>
         )}
       </div>
+      {actions?.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} /></div>}
     </section>
   )
 }
@@ -144,7 +159,7 @@ export function TripBody({ trip, day, actions }: { trip: Trip; day: Day; actions
         </ul>
       )}
       <OptionalList items={optionalItems(trip, day.day)} onOpen={actions.onOpen} onPlanIn={actions.onPlanIn} />
-      <Tonight trip={trip} day={day} />
+      <Tonight trip={trip} day={day} actions={actions} />
     </div>
   )
 }
