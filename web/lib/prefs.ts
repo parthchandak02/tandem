@@ -30,6 +30,12 @@ export const setRememberMap = (on: boolean) => {
 export const savedView = (): MapView | null => (rememberMap() ? read<MapView | null>('mapView', null) : null)
 export const saveView = (view: MapView) => rememberMap() && write('mapView', view)
 
+/** The day last shown on the Trip tab, for opening there again when it isn't a trip day. */
+export const lastTripDay = () => read<number | null>('tripDay', null)
+export const setLastTripDay = (day: number) => {
+  try { write('tripDay', day) } catch { /* storage blocked: it opens on the first day next time */ }
+}
+
 /** Days whose map is open on the Plan, by day ID. Closed unless opened, then kept until closed. */
 export const openDayMaps = () => read<string[]>('dayMaps', [])
 export const setDayMapOpen = (dayId: string, open: boolean) => {

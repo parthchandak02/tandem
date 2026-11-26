@@ -1,5 +1,5 @@
-// Trip mode: the map and one day sheet. Days by swipe or arrows, Wallet and spending one tap away,
-// Done then a quick rating, and a way back from any other screen. Plan mode has every screen.
+// The Trip tab: the map and one day sheet. Days by swipe or arrows, Wallet and spending one tap away,
+// Done then a quick rating. Since 25 Nov 2026 there are no modes: one tab bar, always there.
 // Run with: sh scripts/e2e.sh tripmode
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
@@ -31,7 +31,7 @@ await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Map`) // 9 AM in Kyoto on Day
 await page.getByRole('button', { name: 'Alex' }).click()
 const header = page.locator('[data-sheet-header]')
 await header.getByText(/^Day 2 · /).waitFor()
-check('Trip mode opens on today, with no tab bar', !(await page.getByRole('navigation', { name: 'Main' }).count()))
+check('the Trip tab opens on today, with the tab bar there', await page.getByRole('navigation', { name: 'Main' }).isVisible())
 check('the sheet leads with now or next and directions', (await header.getByText(/^(Now|Next)/).first().isVisible()) && (await header.getByRole('link', { name: 'Directions' }).isVisible()))
 
 await header.getByRole('button', { name: 'Next day' }).click()
@@ -47,7 +47,7 @@ check('and swiping back returns', await header.getByText(/^Day 2 · /).isVisible
 await header.getByRole('button', { name: 'Wallet' }).click()
 await page.getByRole('dialog', { name: 'Wallet' }).waitFor()
 check('Wallet opens over the map', await page.getByRole('heading', { name: 'Wallet' }).isVisible())
-await page.getByRole('button', { name: 'Back to map' }).click()
+await page.getByRole('button', { name: 'Back to trip' }).click()
 check('and closes back to it', !(await page.getByRole('dialog', { name: 'Wallet' }).count()))
 
 await header.getByRole('button', { name: 'Log spending' }).click()
@@ -77,12 +77,11 @@ await sheet.getByLabel('Review').fill('Worth the climb')
 await sheet.getByLabel('Review').blur()
 check('a note saves as the review', (await waitRow(heroId, (r) => r?.Review === 'Worth the climb'))?.Review === 'Worth the climb')
 await page.keyboard.press('Escape'); await page.waitForTimeout(400)
-check('another screen in Trip mode has a way back to the map', await page.getByRole('link', { name: 'Back to map' }).isVisible())
-await page.getByRole('link', { name: 'Back to map' }).click()
+await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Trip' }).click()
 await header.getByText(/^Day 2 · /).waitFor()
-
-await page.getByRole('button', { name: 'Plan', exact: true }).first().click()
+check('the Trip tab takes you back to today', true)
 const tabs = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
-check('Plan mode has every screen', ['Map', 'Plan', 'To do', 'Wallet', 'Money'].every((t) => tabs.includes(t)), tabs.join(','))
+check('one tab bar has every screen', ['Trip', 'Plan', 'To do', 'Wallet', 'Money'].every((t) => tabs.includes(t)), tabs.join(','))
+check('there is no Plan or Trip switch any more', !(await page.getByRole('group', { name: 'Mode' }).count()))
 check('no page errors', !errors.length, errors.join(' | '))
 await browser.close()

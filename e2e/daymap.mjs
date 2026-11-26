@@ -1,5 +1,5 @@
 // A day's own map on the Plan (Parth, 25 Nov 2026: the map drawer, closed until opened, kept
-// open per phone, a live map that works with no signal, Big map opens the Map tab on that day).
+// open per phone, a live map that works with no signal, Big map opens the Trip tab on that day).
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
 const browser = await chromium.launch()
@@ -14,7 +14,6 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1440, 900, 'dark']]
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
   await page.getByRole('button', { name: 'Alex' }).click()
-  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Plan' }).click()
   await page.evaluate(() => { location.hash = 'Plan' })
   await page.waitForTimeout(1200)
   const button = page.getByRole('button', { name: 'Map of Day 1' })
@@ -38,10 +37,9 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1440, 900, 'dark']]
 
   await page.locator('[data-day-map="1"]').getByRole('button', { name: 'Big map' }).click()
   await page.waitForTimeout(1500)
-  check(await page.evaluate(() => location.hash) === '#Map', `${width}px: Big map opens the Map tab`)
+  check(await page.evaluate(() => location.hash) === '#Map', `${width}px: Big map opens the Trip tab`)
   if (width > 1000) {
-    const chip = page.locator('button[aria-label^="Day 1, "]').first()
-    check(await chip.getAttribute('aria-pressed') === 'true', `${width}px: the Map tab is on Day 1`)
+    check(await page.locator('[data-sheet-header]').getByText(/^Day 1 · /).isVisible(), `${width}px: the Trip tab is on Day 1`)
   }
   await page.evaluate(() => { location.hash = 'Plan' })
   await page.waitForTimeout(800)
