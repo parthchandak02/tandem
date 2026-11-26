@@ -105,7 +105,7 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
       <DayBalanceBar b={dayBalance(trip, day)}>
         {canMap && (
           <button onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
-            <span className={`flex h-6 items-center gap-1 rounded-full border-2 px-1.5 text-[12px] font-bold ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} />Map</span>
+            <span className={`flex h-6 items-center rounded-full border-2 px-1.5 ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} /></span>
           </button>
         )}
         <WearChip trip={trip} day={day} onOpen={onWear} />
@@ -219,13 +219,13 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 onClick={() => go(i)}
                 aria-current={i === index ? 'true' : undefined}
                 aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
-                className="press relative grid h-[72px] w-[70px] shrink-0 grid-rows-[20px_1fr] overflow-hidden rounded-2xl bg-teal text-white"
-                style={{ outline: i === index ? '3px solid var(--teal)' : 'none', outlineOffset: 2 }}
+                className="press relative grid h-[72px] w-[70px] shrink-0 grid-rows-[20px_1fr] overflow-hidden rounded-card bg-teal text-white"
+                style={{ outline: i === index ? 'var(--ring-w) solid var(--teal)' : 'none', outlineOffset: 2 }}
               >
-                {/* Calendar tile (Parth picked S2 with "#8 · FRI" on the band, 25 Nov 2026). */}
+                {/* Calendar tile (Parth picked S2 with "8 · FRI" on the band, 25 Nov 2026). Same corners as the day cards. */}
                 {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-0 bg-black/45" />
-                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">#{d.day} · {dateParts(d.date).weekday.toUpperCase()}</span>
+                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{d.day} · {dateParts(d.date).weekday.toUpperCase()}</span>
                 <span className="relative grid content-center justify-items-center">
                   <span className="font-display text-[22px] leading-none font-semibold">{dateParts(d.date).date}</span>
                   <span className="mt-0.5 text-[12px] leading-none font-bold">{dateParts(d.date).month}</span>

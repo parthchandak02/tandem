@@ -231,7 +231,8 @@ a {
 /* The side gutter every screen uses, so content runs edge to edge with the same small margin at
    every width: 16px on a phone, 24px from tablet width. Sideways card rows (OptionCard's Strip)
    bleed by the same amounts, so change both together. */
-:root { --gutter: 16px; --bar-control: 38px; }
+:root { --gutter: 16px; --bar-control: 38px; --ring-w: 3px; }
+/* --ring-w: every "you are here" ring (the day strip, the day card pulse) is this thick and --teal. */
 /* A control drawn smaller than 44 px (the top bar's 38 px buttons) still gets a 44 px tap area. */
 .tap-44 { position: relative; }
 .tap-44::after { content: ''; position: absolute; inset-block: min(0px, calc((100% - 44px) / 2)); inset-inline: min(0px, calc((100% - 44px) / 2)); }
@@ -378,7 +379,7 @@ ul.shadow-card,
 .day-card[data-active] .day-photo { transform: scale(1.06); }
 /* One gold ring when you jump to a day. It is drawn inside the card on its own layer with the
    card's own corner radius, so it traces the rounded outline exactly and is never clipped. */
-.day-pulse { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px var(--sun); opacity: 0; animation: day-pulse 1.4s ease-in-out 1; }
+.day-pulse { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 var(--ring-w) var(--teal); opacity: 0; animation: day-pulse 1.4s ease-in-out 1; }
 @keyframes day-pulse { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .day-card, .day-photo { transition: none; }

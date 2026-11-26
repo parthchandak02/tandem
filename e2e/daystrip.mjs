@@ -1,4 +1,4 @@
-// The day strip and day cards (Parth, 25 Nov 2026): calendar tiles reading "#8 · SAT" over the
+// The day strip and day cards (Parth, 25 Nov 2026): calendar tiles reading "8 · SAT" over the
 // date, a date block beside each day's title, the day you're on lifted with its photo zoomed,
 // and one gold ring when you jump to a day that traces the card's rounded corners exactly.
 import { chromium } from 'playwright'
@@ -19,7 +19,7 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
 
   const tile = page.getByRole('button', { name: /^Day 2, / }).first()
   const band = await tile.locator('span').nth(1).textContent()
-  check(/^#2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the tile band reads like "#2 · MON" (${band.trim()})`)
+  check(/^2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the tile band reads like "2 · MON" (${band.trim()})`)
   const fits = await tile.evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))
   check(fits, `${width}px: nothing in a tile is cut off`)
 
@@ -36,12 +36,17 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
       sameBox: Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5,
       sameCorners: ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].every((c) => cs[`border${c}Radius`] === ps[`border${c}Radius`]),
       inset: ps.boxShadow.includes('inset'),
+      // Same thickness and colour as the strip's ring around the day you're on.
+      sameRing: (() => { const t = document.querySelector('[aria-current="true"]'); const ts = getComputedStyle(t); return ps.boxShadow.includes(ts.outlineWidth) && ps.boxShadow.startsWith(ts.outlineColor) })(),
+      sameTileCorners: getComputedStyle(document.querySelector('[aria-current="true"]')).borderTopLeftRadius === cs.borderTopLeftRadius,
       running: document.getAnimations().some((x) => x.animationName === 'day-pulse'),
     }
   })
   check(ring?.day === 'Day 2', `${width}px: jumping to Day 2 rings Day 2's card (${ring?.day})`)
   check(ring?.sameBox && ring?.sameCorners, `${width}px: the ring has the card's exact box and rounded corners`)
   check(ring?.inset, `${width}px: the ring is drawn inside the card, so nothing clips it`)
+  check(ring?.sameRing, `${width}px: the card ring matches the strip ring's thickness and colour`)
+  check(ring?.sameTileCorners, `${width}px: strip tiles have the same corners as the day cards`)
   check(ring?.running, `${width}px: the ring plays`)
   await page.waitForTimeout(1800)
   check(await page.evaluate(() => document.getAnimations().every((x) => x.animationName !== 'day-pulse')), `${width}px: the ring finishes and goes`)
