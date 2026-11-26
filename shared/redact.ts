@@ -23,7 +23,9 @@ const DATE_SHAPE = /\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|\d{1,4}
 const TEXT = new Set(['Plan', 'Where', 'Notes', 'Plan B', 'What', 'For', 'Terms', 'Why', 'Tip', 'Reviews', 'Pros', 'Cons', 'Task', 'Wish', 'Where and why', 'Title', 'Description', 'Weather note', 'Lunch', 'Dinner'])
 
 /** A code has a digit in it or is all capitals, so a word like "Booking" next to it is left alone. */
-const looksLikeCode = (s: string) => s.length >= MIN_SECRET && (/\d/.test(s) || (/^[A-Z0-9-]+$/.test(s) && s.length >= 5))
+// A bare number under 5 digits is a year, a time or a count ("31 Jan 2027, 2 adults"), not a
+// code: masking "2027" once blanked every date in the view-only copy (25 Nov 2026).
+const looksLikeCode = (s: string) => s.length >= MIN_SECRET && !/^\d{1,4}$/.test(s) && (/\d/.test(s) || (/^[A-Z0-9-]+$/.test(s) && s.length >= 5))
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

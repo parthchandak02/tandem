@@ -23,6 +23,16 @@ describe('view-only redaction', () => {
   const t = parseTrip(after)
   const all = JSON.stringify(after)
 
+  test('a confirmation that mentions a date or a count leaves every date alone', () => {
+    const r = raw()
+    r.Bookings!.find((x) => x[0] === 'bk-0001')![COLUMNS.Bookings.indexOf('Confirmation')] = 'Order 3817715 (2x Adult, 31 Jan 2027 10:00 AM)'
+    const before = doc(r)
+    const kept = parseTrip(redactDoc(before))
+    const orig = parseTrip(before)
+    expect(kept.days.map((d) => d.date)).toEqual(orig.days.map((d) => d.date))
+    expect(JSON.stringify(redactDoc(before))).not.toContain('3817715')
+  })
+
   test('booking codes are masked everywhere, including inside notes', () => {
     expect(all).not.toContain('55QHT2')
     expect(t.bookings.find((b) => b.id === 'bk-0001')!.confirmation).toBe(MASK)
