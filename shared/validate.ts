@@ -353,7 +353,8 @@ const messyNotes: Rule = (trip) =>
   trip.items.flatMap((i) => {
     const b = trip.bookings.find((x) => x.id === i.bookingId || x.itemIds.includes(i.id))
     const repeats = !!b?.confirmation && b.confirmation.length >= 5 && i.notes.includes(b.confirmation)
-    if (i.notes.length <= 220 && !repeats) return []
+    // Long notes only matter on booked plans; ideas and options carry research on purpose.
+    if ((i.notes.length <= 220 || !b?.booked) && !repeats) return []
     return [{ rule: 'notes', level: 'warning' as const, day: i.day, ids: [i.id, ...(b ? [b.id] : [])], message: `${i.plan}: ${repeats ? 'notes repeat the booking code' : 'notes are long'}. Move facts into the booking's fields and keep notes to two short lines.` }]
   })
 
