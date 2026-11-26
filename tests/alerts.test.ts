@@ -50,6 +50,16 @@ describe('booking reminders', () => {
   })
 })
 
+describe('late bookings', () => {
+  it('stay in the bell until booked, not just a week', () => {
+    const t = trip((raw) => setCell(raw, 'Bookings', 'bk-0001', 'Book by', '2027-02-01'))
+    const late = dueAlerts(t, { now: at('2027-03-20', '12:00'), zone: LA }).find((a) => a.key === 'book:2027-02-01:+1')
+    expect(late?.title).toMatch(/past due/)
+    const booked = trip((raw) => { setCell(raw, 'Bookings', 'bk-0001', 'Book by', '2027-02-01'); setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE') })
+    expect(dueAlerts(booked, { now: at('2027-03-20', '12:00'), zone: LA }).some((a) => a.key === 'book:2027-02-01:+1')).toBe(false)
+  })
+})
+
 describe('on the trip', () => {
   const TOKYO = 'Asia/Tokyo'
   it('sends tomorrow the evening before and today in the morning', () => {

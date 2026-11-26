@@ -53,7 +53,9 @@ export function allAlerts(trip: Trip, opts: AlertOptions): Alert[] {
   const endOf = (date: string) => at(shift(date, 1), 0)
   const out: Alert[] = []
 
-  // Bookings: three days ahead, on the day, and once the day after if still not booked.
+  // Bookings: three days ahead, on the day, and from the day after until it's booked or the trip is
+  // over. It used to stop a week after the date, so a weeks-late stay left the bell (26 Nov 2026).
+  // A push still goes out once: sends are keyed and remembered.
   for (const [date, list] of group(trip.bookings.filter((b) => !b.booked), (b) => b.bookBy)) {
     const what = names(list.map((b) => b.what))
     const n = list.length
@@ -62,7 +64,7 @@ export function allAlerts(trip: Trip, opts: AlertOptions): Alert[] {
     out.push(
       { key: `book:${date}:-3`, kind: 'book', title: `${plural(n, 'booking')} due ${dayLabel(date)}`, body: what + note, url: '#Lists/Bookings', urgent: false, at: at(shift(date, -3), 9), until: at(date, 9) },
       { key: `book:${date}:0`, kind: 'book', title: n === 1 ? 'Book today' : `${n} bookings due today`, body: what + note, url: '#Lists/Bookings', urgent: true, at: at(date, 9), until: endOf(date) },
-      { key: `book:${date}:+1`, kind: 'book', title: `${plural(n, 'booking')} past due`, body: `${what}. Still worth booking, but check they're available.`, url: '#Lists/Bookings', urgent: true, at: at(shift(date, 1), 9), until: endOf(shift(date, 6)) },
+      { key: `book:${date}:+1`, kind: 'book', title: `${plural(n, 'booking')} past due`, body: `${what}. Still worth booking, but check they're available.`, url: '#Lists/Bookings', urgent: true, at: at(shift(date, 1), 9), until: endOf(trip.endDate && trip.endDate > date ? trip.endDate : shift(date, 6)) },
     )
   }
 

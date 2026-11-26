@@ -28,6 +28,9 @@ for p in $PORT $CONNECTOR_PORT $VIEW_PORT; do
 done
 DATA=$(mktemp -d)
 TANDEM_DATA_DIR=$DATA npx tsx scripts/seed.ts >/dev/null
+# The full offline map (data/maps) is too big for git; link it in so the map test can save it.
+MAPS=${E2E_MAPS_DIR:-$PWD/data/maps}
+[ -d "$MAPS" ] && ln -s "$MAPS" "$DATA/maps"
 TANDEM_JOBS=off TANDEM_DATA_DIR=$DATA PORT=$PORT CONNECTOR_PORT=$CONNECTOR_PORT VIEW_PORT=$VIEW_PORT TANDEM_CONNECTOR_PASSPHRASE= node --import tsx server/main.ts >"$DATA/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$DATA"' EXIT

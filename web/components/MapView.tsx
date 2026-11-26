@@ -187,7 +187,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ trip, lin
       addProtocol('pmtiles', protocol.tile)
       const dark = isDark()
       const c = pinColours(dark)
-      const view = mini ? null : savedView()
+      // Where you left off, but only for the day the sheet shows now: a view saved on another day
+      // left the map somewhere else while the sheet said today (26 Nov 2026).
+      const saved = mini ? null : savedView()
+      const view = saved && saved.day === dayRef.current ? saved : null
       restored.current = !!view
       const m = new Map({ container: box.current!, style: journalStyle(dark), attributionControl: false, ...(view ? { center: [view.lng, view.lat] as [number, number], zoom: view.zoom } : { bounds: [[167.3, -45.9], [174.2, -42]] as [[number, number], [number, number]] }), transformConstrain: (center, zoom) => ({ center, zoom }), dragRotate: false, pitchWithRotate: false, touchPitch: false, cooperativeGestures: mini })
       m.touchZoomRotate.disableRotation()
