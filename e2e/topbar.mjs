@@ -1,7 +1,7 @@
 // The top-right buttons: frosted glass, sharp icons, in light and dark; and they never sit on
 // anything. Parth, 25 Nov 2026: the Plan/Trip pill was too tall and, zoomed in, covered the tops
 // of the day tiles. The bar is one 44 px row, the same as each screen's title row, so every
-// screen is checked at phone, tablet, laptop and zoomed-in widths, in Plan and Trip mode.
+// screen is checked at phone, tablet, laptop and zoomed-in widths, on every tab.
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
 const browser = await chromium.launch()
@@ -24,7 +24,7 @@ for (const scheme of ['light', 'dark']) {
 // Everything the bar overlaps: visible buttons, links and text outside the bar. The map canvas is
 // fine to float over; its own controls are not.
 const overlaps = () => {
-  const bar = document.querySelector('[role="group"][aria-label="Mode"]').parentElement
+  const bar = document.querySelector('button[aria-label="Search"]').parentElement
   const b = bar.getBoundingClientRect()
   const hits = []
   for (const el of document.querySelectorAll('button, a, [role="button"], h1, h2, p, img')) {
@@ -42,7 +42,7 @@ const overlaps = () => {
     const hit = rects.some((r) => r.width >= 2 && r.height >= 2 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1)
     if (hit) hits.push(`${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24)}"`)
   }
-  return { hits: [...new Set(hits)].slice(0, 5), height: document.querySelector('[role="group"][aria-label="Mode"]').getBoundingClientRect().height }
+  return { hits: [...new Set(hits)].slice(0, 5), height: document.querySelector('button[aria-label="Search"]').getBoundingClientRect().height }
 }
 for (const width of [390, 820, 1100, 1440]) {
   const ctx = await browser.newContext({ viewport: { width, height: 860 }, colorScheme: 'dark', timezoneId: 'America/Los_Angeles' })
@@ -51,15 +51,14 @@ for (const width of [390, 820, 1100, 1440]) {
   await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Map`)
   await page.getByRole('button', { name: 'Alex' }).click()
   await page.waitForTimeout(1500)
-  for (const mode of ['Plan', 'Trip']) {
-    await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: mode }).click()
-    const tabs = mode === 'Plan' ? ['#Map', '#Plan', '#Lists', '#Wallet', '#Money'] : ['#Map']
-    for (const hash of tabs) {
+  {
+    const mode = 'Tab'
+    for (const hash of ['#Map', '#Plan', '#Lists', '#Wallet', '#Money', '#Wear']) {
       await page.evaluate((h) => { location.hash = h }, hash)
       await page.waitForTimeout(900)
       const { hits, height } = await page.evaluate(overlaps)
       check(hits.length === 0, `${width}px ${mode} ${hash}: top bar covers nothing${hits.length ? ` (covers ${hits.join(', ')})` : ''}`)
-      check(height <= 40, `${width}px ${mode} ${hash}: Plan/Trip pill is ${Math.round(height)} px tall (40 at most)`)
+      check(height <= 40, `${width}px ${mode} ${hash}: top buttons are ${Math.round(height)} px tall (40 at most)`)
     }
   }
   await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)

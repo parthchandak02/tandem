@@ -13,7 +13,6 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   const page = await ctx.newPage()
   await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
   await page.getByRole('button', { name: 'Alex' }).click()
-  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Plan' }).click()
   await page.evaluate(() => { location.hash = 'Plan' })
   await page.waitForTimeout(1200)
 

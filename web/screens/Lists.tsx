@@ -8,6 +8,7 @@ import { dayLabel, localDate } from '../../shared/time'
 import { type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
 import { validate, type Problem } from '../../shared/validate'
 import { flightTime } from '../../shared/wallet'
+import { Countdown } from '../components/Countdown'
 import { Icon } from '../components/Icon'
 import { Tick } from '../components/ItemRow'
 import { Amount } from '../components/Amount'
@@ -416,6 +417,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
     <main className="pt-safe scroller h-full">
       <div className="px-(--gutter) pb-28 md:pb-6">
         <h1 className="pt-3 text-[30px] leading-tight font-extrabold tracking-tight">{segment in extra ? extra[segment as keyof typeof extra] : 'To do'}</h1>
+        {!(segment in extra) && <Countdown trip={trip} now={now} />}
         <nav aria-label="Lists" className="pager sticky top-0 z-[2] -mx-(--gutter) flex gap-1.5 overflow-x-auto bg-paper px-(--gutter) pt-1.5 pb-1">
           {tabs.map((t) => (
             <a key={t.label} href={`#Lists/${t.href}`} aria-current={t.on ? 'page' : undefined} className={pill(t.on)}>

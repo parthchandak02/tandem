@@ -33,8 +33,9 @@ await page.goto(`${base}/?debug&now=${planNow}`)
 await page.getByRole('button', { name: who }).click()
 await mapReady()
 await page.waitForTimeout(1200)
-check('opens in Plan mode before the trip', await page.getByRole('button', { name: 'Plan', exact: true }).first().getAttribute('aria-pressed') === 'true')
-check('Plan mode shows every screen, Wallet too', await page.getByRole('link', { name: 'Money' }).isVisible() && await page.getByRole('link', { name: 'Wallet' }).isVisible())
+const tabs = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
+check('one tab bar, with the map as the Trip tab', ['Trip', 'Plan', 'To do', 'Wallet', 'Money'].every((t) => tabs.includes(t)), tabs.join(','))
+check('before the trip it opens on a day sheet', await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).isVisible())
 await page.screenshot({ path: `${out}/map-plan.png` })
 
 const peekTop = await sheetTop()
@@ -43,26 +44,16 @@ await page.waitForTimeout(700)
 const halfTop = await sheetTop()
 check('dragging the sheet up lifts it', halfTop < peekTop - 200, `${Math.round(peekTop)} to ${Math.round(halfTop)}`)
 
-const body = page.locator('[data-sheet-body]')
-await body.evaluate((el) => {
-  const card = el.querySelectorAll('[data-day]')[3]
-  el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 20
-})
-await page.waitForFunction(() => document.querySelector('button[aria-pressed="true"][aria-label^="Day 3"]'), null, { timeout: 4000 })
-check('scrolling the days moves the map to that day', true)
-await page.waitForTimeout(1300)
-await page.screenshot({ path: `${out}/map-journey.png` })
-
-await page.getByRole('button', { name: 'Trip', exact: true }).click()
-await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).waitFor()
-check('the switch flips to Trip mode, with no tab bar', !(await page.getByRole('navigation', { name: 'Main' }).count()))
-await page.getByRole('button', { name: 'Plan', exact: true }).first().click()
-await page.getByRole('link', { name: 'Money' }).waitFor()
+await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).click()
+const shown = await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().textContent()
+await page.reload()
+await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().waitFor()
+check('before the trip it reopens on the day you left', (await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().textContent()) === shown, shown)
 
 await page.goto(`${base}/?debug&now=${tripNow}#Map`)
 await mapReady()
 await page.waitForTimeout(1200)
-check('opens in Trip mode during the trip', await page.getByRole('button', { name: 'Trip', exact: true }).first().getAttribute('aria-pressed') === 'true')
+check('during the trip it opens on today', await page.locator('[data-sheet-header]').getByRole('button', { name: 'Back to today' }).count() === 0)
 await page.screenshot({ path: `${out}/map-trip.png` })
 
 const projected = await page.evaluate(() => {

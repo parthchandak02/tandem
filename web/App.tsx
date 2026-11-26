@@ -6,8 +6,7 @@ import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
-import { dayLabel, plannedStatus, sheetItems } from '../shared/time'
-import { autoMode, type Mode } from '../shared/map'
+import { dayLabel, plannedStatus, sheetItems, todayView } from '../shared/time'
 import type { Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
@@ -29,7 +28,6 @@ import { Lists, SEGMENTS, type ListActions, type Segment } from './screens/Lists
 import { Money } from './screens/Money'
 import { Trip } from './screens/Trip'
 import { Wallet } from './screens/Wallet'
-import { ModeSwitch } from './components/ModeSwitch'
 import type { Booking, TripDocument } from '../shared/trip'
 import { AlertsSheet, alertCount, alertOptions } from './components/Alerts'
 import { BookFlow, type BookActions } from './components/BookFlow'
@@ -43,14 +41,15 @@ import { useWeather, WeatherContext } from './lib/weather'
 // Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
 const TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Money', 'Today', 'Wallet']
 // On the trip, Today leads: it's what you open the app for.
-// Plan mode has every screen. Trip mode is the map and its day sheet, with Wallet and spending on it.
-const MODE_TABS: Record<Mode, string[]> = { plan: ['Map', 'Plan', 'Lists', 'Wear', 'Wallet', 'Money'], trip: ['Map'] }
+// One set of tabs (Parth dropped Plan and Trip modes, 25 Nov 2026). The Map tab is now the Trip tab:
+// the map with one day's sheet. Its hash stays #Map so old links and reminders still open it.
+const MAIN_TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Wallet', 'Money']
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet', Wear: 'shirt' }
-const LABELS: Record<string, string> = { Lists: 'To do' }
+const LABELS: Record<string, string> = { Map: 'Trip', Lists: 'To do' }
 const TOAST_MS = 5000
 const tabFromHash = (fallback = 'Map') => {
   const tab = location.hash.slice(1).split('/')[0]
-  // Today now lives in Trip mode's day sheet, so old links and reminders open the map.
+  // Today now lives in the Trip tab's day sheet, so old links and reminders open it.
   if (tab === 'Today') return 'Map'
   return TABS.includes(tab) ? tab : fallback
 }
@@ -73,7 +72,7 @@ function Private({ title }: { title: string }) {
   )
 }
 
-function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onProfile }: { queued: number; onSearch: () => void; alerts: number; onAlerts: () => void; mode: Mode; onMode: (m: Mode) => void; who: string; onProfile: () => void }) {
+function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onSearch: () => void; alerts: number; onAlerts: () => void }) {
   const net = useNet()
   const bar = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -97,15 +96,12 @@ function StatusBar({ queued, onSearch, alerts, onAlerts, mode, onMode, who, onPr
           Its width is published as --bar-w, and title rows keep that much space free. */}
       <div ref={bar} className="pointer-events-auto flex h-11 items-center gap-1.5">
         {note}
-        <ModeSwitch mode={mode} onMode={onMode} />
         {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
         <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={18} />
           {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
         <button onClick={onSearch} aria-label="Search" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
-        {/* Trip mode has no tab bar, so the profile sits up here. */}
-        {mode === 'trip' && <button data-edit onClick={onProfile} aria-label="Profile" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-[13px] font-extrabold text-ink">{who.slice(0, 1)}</button>}
       </div>
     </div>
   )
@@ -166,7 +162,6 @@ export function App() {
   const [dropFor, setDropFor] = useState<Item | null>(null)
   const [spot, setSpot] = useState<Spot | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
-  const [chosen, setChosen] = useState<Mode | null | undefined>(undefined)
   const [trips, setTrips] = useState<TripChoice[]>([])
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [walletOpen, setWalletOpen] = useState(false)
@@ -208,7 +203,6 @@ export function App() {
     // Viewers aren't one of the travellers, so they skip choosing a name.
     if (VIEW) setWho(VIEWER)
     else void getPref('who').then(setWho)
-    void getPref('mode').then((m) => setChosen((m as Mode) || null))
     void pickTrip().then(setTripId)
     void listTrips().then(setTrips)
   }, [])
@@ -217,9 +211,9 @@ export function App() {
 
   // On the trip, opening the app lands on Today unless a link said otherwise.
   useEffect(() => {
-    if (!trip || chosen === undefined || location.hash) return
-    if ((chosen ?? autoMode(trip, now)) === 'trip') setTab('Map')
-  }, [trip?.id, chosen]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!trip || location.hash) return
+    if (todayView(trip, now).day) setTab('Map')
+  }, [trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The add button hides while you scroll down any list and returns when you scroll back up, so it
   // never sits on top of what you're reading. Scroll events don't bubble, so this listens early.
@@ -284,7 +278,7 @@ export function App() {
     for (const d of trip?.days ?? []) if (d.photo) new Image().src = d.photo
   }, [trip?.days])
 
-  if (!trip || !doc || who === undefined || chosen === undefined) {
+  if (!trip || !doc || who === undefined) {
     return (
       <main className="flex h-full flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b p-8 pb-24 text-white">
         <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
@@ -355,16 +349,8 @@ export function App() {
     void setCell(doc, 'Itinerary', item.id, 'Plan B', item.plan)
     void setCell(doc, 'Itinerary', item.id, 'Status', 'Verify')
   }
-  const auto = autoMode(trip, now)
-  const mode = chosen ?? auto
-  // Choosing what the date already says clears the choice, so Trip mode still starts by itself.
-  const pickMode = (m: Mode) => {
-    const keep = m === auto ? null : m
-    setChosen(keep)
-    void setPref('mode', keep ?? '')
-    // A tab the other mode doesn't have goes to that mode's first tab: Map for Plan, Today for Trip.
-    if (!MODE_TABS[m].includes(tab)) location.hash = MODE_TABS[m][0]
-  }
+  // Done on a plan's own day finishes it like on the road: swipe it away, then rate it.
+  const onTheDay = (item: Item) => todayView(trip, now).day?.day === item.day
   const actions: MapActions = {
     onTick: tick,
     onPlanIn: planIn,
@@ -496,7 +482,7 @@ export function App() {
   return (
     <WeatherContext.Provider value={{ weather, loading: weatherLoading, unit }}>
     <div className="relative flex h-full flex-col md:flex-row">
-      <StatusBar queued={queued} who={who} onProfile={() => setProfile(true)} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} mode={mode} onMode={pickMode} />
+      <StatusBar queued={queued} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
       {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
@@ -505,17 +491,14 @@ export function App() {
       {update && !later && <UpdatePrompt onUpdate={update} onLater={() => setLater(true)} />}
       {walletOpen && (
         <div role="dialog" aria-modal="true" aria-label="Wallet" className="enter fixed inset-0 z-30 flex flex-col bg-paper">
-          <button onClick={() => setWalletOpen(false)} className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-40 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to map</button>
+          <button onClick={() => setWalletOpen(false)} className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-40 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to trip</button>
           <div className="min-h-0 flex-1 overflow-y-auto pb-24"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
         </div>
-      )}
-      {mode === 'trip' && tab !== 'Map' && tab !== 'Wear' && (
-        <a href="#Map" className={`fab ${fabAway ? 'away' : ''} press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-20 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold`}><Icon name="map" size={18} />Back to map</a>
       )}
       {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
-      {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={mode === 'trip'} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
+      {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} />}
       {tab !== 'Map' && tab !== 'Wear' && (
         <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
@@ -548,20 +531,20 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
-          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} mode={mode} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && VIEW && <Private title="Money" />}
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={mode === 'trip'} />}
+          {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={false} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
-      {mode === 'plan' && <nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
+      {<nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
         <ul className="flex md:h-full md:w-full md:flex-col md:pt-2">
-          {MODE_TABS[mode].map((t) => (
+          {MAIN_TABS.map((t) => (
             <li key={t} className="flex-1 md:flex-none">
               <a
                 href={`#${t}`}
