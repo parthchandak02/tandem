@@ -463,7 +463,7 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
       {spot && spotOpen && <SpotCard trip={trip} spot={spot} onClose={() => { setSpotOpen(false); onSpotDone() }} onAdd={(day) => { setSpotOpen(false); actions.onAddSpot(spot, day); onSpotDone() }} />}
       {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }} onBooked={actions.onBooked} />}
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
-      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={!!open && open.day === today} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />}
+      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={!!open && open.day === today} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} onDoc={actions.onDoc} onBookFlow={actions.onBookFlow} />}
     </div>
   )
 }

@@ -7,13 +7,15 @@ import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { mealOf, mixOf } from '../../shared/balance'
 import { MIX_COLOR } from './Balance'
+import { docsFor } from '../../shared/documents'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
-import type { Item, Trip } from '../../shared/trip'
+import type { Item, Trip, TripDocument } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Chip } from './Chip'
 import { Choice, dayOptions } from './Choice'
+import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
@@ -21,6 +23,11 @@ export type Edit = (item: Item, column: string, value: string) => void
 export interface PlaceActions {
   onLinkPlace: (item: Item, place: LinkedPlace) => void
   onDropPin: (item: Item) => void
+}
+/** Opens a linked file, and Book next at a booking. */
+export interface DocActions {
+  onDoc?: (d: TripDocument) => void
+  onBookFlow?: (bookingId?: string) => void
 }
 
 const UNDO_MS = 5000
@@ -151,10 +158,37 @@ function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
   )
 }
 
-function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions }) {
+/** The booking's state with its Book action, the code to copy, and its files. */
+function Booking({ trip, item, onDoc, onBookFlow }: { trip: Trip; item: Item } & DocActions) {
+  const [copied, setCopied] = useState(false)
+  const booking = trip.bookings.find((b) => b.id === item.bookingId)
+  const docs = docsFor(trip, ...[item.id, item.bookingId].filter((x): x is string => Boolean(x)))
+  const code = booking?.confirmation
+  const pill = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+  if (!booking && !(onDoc && docs.length)) return null
+  return (
+    <div className="mt-3 space-y-2">
+      {booking && (
+        <div className="flex flex-wrap items-center gap-2">
+          {booking.booked
+            ? <span className="inline-flex h-7 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] font-bold text-on-teal"><Icon name="check" size={12} />Booked</span>
+            : <span className="inline-flex h-7 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span>}
+          {!booking.booked && onBookFlow && <button data-edit onClick={() => onBookFlow(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
+          {code && (
+            <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
+              <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {onDoc && <DocLinks docs={docs} onOpen={onDoc} />}
+    </div>
+  )
+}
+
+export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions } & DocActions) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
-  const booking = trip.bookings.find((b) => b.id === item.bookingId)
 
   return (
     <article className="scroller min-h-0 flex-1 px-4" aria-label={item.plan}>
@@ -184,7 +218,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
-          {booking?.confirmation && <p className="mt-2 text-[15px]">Confirmation: {booking.confirmation}</p>}
+          <Booking trip={trip} item={item} onDoc={onDoc} onBookFlow={onBookFlow} />
           {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
             <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">
@@ -210,7 +244,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
   )
 }
 
-export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places }: {
+export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
   trip: Trip
   items: Item[]
   startId: string
@@ -221,7 +255,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
   onEdit: Edit
   onSwap: (item: Item) => void
   places?: PlaceActions
-}) {
+} & DocActions) {
   // Swiping a card done is an edit, so the view-only copy only browses.
   const completes = canComplete && !VIEW
   const sheet = useRef<HTMLDivElement>(null)
@@ -335,7 +369,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
             leftLabel={completes ? 'Later' : undefined}
             className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
           >
-            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} />
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
           </SwipeCard>
         </div>
       </div>
