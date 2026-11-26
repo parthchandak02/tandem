@@ -379,6 +379,9 @@ ul.shadow-card,
 .day-card[data-active] .day-photo { transform: scale(1.06); }
 /* One gold ring when you jump to a day. It is drawn inside the card on its own layer with the
    card's own corner radius, so it traces the rounded outline exactly and is never clipped. */
+.tile-more { animation: tile-more .3s ease-out .15s both; }
+@keyframes tile-more { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tile-more { animation: none; } }
 .day-pulse { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 var(--ring-w) var(--teal); opacity: 0; animation: day-pulse 1.4s ease-in-out 1; }
 @keyframes day-pulse { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

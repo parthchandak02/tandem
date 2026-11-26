@@ -35,7 +35,8 @@ function bigTrip(store: Store) {
 let client: Client
 const call = async (name: string, args: Record<string, unknown>, c: Client = client) => {
   const r = (await c.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean }
-  return { text: r.content.map((x) => x.text).join(''), isError: r.isError }
+  // The first block is the answer; a trip answer also ends with a freshness line (when read, version).
+  return { text: r.content[0]?.text ?? '', stamp: r.content.slice(1).map((x) => x.text).join('\n'), isError: r.isError }
 }
 
 beforeEach(async () => {
@@ -111,6 +112,41 @@ async function openSample(services: { weather?: WeatherService; dataDir?: string
   await c.connect(b)
   return { store, run: (name: string, args: Record<string, unknown> = {}) => call(name, args, c) }
 }
+
+describe('freshness', () => {
+  it('every trip answer says when it was read, the version and the last change', async () => {
+    const read = await call('get_trip', { trip_id: 'big', day: 1 })
+    expect(read.stamp).toMatch(/^\[Read \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC, trip version \d+/)
+    expect((await call('list_trips', {})).stamp).toBe('')
+  })
+  it('the version moves after a write, and the overview lists what changed', async () => {
+    const before = Number((await call('get_trip', { trip_id: 'big', day: 1 })).stamp.match(/version (\d+)/)![1])
+    const t = JSON.parse((await call('get_trip', { trip_id: 'big', day: 1 })).text)
+    const item = t.day.plans?.[0] ?? t.day.items?.[0]
+    const res = await call('update_item', { trip_id: 'big', item_id: item.ID ?? item.id, plan: 'Renamed plan', traveller: 'Sam' })
+    expect(res.isError).toBeFalsy()
+    const after = await call('get_trip', { trip_id: 'big' })
+    expect(Number(after.stamp.match(/version (\d+)/)![1])).toBeGreaterThan(before)
+    expect(after.stamp).toMatch(/last change .* by Claude for Sam|last change .* by Sam/)
+    expect(after.stamp).toContain('Changed in the last 2 days')
+  })
+})
+
+describe('clean bookings', () => {
+  it('log_booking fills the fields and turns the Gmail link into one Open email document', async () => {
+    const { store, run } = await openSample()
+    const link = 'https://mail.google.com/mail/#all/18c0ffee1234'
+    const out = await run('log_booking', { trip_id: 'sample', booking_id: 'bk-0001', traveller: 'Sam', confirmation: 'RYO-77', booked_via: 'Chase Travel', includes: '1 checked bag each', email_link: link })
+    expect(out.isError).toBeFalsy()
+    const doc = store.getDoc('sample', new Date().toISOString())!
+    const row = doc.tabs.Bookings.find((r) => r.ID === 'bk-0001')!
+    expect(row['Booked via']).toBe('Chase Travel')
+    expect(row.Includes).toBe('1 checked bag each')
+    expect(doc.tabs.Documents.filter((d) => d.Link === link)).toHaveLength(1)
+    await run('update_booking', { trip_id: 'sample', booking_id: 'bk-0001', email_link: link })
+    expect(store.getDoc('sample', new Date().toISOString())!.tabs.Documents.filter((d) => d.Link === link)).toHaveLength(1)
+  })
+})
 
 describe('add_photos', () => {
   let dir: string

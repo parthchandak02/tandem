@@ -56,13 +56,20 @@ await page.waitForTimeout(1200)
 check('during the trip it opens on today', await page.locator('[data-sheet-header]').getByRole('button', { name: 'Back to today' }).count() === 0)
 await page.screenshot({ path: `${out}/map-trip.png` })
 
+// A pin that is really drawn and not under the sheet or a button: querySourceFeatures also returns
+// pins the layer filters hide or that sit under the day sheet, which made this step fail.
 const projected = await page.evaluate(() => {
   const m = window.tandemMap
   const box = m.getContainer().getBoundingClientRect()
-  const f = m.querySourceFeatures('pins').find((x) => x.properties.active)
-  const p = m.project(f.geometry.coordinates)
-  return { x: p.x + box.x, y: p.y + box.y, name: f.properties.name, place: f.properties.id }
+  const canvas = m.getCanvas()
+  for (const f of m.queryRenderedFeatures({ layers: ['pins', 'stays'] })) {
+    const p = m.project(f.geometry.coordinates)
+    const x = p.x + box.x, y = p.y + box.y
+    if (document.elementFromPoint(x, y) === canvas) return { x, y, name: f.properties.name, place: f.properties.id }
+  }
+  return null
 })
+check('a pin is drawn where it can be tapped', !!projected)
 await page.touchscreen.tap(projected.x, projected.y)
 const card = page.getByRole('dialog', { name: projected.name })
 await card.waitFor({ timeout: 4000 })

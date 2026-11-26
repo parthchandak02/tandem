@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
+import { dayPhoto } from '../../shared/dayPhoto'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
 
@@ -57,11 +58,29 @@ export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+/** The tile's own band and date, the same on the strip, on a grown tile and on a column header. */
+function TileDate({ day }: { day: Day }) {
+  const parts = dateParts(day.date)
+  return (
+    <span className="relative grid w-[70px] shrink-0 grid-rows-[26px_1fr]">
+      {/* A rounded pill, not a sharp band across the top (Parth, 26 Nov 2026). */}
+      <span className="mx-auto mt-1.5 block h-5 rounded-full bg-sun px-2 text-center text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[day.day, parts.weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
+      <span className="grid content-center justify-items-center">
+        <span className="font-display text-[22px] leading-none font-semibold">{parts.date}</span>
+        <span className="mt-0.5 text-[12px] leading-none font-bold">{parts.month}</span>
+      </span>
+    </span>
+  )
+}
+
+function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
   /** The day you're on: its card lifts and its photo slowly zooms. */
   active: boolean
   /** Goes up each time you jump to this day, which plays the gold ring once. */
   pulse: number
+  /** Two or more days side by side: each day's header is its grown tile (E2). On a phone the strip
+   * tile grows instead and the day has no header of its own (E1). Parth, 26 Nov 2026. */
+  wide: boolean
   trip: TripData
   day: Day
   style: CardStyle
@@ -78,6 +97,7 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
   const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
+  const photo = useMemo(() => dayPhoto(trip, day), [trip, day])
   const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
   const toggleMap = (open: boolean) => {
     setMapOpen(open)
@@ -85,23 +105,20 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
   }
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
-      {/* Date block beside the title (Parth picked H2, 25 Nov 2026); weather sits in the corner. */}
-      <div data-day-card data-active={active || undefined} className="day-card relative mb-2 flex min-h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
-        {day.photo && <img src={day.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
-        <div className="absolute top-2.5 right-2.5 text-[13px] font-semibold"><DayWeather date={day.date} note={day.weather} /></div>
-        <div className="relative flex items-end gap-3 px-3.5 pt-11 pb-2.5">
-          <p className="grid shrink-0 justify-items-center border-r-[1.5px] border-white/35 pr-3" aria-label={dayLabel(day.date)}>
-            <span className="font-display text-[34px] leading-none font-semibold">{dateParts(day.date).date}</span>
-            <span className="mt-1 text-[12px] leading-none font-bold tracking-wide">{dateParts(day.date).weekday.toUpperCase()} {dateParts(day.date).month.toUpperCase()}</span>
-          </p>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold opacity-85">Day {day.day}</p>
-            <h1 className="line-clamp-3 text-[21px] leading-tight font-semibold">{day.title}</h1>
+      {wide ? (
+        <div data-day-card data-active={active || undefined} className="day-card relative mb-2 flex h-[92px] overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
+          {photo.photo && <img src={photo.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/20" />
+          <TileDate day={day} />
+          <div className="relative flex min-w-0 flex-1 flex-col justify-end gap-1 py-2 pr-3 pl-1">
+            <div className="text-[12px] font-semibold"><DayWeather date={day.date} note={day.weather} /></div>
+            <h1 className="line-clamp-2 text-[18px] leading-tight font-semibold">{day.title}</h1>
           </div>
+          {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
         </div>
-        {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
-      </div>
+      ) : (
+        <h1 className="sr-only">Day {day.day}, {dayLabel(day.date)}: {day.title}</h1>
+      )}
       <DayBalanceBar b={dayBalance(trip, day)}>
         {canMap && (
           <button onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
@@ -166,6 +183,18 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
   const pager = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
+  // How many days fit side by side; one means a phone layout (E1), more means column headers (E2).
+  const [cols, setCols] = useState(1)
+  useLayoutEffect(() => {
+    const el = pager.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => { if (el.clientWidth) setCols(Math.max(1, Math.round(el.clientWidth / pageWidth(el)))) }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    measure()
+    return () => ro.disconnect()
+  }, [visible])
+  const wide = cols > 1
 
   // A hidden tab has no width, so the pager is placed when the tab shows, and scroll events
   // are ignored until that placement has settled.
@@ -211,32 +240,58 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   return (
     <main className="pt-safe @container flex h-full flex-col">
       <p className="h-11 shrink-0 truncate pr-[calc(var(--bar-w,16rem)+var(--gutter)+8px)] pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
-      <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
+      {wide ? (
+        // E2: a date bar indexes every day; the days in view are shaded, the first one ringed.
+        <div ref={strip} className="pager flex shrink-0 gap-1 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
+          {trip.days.map((d, i) => {
+            const parts = dateParts(d.date)
+            const inView = i >= index && i < index + cols
+            return (
+              <button
+                key={d.id}
+                onClick={() => go(i)}
+                aria-current={i === index ? 'true' : undefined}
+                aria-label={`Day ${d.day}, ${dayLabel(d.date)}`}
+                className={`press grid h-11 min-w-11 shrink-0 content-center justify-items-center rounded-card px-1 text-[12px] leading-tight font-bold ${inView ? 'bg-sun/25 text-ink' : 'bg-card text-muted'}`}
+                style={{ boxShadow: i === index ? 'inset 0 0 0 var(--ring-w) var(--teal)' : undefined }}
+              >
+                <span>{parts.weekday.slice(0, 2).toUpperCase()}</span>
+                <span className="font-display text-[15px] leading-none font-semibold text-ink">{parts.date}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+      <div ref={strip} className="pager flex shrink-0 gap-2 overflow-x-auto px-3 pt-1.5 pb-2">
         {trip.days.map((d, i) => {
           const b = balance[i]
           const hrs = ENUMS.mix.filter((m) => b.minutes[m]).map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ')
+          const on = i === index
+          const p = dayPhoto(trip, d).photo
           return (
-            <div key={d.id} className="flex shrink-0 flex-col items-center gap-1">
-              <button
-                onClick={() => go(i)}
-                aria-current={i === index ? 'true' : undefined}
-                aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
-                className="press relative grid h-[72px] w-[70px] shrink-0 grid-rows-[20px_1fr] overflow-hidden rounded-card bg-teal text-white"
-                style={{ outline: i === index ? 'var(--ring-w) solid var(--teal)' : 'none', outlineOffset: 2 }}
-              >
-                {/* Calendar tile (Parth picked S2 with "8 · FRI" on the band, 25 Nov 2026). Same corners as the day cards. */}
-                {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
-                <span className="absolute inset-0 bg-black/45" />
-                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[d.day, dateParts(d.date).weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
-                <span className="relative grid content-center justify-items-center">
-                  <span className="font-display text-[22px] leading-none font-semibold">{dateParts(d.date).date}</span>
-                  <span className="mt-0.5 text-[12px] leading-none font-bold">{dateParts(d.date).month}</span>
+            // E1: the day you're on grows in place to show its title and weather (Parth, 26 Nov 2026).
+            <button
+              key={d.id}
+              onClick={() => go(i)}
+              aria-current={on ? 'true' : undefined}
+              aria-label={`Day ${d.day}, ${dayLabel(d.date)}${hrs ? `: ${hrs}` : ''}`}
+              className={`press relative flex h-[84px] shrink-0 overflow-hidden rounded-card bg-teal text-white transition-[width] duration-[380ms] ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? 'w-[min(260px,calc(100cqw-110px))]' : 'w-[70px]'}`}
+              style={{ outline: on ? 'var(--ring-w) solid var(--teal)' : 'none', outlineOffset: 2 }}
+            >
+              {p && <img src={p} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+              <span className={`absolute inset-0 ${on ? 'bg-gradient-to-t from-black/75 to-black/25' : 'bg-black/45'}`} />
+              <TileDate day={d} />
+              {on && (
+                <span className="tile-more relative flex min-w-0 flex-1 flex-col justify-end gap-1 py-2 pr-2.5 pl-1 text-left">
+                  <span className="text-[12px] font-semibold"><DayWeather date={d.date} note={d.weather} /></span>
+                  <span className="font-display line-clamp-2 text-[16px] leading-tight font-semibold">{d.title}</span>
                 </span>
-              </button>
-            </div>
+              )}
+            </button>
           )
         })}
       </div>
+      )}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2 @min-[600px]:px-5">
         <TimelineKey />
         {style === 'expanded' && <p className="text-[13px] font-semibold text-muted"><MixKey /></p>}
@@ -252,7 +307,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         className="pager relative flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d, i) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} active={i === index} pulse={pulse.i === i ? pulse.n : 0} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} wide={wide} active={i === index} pulse={pulse.i === i ? pulse.n : 0} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
         ))}
       </div>
       <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />

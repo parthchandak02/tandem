@@ -81,3 +81,11 @@ export async function cacheDocFile(file: string): Promise<boolean> {
   }
   return caches.open(DOC_CACHE).then((c) => c.put(file, res).then(() => true)).catch(() => false)
 }
+
+/** The booking's confirmation email in Gmail, when one was linked, and where to manage it. */
+export const bookingLinks = (trip: Trip, bookingId: string) => {
+  const b = trip.bookings.find((x) => x.id === bookingId)
+  const docs = docsFor(trip, bookingId)
+  const email = docs.find((d) => /^https:\/\/mail\.google\.com\//.test(d.link))?.link ?? ''
+  return { email, manage: b?.link ?? '' }
+}

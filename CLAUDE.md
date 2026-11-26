@@ -3,6 +3,10 @@
 Tandem is a trip app for two people, read on a phone at a trailhead and on a laptop at home.
 Parth decides; ask in short multiple-choice questions with the detail in each option.
 
+**Read `docs/DESIGN.md` before any UI change.** It holds the parts every screen shares (status circle,
+category colours, the "you are here" ring, shapes, slim rows that open, facts in fields). Use them as
+they are; if one doesn't fit, change it there first, then everywhere.
+
 ## Design principles (follow on every change)
 
 Grounded in Don Norman's *The Design of Everyday Things*, Steve Krug's *Don't Make Me Think*

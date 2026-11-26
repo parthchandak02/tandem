@@ -8,6 +8,8 @@ import type { Spot } from '../../shared/search'
 import { basemap as savedBasemap, lastTripDay, linzKey as savedLinzKey, loadLinzKey, setBasemap, setLastTripDay, type Basemap } from '../lib/prefs'
 import type { Booking, Item, Place, Trip } from '../../shared/trip'
 import { Icon } from '../components/Icon'
+import { pinColours } from '../lib/mapStyle'
+import { isDark } from '../lib/theme'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
 import { TripBody, TripHeader, tripStartDay, type TripSheetActions } from '../components/TripSheet'
@@ -158,6 +160,27 @@ function SpotCard({ trip, spot, onAdd, onClose }: { trip: Trip; spot: Spot; onAd
 const BASEMAPS: [Basemap, string][] = [['map', 'Map'], ['aerial', 'Aerial'], ['topo', 'Topo']]
 
 /** Picks the look under the routes. The online-only ones say so instead of failing quietly. */
+/** What the map's lines and pins mean, drawn with the map's own colours. It sits in the Map menu,
+ * one tap away, since the map's corner ⓘ is already the credits (Parth, 26 Nov 2026). */
+function MapKey() {
+  const c = pinColours(isDark())
+  const row = 'flex min-h-7 items-center gap-2.5 text-[13px] font-semibold'
+  const dot = (fill: string, ring = fill, dashed = false) => <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full" style={{ background: fill, border: `2.5px ${dashed ? 'dashed' : 'solid'} ${ring}` }} />
+  return (
+    <div aria-label="Map key" className="mt-1.5 border-t border-line px-3 pt-2 pb-1">
+      <p className="mb-1 text-[12px] font-bold text-muted">Key</p>
+      <p className={row}><span aria-hidden="true" className="h-1 w-5 shrink-0 rounded-full" style={{ background: c.today }} />This day's drive</p>
+      <p className={row}><span aria-hidden="true" className="h-1 w-5 shrink-0 rounded-full opacity-40" style={{ background: c.route }} />Other days</p>
+      <p className={row}><span aria-hidden="true" className="w-5 shrink-0 border-t-[3px] border-dotted" style={{ borderColor: c.flight }} />Flight</p>
+      <p className={row}><span aria-hidden="true" className="size-3.5 shrink-0 rounded-[3px]" style={{ background: c.stay }} />Stay</p>
+      <p className={row}>{dot(c.ok, c.halo)}Booked</p>
+      <p className={row}>{dot(c.halo, c.today)}To book</p>
+      <p className={row}>{dot(c.pin, c.halo)}No booking needed</p>
+      <p className={row}>{dot(c.halo, c.quiet, true)}Optional</p>
+    </div>
+  )
+}
+
 function BasemapMenu({ value, hasKey, onPick }: { value: Basemap; hasKey: boolean; onPick: (b: Basemap) => void }) {
   const [open, setOpen] = useState(false)
   const online = navigator.onLine
@@ -172,10 +195,11 @@ function BasemapMenu({ value, hasKey, onPick }: { value: Basemap; hasKey: boolea
             return (
               <button key={b} role="menuitemradio" aria-checked={b === value} disabled={off} onClick={() => { onPick(b); setOpen(false) }} className={`press flex min-h-11 w-full flex-col items-start justify-center rounded-xl px-3 text-left ${b === value ? 'bg-teal text-on-teal' : ''} ${off ? 'opacity-50' : ''}`}>
                 <span className="text-sm font-bold">{name}</span>
-                <span className="text-[11px] font-semibold opacity-80">{note(b)}</span>
+                <span className="text-[12px] font-semibold opacity-80">{note(b)}</span>
               </button>
             )
           })}
+          <MapKey />
         </div>
       )}
     </div>

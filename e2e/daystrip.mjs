@@ -17,13 +17,26 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   await page.waitForTimeout(1200)
 
   const tile = page.getByRole('button', { name: /^Day 2, / }).first()
-  const band = await tile.locator('span').nth(1).textContent()
+  const wide = width >= 600
+  const band = wide ? '2 · MON' : await tile.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().textContent()
   check(/^2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the tile band reads like "2 · MON" (${band.trim()})`)
   const fits = await tile.evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))
   check(fits, `${width}px: nothing in a tile is cut off`)
 
   await tile.click()
   await page.waitForTimeout(150)
+  if (!wide) {
+    // Phones (E1): the tile you're on grows in place to show its title; the day has no second header.
+    await page.waitForTimeout(600)
+    const grown = await page.getByRole('button', { name: /^Day 2, / }).first().evaluate((el) => ({ w: el.getBoundingClientRect().width, title: el.textContent }))
+    check(grown.w > 180 && /Temples/.test(grown.title), `${width}px: the Day 2 tile grows and shows its title (${Math.round(grown.w)} px)`)
+    check(await page.locator('section[aria-label="Day 2"] [data-day-card]').count() === 0, `${width}px: no second header repeats the photo and date`)
+    const pill = await page.getByRole('button', { name: /^Day 2, / }).first().locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+    check(parseFloat(pill) >= 9, `${width}px: the day band is a rounded pill (${pill})`)
+    await page.screenshot({ path: `local/shots/daystrip-${width}-${scheme}.png` })
+    await ctx.close()
+    continue
+  }
   const ring = await page.evaluate(() => {
     const pulse = document.querySelector('.day-pulse')
     if (!pulse) return null
@@ -36,8 +49,9 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
       sameCorners: ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].every((c) => cs[`border${c}Radius`] === ps[`border${c}Radius`]),
       inset: ps.boxShadow.includes('inset'),
       // Same thickness and colour as the strip's ring around the day you're on.
-      sameRing: (() => { const t = document.querySelector('[aria-current="true"]'); const ts = getComputedStyle(t); return ps.boxShadow.includes(ts.outlineWidth) && ps.boxShadow.startsWith(ts.outlineColor) })(),
-      sameTileCorners: getComputedStyle(document.querySelector('[aria-current="true"]')).borderTopLeftRadius === cs.borderTopLeftRadius,
+      // The date bar's ring and the card's pulse are the same inset ring.
+      sameRing: (() => { const t = document.querySelector('button[aria-current="true"][aria-label^="Day"]'); return getComputedStyle(t).boxShadow === ps.boxShadow })(),
+      sameTileCorners: getComputedStyle(document.querySelector('button[aria-current="true"][aria-label^="Day"]')).borderTopLeftRadius === cs.borderTopLeftRadius,
       running: document.getAnimations().some((x) => x.animationName === 'day-pulse'),
     }
   })

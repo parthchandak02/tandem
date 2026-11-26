@@ -1,6 +1,7 @@
 // Slides up from any item, with the day's items as a deck of cards. Swipe a card away to move on;
 // on the trip, a swipe right also finishes it. Swipe down on the handle, Escape or the backdrop closes.
 import { RateIt } from './Rating'
+import { BookingFacts } from './BookingFacts'
 import { VIEW } from '../lib/view'
 import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
@@ -11,7 +12,7 @@ import { docsFor } from '../../shared/documents'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
-import type { Item, Trip, TripDocument } from '../../shared/trip'
+import type { Booking as TripBooking, Item, Trip, TripDocument } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Chip } from './Chip'
 import { Choice, dayOptions } from './Choice'
@@ -158,29 +159,14 @@ function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
   )
 }
 
-/** The booking's state with its Book action, the code to copy, and its files. */
-function Booking({ trip, item, onDoc, onBookFlow }: { trip: Trip; item: Item } & DocActions) {
-  const [copied, setCopied] = useState(false)
-  const booking = trip.bookings.find((b) => b.id === item.bookingId)
-  const docs = docsFor(trip, ...[item.id, item.bookingId].filter((x): x is string => Boolean(x)))
-  const code = booking?.confirmation
-  const pill = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
-  if (!booking && !(onDoc && docs.length)) return null
+/** Below the booking's facts: the Book action while it isn't booked, and the plan's files. */
+function Booking({ trip, item, booking, onDoc, onBookFlow }: { trip: Trip; item: Item; booking?: TripBooking } & DocActions) {
+  const docs = docsFor(trip, ...[item.id, booking?.id].filter((x): x is string => Boolean(x)))
+  const book = booking && !booking.booked && onBookFlow
+  if (!book && !(onDoc && docs.length)) return null
   return (
     <div className="mt-3 space-y-2">
-      {booking && (
-        <div className="flex flex-wrap items-center gap-2">
-          {booking.booked
-            ? <span className="inline-flex h-7 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] font-bold text-on-teal"><Icon name="check" size={12} />Booked</span>
-            : <span className="inline-flex h-7 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span>}
-          {!booking.booked && onBookFlow && <button data-edit onClick={() => onBookFlow(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
-          {code && (
-            <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
-              <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-          )}
-        </div>
-      )}
+      {book && <button data-edit onClick={() => onBookFlow(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
       {onDoc && <DocLinks docs={docs} onOpen={onDoc} />}
     </div>
   )
@@ -189,6 +175,7 @@ function Booking({ trip, item, onDoc, onBookFlow }: { trip: Trip; item: Item } &
 export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions } & DocActions) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
+  const booking = trip.bookings.find((b) => b.id === item.bookingId) ?? trip.bookings.find((b) => b.itemIds.includes(item.id))
 
   return (
     <article className="scroller min-h-0 flex-1 px-4" aria-label={item.plan}>
@@ -208,17 +195,18 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
           <h2 className="text-[24px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
           <p className="mt-1 font-medium text-muted">{[whenLabel(item, trip.timeZone), item.where].filter(Boolean).join(' · ')}</p>
           <div className="mt-3 flex gap-2">
-            <Chip label={item.status} />
+            {/* A booked plan says so once, in its booking panel below. */}
+            {!booking && <Chip label={item.status} />}
             <Chip label={item.energy} />
           </div>
           {!VIEW && item.kind !== 'Meal' && item.kind !== 'Alternative' && <CountsAs item={item} onEdit={onEdit} />}
           {item.done && <div className="mt-3"><RateIt item={item} onRate={(n) => onEdit(item, 'Rating', n ? String(n) : '')} onReview={(text) => onEdit(item, 'Review', text)} /></div>}
-          {cost > 0 && (
+          {booking ? <BookingFacts trip={trip} booking={booking} now={Date.now()} /> : cost > 0 && (
             <p className="mt-3 text-[15px]">
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
-          <Booking trip={trip} item={item} onDoc={onDoc} onBookFlow={onBookFlow} />
+          <Booking trip={trip} item={item} booking={booking} onDoc={onDoc} onBookFlow={onBookFlow} />
           {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
             <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">

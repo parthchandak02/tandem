@@ -2,6 +2,8 @@
 // sh scripts/e2e.sh features, which sets PORT and TANDEM_DATA_DIR for a throwaway server.
 import '../server/sqliteWarning.mjs'
 import { chromium } from 'playwright'
+// To book rows are slim until opened (26 Nov 2026); tests open them all, as a person would.
+const expandAll = async (p) => { const b = p.getByRole('button', { name: 'Expand all' }); if (await b.count()) await b.first().click() }
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -57,6 +59,8 @@ page.on('pageerror', (e) => errors.push(String(e)))
 // 10 AM in California on 1 Mar 2027: two bookings are due today.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Bookings`)
 await page.getByRole('button', { name: 'Alex' }).click()
+await page.waitForTimeout(600)
+await expandAll(page)
 
 // Alerts
 const bell = page.getByRole('button', { name: /^Alerts/ })
@@ -151,11 +155,12 @@ for (let i = 0; i < 20 && restoredRow.Deleted === 'TRUE'; i++) {
   restoredRow = await row('Bookings', 'bk-0005')
 }
 await page.getByRole('link', { name: /^To book/ }).click()
-check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await railCard.isVisible() && await page.getByRole('group', { name: '1 of 5 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
+check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await page.locator('[data-row-slim="bk-0005"]').isVisible() && await page.getByRole('group', { name: '1 of 5 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
 
 // Stays say whether they're booked, and book from right there.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Stays`)
 await page.waitForTimeout(600)
+await expandAll(page)
 const kyoto = page.getByRole('article', { name: 'Hotel Kyoto Sample' })
 check('a stay says it is not booked yet', await kyoto.getByText('Not booked yet').isVisible())
 await kyoto.getByRole('button', { name: 'Book', exact: true }).click()
@@ -231,7 +236,14 @@ await page.waitForTimeout(600)
 // Plan days show the weather, typical marked as typical.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
 await page.waitForTimeout(800)
-check('plan days show the weather', await page.locator('[data-day-pager]').getByText('Typical').first().isVisible())
+// On a phone the weather sits in the grown tile of the day you're on, so step through a few days.
+let typical = false
+for (let d = 0; d < 4 && !typical; d++) {
+  await page.getByRole('button', { name: new RegExp(`^Day ${d}, `) }).first().click()
+  await page.waitForTimeout(500)
+  typical = await page.locator('main:visible').getByText('Typical').first().isVisible().catch(() => false)
+}
+check('plan days show the weather', typical)
 await page.screenshot({ path: `${out}/plan-weather.png` })
 await page.close()
 
