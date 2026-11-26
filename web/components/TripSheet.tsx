@@ -10,7 +10,7 @@ import { WeatherWarning } from '../screens/Today'
 import { VIEW } from '../lib/view'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
-import { DoneFold, ItemRow, NightRow } from './ItemRow'
+import { DoneFold, ItemRow, NightRow, nightHash } from './ItemRow'
 import { OptionalList } from './OptionalList'
 import { WearChip } from './Wear'
 import { DayWeather } from './Weather'
@@ -155,7 +155,7 @@ export function TripBody({ trip, day, actions }: { trip: Trip; day: Day; actions
         <ul aria-label={`Day ${day.day} plan`} className="shadow-card rounded-card bg-card">
           <DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={actions.onOpen} onTick={actions.onTick} />
           {left.map((i) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} onOpen={() => actions.onOpen(i)} onTick={() => actions.onTick(i)} />)}
-          <NightRow trip={trip} day={day} onOpen={() => { location.hash = 'Lists/Stays' }} />
+          <NightRow trip={trip} day={day} onOpen={() => { location.hash = nightHash(day) }} />
         </ul>
       )}
       <OptionalList items={optionalItems(trip, day.day)} onOpen={actions.onOpen} onPlanIn={actions.onPlanIn} />

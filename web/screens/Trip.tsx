@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dateParts, dayItems, dayLabel, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
-import { DoneFold, ItemRow, NightRow, TimelineKey } from '../components/ItemRow'
+import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
 import { ItemSheet, type DocActions, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
@@ -117,16 +117,16 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
           onPin={(pin) => {
             const item = pin.items.find((i) => i.day === day.day) ?? pin.items[0]
             if (item) onOpen(item.id, item.day ?? day.day)
-            else if (pin.stay) location.hash = 'Lists/Stays'
+            else if (pin.stay) location.hash = nightHash(day)
           }}
         />
       )}
       {items.length > 0 ? (
-        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = 'Lists/Stays' }} />} />
+        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} />} />
       ) : (
         <>
           <p className="px-1 font-medium text-muted">Nothing planned yet.</p>
-          {(stay || day.nightAt === 'Transit') && <ul className="shadow-card mt-2 rounded-card bg-card"><NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = 'Lists/Stays' }} /></ul>}
+          {(stay || day.nightAt === 'Transit') && <ul className="shadow-card mt-2 rounded-card bg-card"><NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} /></ul>}
         </>
       )}
       <OptionalList items={optionalItems(trip, day.day)} onOpen={(i) => onOpen(i.id, day.day)} onPlanIn={onPlanIn} />

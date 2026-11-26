@@ -171,6 +171,9 @@ export function TimelineKey() {
 }
 
 /** Where you sleep, as the last stop of the day. Its ring shows whether the stay is booked. */
+/** Where a night's row leads: Stays, at that night's own options (Parth, 26 Nov 2026), not the top. */
+export const nightHash = (day: Day) => (day.nightAt && day.nightAt !== 'Transit' ? `Lists/Stays/${day.nightAt}` : 'Lists/Stays')
+
 export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day: Day; onOpen: () => void; stubs?: boolean }) {
   if (day.nightAt === 'Transit') {
     return (

@@ -365,10 +365,10 @@ ul.shadow-card,
 /* A row search jumped to: a ring that fades, so the eye finds it without a sentence. */
 .found { animation: found 2.2s ease-out both; }
 @keyframes found {
-  0%, 40% { box-shadow: 0 0 0 3px var(--sun); }
-  100% { box-shadow: 0 0 0 3px transparent; }
+  0%, 40% { box-shadow: 0 0 0 var(--ring-w) var(--teal); }
+  100% { box-shadow: 0 0 0 var(--ring-w) transparent; }
 }
-@media (prefers-reduced-motion: reduce) { .found { animation: none; box-shadow: 0 0 0 3px var(--sun); } }
+@media (prefers-reduced-motion: reduce) { .found { animation: none; box-shadow: 0 0 0 var(--ring-w) var(--teal); } }
 
 /* The day you're on (Parth picked M3, 25 Nov 2026): its photo card lifts and the photo slowly
    zooms; the other days' cards sit a little back. Only the photo card moves, so the timeline,
