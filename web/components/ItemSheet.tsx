@@ -175,7 +175,8 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
           <h2 className="text-[24px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
           <p className="mt-1 font-medium text-muted">{[whenLabel(item, trip.timeZone), item.where].filter(Boolean).join(' · ')}</p>
           <div className="mt-3 flex gap-2">
-            <Chip label={item.status} />
+            {/* A booked plan says so once, in its booking panel below. */}
+            {!booking && <Chip label={item.status} />}
             <Chip label={item.energy} />
           </div>
           {!VIEW && item.kind !== 'Meal' && item.kind !== 'Alternative' && <CountsAs item={item} onEdit={onEdit} />}
