@@ -52,6 +52,14 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   check(await page.evaluate(() => document.getAnimations().every((x) => x.animationName !== 'day-pulse')), `${width}px: the ring finishes and goes`)
   check(await page.evaluate(() => document.querySelector('section[aria-label="Day 2"] [data-day-card]')?.hasAttribute('data-active')), `${width}px: Day 2's card is the lifted one`)
   check(await page.locator('section[aria-label="Day 2"] [data-day-card] h1').evaluate((h) => h.scrollHeight <= h.clientHeight + 1), `${width}px: Day 2's title is not cut off`)
+  // Each plan's icon takes its mix colour, the same colour as that mix's hours on the day bar.
+  const tints = await page.evaluate(() => {
+    const sec = document.querySelector('section[aria-label="Day 2"]')
+    const words = [...sec.querySelectorAll('span[style*="color"]')].filter((s) => /h (travel|adventure|explore|relax)$/.test(s.textContent.trim())).map((s) => getComputedStyle(s).color)
+    const icons = [...sec.querySelectorAll('button[aria-label^="Mark"] > span[style*="color"]')].map((s) => getComputedStyle(s).color)
+    return { words, icons, matched: icons.length > 0 && icons.every((c) => words.includes(c)) }
+  })
+  check(tints.matched, `${width}px: plan icons use their mix colour from the day bar (${tints.icons.length} icons, ${tints.words.length} mixes)`)
   await page.screenshot({ path: `local/shots/daystrip-${width}-${scheme}.png` })
   await ctx.close()
 }

@@ -4,7 +4,7 @@
 // nothing, a dashed circle is optional, and a blue circle with a tick is done. The map uses the same.
 import { LABEL_GAP, MIN_ROW, span, type RowScale } from '../../shared/scale'
 import { mixOf } from '../../shared/balance'
-import { MIX_COLOR } from './Balance'
+import { MIX_COLOR, mixInk, mixWash } from './Balance'
 import { Stars } from './Rating'
 import { VIEW } from '../lib/view'
 import { useState, type ReactNode } from 'react'
@@ -29,13 +29,13 @@ function Badge({ state }: { state: 'booked' | 'todo' }) {
 }
 
 /** The circle on its own, for the timeline, the night row and the key. */
-export function StateCircle({ state, icon, size = 'size-9' }: { state: PlanState; icon: string; size?: string }) {
+export function StateCircle({ state, icon, size = 'size-9', tint }: { state: PlanState; icon: string; size?: string; /** The plan's mix colour for the icon (Parth, 25 Nov 2026). */ tint?: { ink: string; wash: string } }) {
   const ring = state === 'done' ? 'bg-done text-on-done border-done'
     : state === 'todo' ? 'border-hot bg-card text-ink'
     : state === 'optional' || state === 'alt' ? 'border-dashed border-muted bg-card text-muted'
     : 'border-line bg-card text-ink'
   return (
-    <span className={`relative z-[1] flex ${size} items-center justify-center rounded-full border-2 ${ring}`}>
+    <span className={`relative z-[1] flex ${size} items-center justify-center rounded-full border-2 ${ring}`} style={tint && (state === 'booked' || state === 'todo' || state === 'free') ? { color: tint.ink, background: tint.wash } : undefined}>
       <Icon name={state === 'done' ? 'check' : icon} size={17} />
       {(state === 'booked' || state === 'todo') && <Badge state={state} />}
     </span>
@@ -45,11 +45,13 @@ export function StateCircle({ state, icon, size = 'size-9' }: { state: PlanState
 /** The circle on the line: tap it to mark the plan done. */
 export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: () => void }) {
   const state = planState(trip, item)
+  const mix = mixOf(item)
+  const tint = mix ? { ink: mixInk(mix), wash: mixWash(mix) } : undefined
   // The view-only copy shows where a plan stands but can't tick it.
-  if (VIEW) return <span className="relative z-[1] -m-1 rounded-full p-1"><StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} /></span>
+  if (VIEW) return <span className="relative z-[1] -m-1 rounded-full p-1"><StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} tint={tint} /></span>
   return (
     <button onClick={onTick} aria-pressed={item.done} aria-label={`${item.done ? 'Mark not done' : 'Mark done'}: ${item.plan}, ${STATUS_WORDS[state]}`} className="press relative z-[1] -m-1 rounded-full p-1">
-      <StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} />
+      <StateCircle state={state} icon={PLAN_ICON[item.kind] ?? 'flag'} tint={tint} />
     </button>
   )
 }
