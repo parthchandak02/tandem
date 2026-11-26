@@ -8,7 +8,7 @@ import type { Booking, Trip } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Icon } from './Icon'
 
-const btn = 'press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const btn = 'press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold whitespace-nowrap'
 
 export function BookingFacts({ trip, booking, now }: { trip: Trip; booking: Booking; now: number }) {
   const [copied, setCopied] = useState(false)
@@ -45,9 +45,9 @@ export function BookingFacts({ trip, booking, now }: { trip: Trip; booking: Book
       {booking.includes && <p className="text-[15px]"><span className="font-semibold text-muted">Includes </span>{booking.includes}</p>}
       {booking.terms && <p className="text-sm text-muted">{booking.terms}</p>}
       {(email || manage) && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {email && <a href={email} target="_blank" rel="noreferrer" className={btn}><Icon name="mail" size={17} />Open email</a>}
-          {manage && <a href={manage} target="_blank" rel="noreferrer" className={btn}><Icon name="link" size={17} />Manage booking</a>}
+          {manage && <a href={manage} target="_blank" rel="noreferrer" className={btn}><Icon name="link" size={17} />Manage</a>}
         </div>
       )}
     </section>
