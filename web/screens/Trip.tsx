@@ -225,7 +225,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 {/* Calendar tile (Parth picked S2 with "8 · FRI" on the band, 25 Nov 2026). Same corners as the day cards. */}
                 {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-0 bg-black/45" />
-                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{d.day} · {dateParts(d.date).weekday.toUpperCase()}</span>
+                <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[d.day, dateParts(d.date).weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
                 <span className="relative grid content-center justify-items-center">
                   <span className="font-display text-[22px] leading-none font-semibold">{dateParts(d.date).date}</span>
                   <span className="mt-0.5 text-[12px] leading-none font-bold">{dateParts(d.date).month}</span>
