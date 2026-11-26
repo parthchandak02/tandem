@@ -87,7 +87,7 @@ export function Chip({ icon, children, tone = 'plain', label }: { icon?: string;
   )
 }
 
-export function OptionCard({ tripId, rowId, name, kind, link, research, why, rating, status, chips, amenities = [], tip, actions, children, pick = false }: {
+export function OptionCard({ tripId, rowId, name, kind, link, research, why, rating, status, chips, amenities = [], tip, actions, children, pick = false, full = false }: {
   tripId: string
   rowId: string
   name: string
@@ -104,11 +104,13 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
   actions: ReactNode
   children?: ReactNode
   pick?: boolean
+  /** Fill the width, for a card opened inside a list row instead of a sideways row. */
+  full?: boolean
 }) {
   const site = siteOf(link)
   const [logo, setLogo] = useState(true)
   return (
-    <article data-row={rowId} aria-label={name} className={`shadow-card flex w-[80vw] max-w-[20rem] shrink-0 snap-start flex-col overflow-hidden rounded-card bg-card sm:w-[20rem] md:w-auto md:max-w-none md:shrink ${pick ? 'ring-2 ring-sun' : ''}`}>
+    <article data-row={rowId} aria-label={name} className={`flex flex-col overflow-hidden rounded-card bg-card ${full ? 'w-full border-2 border-line' : 'shadow-card w-[80vw] max-w-[20rem] shrink-0 snap-start sm:w-[20rem] md:w-auto md:max-w-none md:shrink'} ${pick ? 'ring-2 ring-sun' : ''}`}>
       <div className="relative">
         <Gallery tripId={tripId} rowId={rowId} kind={kind} research={research} name={name} />
         <span className="absolute top-2 left-2 inline-flex h-7 items-center gap-1 rounded-full bg-card/90 px-2.5 text-[12px] font-bold text-ink backdrop-blur">

@@ -1,9 +1,17 @@
 // Scrolls a row into view once its screen has drawn it, and flashes it so the eye lands on it.
 // Rows mark themselves with data-row="<row id>".
-const TRIES = 30
+const TRIES = 60
+/** Lists fold their rows; this asks the list holding a row to open it first. */
+export const REVEAL_EVENT = 'tandem:reveal'
 const FLASH_MS = 2200
 
+/** The last row asked for, so a list that only mounts after the jump can still open it. */
+export const lastReveal = { id: '', at: 0 }
+
 export function reveal(rowId: string) {
+  lastReveal.id = rowId
+  lastReveal.at = Date.now()
+  window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: rowId }))
   let tries = 0
   const look = () => {
     const el = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(rowId)}"]`)

@@ -9,8 +9,10 @@ import { type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip
 import { validate, type Problem } from '../../shared/validate'
 import { flightTime } from '../../shared/wallet'
 import { Countdown } from '../components/Countdown'
+import { lastReveal, REVEAL_EVENT } from '../lib/reveal'
 import { Icon } from '../components/Icon'
-import { Tick } from '../components/ItemRow'
+import { StateCircle, Tick } from '../components/ItemRow'
+import { KIND_ICON } from '../components/OptionCard'
 import { Amount } from '../components/Amount'
 import { FlightLinks } from '../components/FlightLinks'
 import { usePeople } from '../lib/people'
@@ -18,7 +20,7 @@ import { codesFor } from '../../shared/people'
 import { bookingFlights, flightSearch } from '../../shared/links'
 import { bookingGroup, CATEGORIES, deadlineTag, groupedBookings, groupOfChip, type Category } from '../../shared/booking'
 import { driveTime, optionLegs, type Lines } from '../../shared/map'
-import { Chip, OptionCard, OptionRow } from '../components/OptionCard'
+import { Chip, OptionCard } from '../components/OptionCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { BookingTag } from '../components/BookingTag'
@@ -126,26 +128,43 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
   )
 }
 
-function Stop({ trip, choice, who, lines, actions }: { trip: Trip; choice: StayChoice; who: string; lines: Lines; actions: ListActions }) {
-  // The pick first, then what someone liked, then the rest.
-  const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length || (stayCost(a) || Infinity) - (stayCost(b) || Infinity))
-  const count = others.length + (choice.plan ? 1 : 0)
+
+/** One slim line per booking or town, with the Plan tab's status circle (green tick booked, orange
+ * ring to book, dashed optional). Tap it to open the full card underneath (Parth, 26 Nov 2026). */
+function SlimRow({ id, icon, state, title, sub, open, onToggle, children, stayIds }: { id: string; icon: string; state: 'booked' | 'todo' | 'optional'; title: string; sub: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode; stayIds?: string }) {
   return (
-    <div data-stay-ids={choice.options.map((s) => s.id).join(' ')} className="scroll-mt-28 rounded-card">
-    <OptionRow label={choice.base} title={choice.base} note={`${dayLabel(choice.checkIn)}, ${daysWord(choice.nights)}${choice.booked ? ', booked' : count > 1 ? `, ${count} options` : ''}`}>
-      {choice.plan && <StayCard trip={trip} stay={choice.plan} who={who} lines={lines} canChoose={false} actions={actions} isPlan />}
-      {others.map((s) => <StayCard key={s.id} trip={trip} stay={s} who={who} lines={lines} canChoose={!choice.booked} actions={actions} />)}
-    </OptionRow>
-    </div>
+    <li data-row-slim={id} data-stay-ids={stayIds} className="scroll-mt-28 border-b border-line last:border-b-0">
+      <button onClick={onToggle} aria-expanded={open} className="press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left">
+        <StateCircle state={state} icon={icon} />
+        <span className="min-w-0 flex-1">
+          <span className={`block text-[15px] leading-snug font-semibold ${state === 'booked' ? 'text-muted' : ''}`}>{title}</span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-muted">{sub}</span>
+        </span>
+        <span className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={18} /></span>
+      </button>
+      {open && <div className="px-2 pb-3">{children}</div>}
+    </li>
   )
 }
 
-/** One row per town, each with its options to choose from. */
-function StayRows({ trip, who, actions }: { trip: Trip; who: string; actions: ListActions }) {
-  const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
-  const lines = stored?.lines ?? {}
-  return <>{stayChoices(trip).map((c) => <Stop key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} />)}</>
+/** A town's stay as one slim row; open it to compare and choose its options. */
+function StayTown({ trip, choice, who, lines, actions, open, onToggle }: { trip: Trip; choice: StayChoice; who: string; lines: Lines; actions: ListActions; open: boolean; onToggle: () => void }) {
+  const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length || (stayCost(a) || Infinity) - (stayCost(b) || Infinity))
+  const count = others.length + (choice.plan ? 1 : 0)
+  const booking = choice.plan ? trip.bookings.find((b) => b.id === choice.plan!.bookingId) : undefined
+  return (
+    <SlimRow id={`town:${choice.base}`} stayIds={choice.options.map((s) => s.id).join(' ')} icon={KIND_ICON[choice.plan?.kind ?? ''] ?? 'stays'} state={choice.booked ? 'booked' : 'todo'}
+      title={choice.plan ? `${choice.base}: ${choice.plan.place}` : `${choice.base}: choose a stay`}
+      sub={<>{dayLabel(choice.checkIn)}, {daysWord(choice.nights)}{!choice.booked && count > 1 ? <span>· {count} options</span> : null}{booking?.costTotal ? <span>· <Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></span> : null}</>}
+      open={open} onToggle={onToggle}>
+      <div className="-mx-2 flex snap-x snap-mandatory scroll-px-4 items-stretch gap-3 overflow-x-auto px-4 pt-0.5 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-3">
+        {choice.plan && <StayCard trip={trip} stay={choice.plan} who={who} lines={lines} canChoose={false} actions={actions} isPlan />}
+        {others.map((s) => <StayCard key={s.id} trip={trip} stay={s} who={who} lines={lines} canChoose={!choice.booked} actions={actions} />)}
+      </div>
+    </SlimRow>
+  )
 }
+
 
 /** A booking for a stay borrows that stay's photos and research. */
 function bookingView(trip: Trip, b: Booking) {
@@ -155,7 +174,7 @@ function bookingView(trip: Trip, b: Booking) {
   return { research, kind, why: b.why || stay?.why || '', rating: b.rating || stay?.rating || '' }
 }
 
-function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions }) {
+function BookingCard({ trip, booking, today, now, onJustBooked, actions, full = false }: { trip: Trip; booking: Booking; today: string; now: number; onJustBooked: () => void; actions: ListActions; full?: boolean }) {
   const [open, setOpen] = useState(false)
   const search = flightSearch(trip, bookingFlights(trip, booking.id))
   const [people] = usePeople()
@@ -175,7 +194,7 @@ function BookingCard({ trip, booking, today, now, onJustBooked, actions }: { tri
   }
   return (
     <OptionCard
-      tripId={trip.id} rowId={booking.id} name={booking.what} kind={view.kind} link={booking.link} research={view.research} rating={view.rating} why={view.why}
+      tripId={trip.id} rowId={booking.id} name={booking.what} kind={view.kind} link={booking.link} research={view.research} rating={view.rating} why={view.why} full={full}
       status={booking.booked
         ? <BookedBadge trip={trip} booking={booking} />
         : <p className="flex flex-wrap items-center gap-2"><span className="inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span><BookingTag tag={tag} /></p>}
@@ -237,10 +256,66 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
   const stays = stayChoices(trip)
   const showStays = !only || only === 'Stays'
   const loose = trip.flights.filter((f) => !f.bookingId || !trip.bookings.some((b) => b.id === f.bookingId))
+  const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
+  const lines = stored?.lines ?? {}
+  // Every row is slim until opened; one button opens or closes them all.
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const rowIds = [
+    ...groups.flatMap((g) => (g.group === 'Stays' ? g.bookings.filter((b) => !onStay(b)) : g.bookings).map((b) => b.id)),
+    ...(showStays ? stays.map((c) => `town:${c.base}`) : []),
+  ]
+  const allOpen = rowIds.length > 0 && rowIds.every((id) => open.has(id))
+  // A night on Plan or Trip links to Lists/Stays/<stay>: open that town so it can be shown.
+  useEffect(() => {
+    const go = () => {
+      const id = location.hash.split('/')[2]
+      const town = id && stays.find((c) => c.options.some((s) => s.id === id))
+      if (town) setOpen((o) => new Set(o).add(`town:${town.base}`))
+    }
+    go()
+    addEventListener('hashchange', go)
+    // Search asks for a row by id: open the booking, or the town that holds the stay.
+    const ask = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      const town = stays.find((c) => c.options.some((s) => s.id === id || s.bookingId === id))
+      setOpen((o) => new Set(o).add(town ? `town:${town.base}` : id))
+    }
+    addEventListener(REVEAL_EVENT, ask)
+    if (lastReveal.id && Date.now() - lastReveal.at < 3000) ask(new CustomEvent(REVEAL_EVENT, { detail: lastReveal.id }))
+    return () => { removeEventListener('hashchange', go); removeEventListener(REVEAL_EVENT, ask) }
+  }, [stays.map((c) => c.base).join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bookingRow = (b: Booking) => {
+    const view = bookingView(trip, b)
+    const tag = deadlineTag(b, today, now)
+    return (
+      <SlimRow key={b.id} id={b.id} icon={KIND_ICON[view.kind] ?? 'flag'} state={b.booked ? 'booked' : b.priority === 'Optional' ? 'optional' : 'todo'} title={b.what}
+        sub={<>{!b.booked && <BookingTag tag={tag} />}{b.forWhen && <span>{b.forWhen}</span>}{b.costTotal ? <Amount trip={trip} amount={b.costTotal} currency={b.currency} /> : null}{b.booked && b.confirmation && <span className="font-mono">{b.confirmation}</span>}</>}
+        open={open.has(b.id)} onToggle={() => toggle(b.id)}>
+        <BookingCard full trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />
+      </SlimRow>
+    )
+  }
+  const list = (label: string, booked: number, total: number, rows: React.ReactNode) => (
+    <section aria-label={label} className="grid gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+        <h2 className="text-xl font-extrabold tracking-tight">{label}</h2>
+        {!only && <p className="text-sm font-semibold text-muted">{booked === total ? 'All booked' : `${booked} of ${total} booked`}</p>}
+      </div>
+      <ul className="shadow-card rounded-card bg-card">{rows}</ul>
+    </section>
+  )
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:gap-6">
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} />
+        <div className="flex items-end gap-3">
+          <div className="min-w-0 flex-1"><Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} /></div>
+          {rowIds.length > 0 && (
+            <button onClick={() => setOpen(allOpen ? new Set() : new Set(rowIds))} aria-pressed={allOpen} className={`${small} shrink-0`}>
+              <span className={allOpen ? 'rotate-180' : ''}><Icon name="chevron" size={16} /></span>{allOpen ? 'Collapse all' : 'Expand all'}
+            </button>
+          )}
+        </div>
         {left > 0 && !only && (
           <button data-edit onClick={() => actions.onBookFlow()} className="press shadow-card flex min-h-12 items-center justify-between gap-3 rounded-card bg-hot px-4 text-left font-bold text-white md:min-w-56">
             <span>Book next, one at a time</span>
@@ -249,24 +324,20 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
         )}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-2 xl:gap-6">
-      {groups.map(({ group, bookings, booked }) => {
-        // Bookings for a stay show on the stay's own card, in its town's row.
+      {groups.map(({ group, bookings }) => {
+        // Bookings for a stay show in their town's row.
         const cards = group === 'Stays' ? bookings.filter((b) => !onStay(b)) : bookings
         const staysBlock = group === 'Stays' && showStays
+        const townsBooked = stays.filter((c) => c.booked).length
         return (
-          <section key={group} aria-label={group} className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${staysBlock ? 'xl:col-span-2' : ''}`}>
-            {staysBlock && !only && <h2 className={`${heading} -mb-3 text-[24px]`}>Stays</h2>}
-            {staysBlock && <StayRows trip={trip} who={who} actions={actions} />}
-            {cards.length > 0 && (
-              <OptionRow label={group === 'Stays' ? 'Other stay bookings' : group} title={group === 'Stays' ? 'Other stay bookings' : group} note={only ? undefined : booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}>
-                {cards.map((b) => <BookingCard key={b.id} trip={trip} booking={b} today={today} now={now} onJustBooked={() => setJustBooked([...justBooked, b.id])} actions={actions} />)}
-              </OptionRow>
-            )}
-          </section>
+          <div key={group} className="grid grid-cols-[minmax(0,1fr)] gap-5">
+            {staysBlock && list('Stays', townsBooked, stays.length, stays.map((c) => <StayTown key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} open={open.has(`town:${c.base}`)} onToggle={() => toggle(`town:${c.base}`)} />))}
+            {cards.length > 0 && list(group === 'Stays' ? 'Other stay bookings' : group, cards.filter((b) => b.booked).length, cards.length, cards.map(bookingRow))}
+          </div>
         )
       })}
+      {only === 'Stays' && !groups.length && stays.length > 0 && list('Stays', stays.filter((c) => c.booked).length, stays.length, stays.map((c) => <StayTown key={c.base} trip={trip} choice={c} who={who} lines={lines} actions={actions} open={open.has(`town:${c.base}`)} onToggle={() => toggle(`town:${c.base}`)} />))}
       </div>
-      {only === 'Stays' && !groups.length && stays.length > 0 && <StayRows trip={trip} who={who} actions={actions} />}
       {only === 'Flights' && loose.length > 0 && <Flights trip={{ ...trip, flights: loose }} />}
     </div>
   )
