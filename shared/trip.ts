@@ -71,6 +71,10 @@ export interface Booking extends Audit {
   currency: string
   terms: string
   cancelBy: string
+  /** Where it was booked, like "Chase Travel" or "Air NZ". */
+  bookedVia?: string
+  /** What the price covers, short: "1 carry-on 7 kg + 1 checked 23 kg each". */
+  includes?: string
   link: string
   bookedBy: string
   /** Someone said they're booking this now, so the other person doesn't book it twice. */
@@ -334,6 +338,8 @@ export function parseTrip(doc: TripDoc): Trip {
       currency: r.Currency || local,
       terms: r.Terms ?? '',
       cancelBy: toIsoDate(r['Cancel by']),
+      bookedVia: r['Booked via'] ?? '',
+      includes: r.Includes ?? '',
       link: r.Link ?? '',
       bookedBy: r['Booked by'] ?? '',
       startedBy: r['Started by'] ?? '',

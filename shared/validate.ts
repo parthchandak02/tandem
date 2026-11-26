@@ -347,10 +347,20 @@ const photoOffPlan: Rule = (trip) =>
     return [{ rule: 'photo', level: 'warning' as const, day: d.day, ids: [main.id, ...(place ? [place.id] : [])], message: `Day ${d.day}'s photo isn't from its plans. Add one photo of ${place?.name ?? main.plan} to that place.` }]
   })
 
+// Notes are for what has no field. A long note, or one that repeats a booking's code, belongs in
+// the booking's fields instead (Parth, 26 Nov 2026: a flight card was one long paragraph).
+const messyNotes: Rule = (trip) =>
+  trip.items.flatMap((i) => {
+    const b = trip.bookings.find((x) => x.id === i.bookingId || x.itemIds.includes(i.id))
+    const repeats = !!b?.confirmation && b.confirmation.length >= 5 && i.notes.includes(b.confirmation)
+    if (i.notes.length <= 220 && !repeats) return []
+    return [{ rule: 'notes', level: 'warning' as const, day: i.day, ids: [i.id, ...(b ? [b.id] : [])], message: `${i.plan}: ${repeats ? 'notes repeat the booking code' : 'notes are long'}. Move facts into the booking's fields and keep notes to two short lines.` }]
+  })
+
 export const RULES: Rule[] = [
   overlaps, outOfOrder, missingStart, dateMismatch, costDisagrees, samePlaceTwice, toBookUnlinked,
   deadlines, nightGaps, doublePicks, requiredColumns, longDriveHard, flightMismatch,
-  budgetDrift, longTravel, adventureStreak, noRest, mealsOpen, photoOffPlan,
+  budgetDrift, longTravel, adventureStreak, noRest, mealsOpen, photoOffPlan, messyNotes,
 ]
 
 export function validate(trip: Trip, today: string): Problem[] {

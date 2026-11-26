@@ -46,7 +46,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   ],
   Bookings: [
     'ID', 'Priority', 'Book by', 'What', 'For', 'Item IDs', 'Booked', 'Confirmation',
-    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked by', 'Started by', 'Started at', 'Kind', 'Why', 'Rating', ...OPTION, 'Deleted', ...AUDIT,
+    'Cost total', 'Currency', 'Terms', 'Cancel by', 'Link', 'Booked via', 'Includes', 'Booked by', 'Started by', 'Started at', 'Kind', 'Why', 'Rating', ...OPTION, 'Deleted', ...AUDIT,
   ],
   Stays: [
     'ID', 'Base', 'Check-in', 'Check-out', 'Place', 'Type', 'Pick', 'Price per night', 'Total',

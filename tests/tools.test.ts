@@ -132,6 +132,22 @@ describe('freshness', () => {
   })
 })
 
+describe('clean bookings', () => {
+  it('log_booking fills the fields and turns the Gmail link into one Open email document', async () => {
+    const { store, run } = await openSample()
+    const link = 'https://mail.google.com/mail/#all/18c0ffee1234'
+    const out = await run('log_booking', { trip_id: 'sample', booking_id: 'bk-0001', traveller: 'Sam', confirmation: 'RYO-77', booked_via: 'Chase Travel', includes: '1 checked bag each', email_link: link })
+    expect(out.isError).toBeFalsy()
+    const doc = store.getDoc('sample', new Date().toISOString())!
+    const row = doc.tabs.Bookings.find((r) => r.ID === 'bk-0001')!
+    expect(row['Booked via']).toBe('Chase Travel')
+    expect(row.Includes).toBe('1 checked bag each')
+    expect(doc.tabs.Documents.filter((d) => d.Link === link)).toHaveLength(1)
+    await run('update_booking', { trip_id: 'sample', booking_id: 'bk-0001', email_link: link })
+    expect(store.getDoc('sample', new Date().toISOString())!.tabs.Documents.filter((d) => d.Link === link)).toHaveLength(1)
+  })
+})
+
 describe('add_photos', () => {
   let dir: string
   afterEach(() => {
