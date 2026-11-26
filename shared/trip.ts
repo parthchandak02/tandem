@@ -15,8 +15,11 @@ export interface Day extends Audit {
   title: string
   nightAt: string
   weather: string
+  /** The day's own photo: used when it is pinned, or when none of its plans' places has one. */
   photo: string
   photoCredit: string
+  /** Keep the day's own photo even when its plans change. */
+  photoPinned?: boolean
   /** A note when lunch or dinner is included somewhere, like "Included on the canyon trip". */
   lunch: string
   dinner: string
@@ -161,6 +164,9 @@ export interface Place extends Audit {
   kind: string
   source: string
   checked: boolean
+  /** One real photo of the place; a day shows its main plan's place photo. */
+  photo?: string
+  photoCredit?: string
 }
 
 export interface TripDocument extends Audit {
@@ -280,6 +286,7 @@ export function parseTrip(doc: TripDoc): Trip {
       weather: r['Weather note'] ?? '',
       photo: r.Photo ?? '',
       photoCredit: r['Photo credit'] ?? '',
+      photoPinned: toBool(r['Photo pinned']),
       lunch: r.Lunch ?? '',
       dinner: r.Dinner ?? '',
     })).sort((a, b) => a.day - b.day),
@@ -410,7 +417,7 @@ export function parseTrip(doc: TripDoc): Trip {
       const lat = toNumber(r.Lat)
       const lng = toNumber(r.Lng)
       if (lat === null || lng === null) return []
-      return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked) }]
+      return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked), photo: r.Photo ?? '', photoCredit: r['Photo credit'] ?? '' }]
     }),
     documents: (t.Documents ?? []).filter(live).map((r) => ({
       ...audit(r),

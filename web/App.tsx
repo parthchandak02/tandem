@@ -7,6 +7,7 @@ import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
 import { dayLabel, plannedStatus, sheetItems, todayView } from '../shared/time'
+import { dayPhoto } from '../shared/dayPhoto'
 import type { Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
@@ -275,7 +276,7 @@ export function App() {
 
   // Warm the photo cache so every day has its picture offline.
   useEffect(() => {
-    for (const d of trip?.days ?? []) if (d.photo) new Image().src = d.photo
+    for (const d of trip?.days ?? []) { const p = dayPhoto(trip!, d).photo; if (p) new Image().src = p }
   }, [trip?.days])
 
   if (!trip || !doc || who === undefined) {

@@ -5,7 +5,9 @@
 import { VIEW } from './view'
 import { useEffect, useState } from 'react'
 
-const CHECK_MS = 30 * 60 * 1000
+const CHECK_MS = 10 * 60 * 1000
+/** Once a new version is in charge, a minute with no taps, typing or scrolling reloads onto it. */
+const IDLE_MS = 60_000
 /** Just opened and untouched: an update found now is applied at once. */
 const FRESH_MS = 12_000
 
@@ -59,6 +61,31 @@ export function useUpdate(): (() => void) | null {
       sw.removeEventListener('controllerchange', onChange)
     }
   }, [])
+
+  // Parth, 26 Nov 2026: an open tab kept showing an old screen for hours. Once the new version is in
+  // charge, the page reloads by itself after a minute of no use, or the moment it comes back on
+  // screen, but never while someone is typing. Edits made offline are saved first, so none are lost.
+  useEffect(() => {
+    if (!ready) return
+    let last = Date.now()
+    const busy = () => { last = Date.now() }
+    const typing = () => {
+      const el = document.activeElement as HTMLElement | null
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+    }
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
+    for (const e of events) window.addEventListener(e, busy, { passive: true, capture: true })
+    const tick = setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - last >= IDLE_MS && !typing()) location.reload()
+    }, 5_000)
+    const back = () => { if (document.visibilityState === 'visible' && !typing()) location.reload() }
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      clearInterval(tick)
+      document.removeEventListener('visibilitychange', back)
+      for (const e of events) window.removeEventListener(e, busy, { capture: true })
+    }
+  }, [ready])
 
   // The new version is already in charge, so a plain reload lands on it.
   return ready ? () => location.reload() : null
