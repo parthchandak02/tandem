@@ -51,6 +51,7 @@ await page.waitForTimeout(350)
 
 await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Lists`)
 await page.getByRole('heading', { name: 'To do' }).waitFor()
+await page.getByRole('button', { name: 'Expand all' }).click()
 await page.getByRole('button', { name: /^Like / }).first().click()
 // Like writes through sync; poll like the booking tick below.
 let liked = false
