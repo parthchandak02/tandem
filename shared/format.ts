@@ -38,7 +38,7 @@ const AUDIT = ['Updated at', 'Updated by']
 const OPTION = ['Photos', 'Photo credit', 'Pros', 'Cons', 'Review count', 'Reviews']
 
 export const COLUMNS: Record<DataTab, string[]> = {
-  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Lunch', 'Dinner', 'Deleted', ...AUDIT],
+  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Photo pinned', 'Lunch', 'Dinner', 'Deleted', ...AUDIT],
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',
@@ -62,7 +62,7 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'Deleted', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', 'Deleted', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
-  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Deleted', ...AUDIT],
+  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Photo', 'Photo credit', 'Deleted', ...AUDIT],
   // A Link is any web address, usually Google Drive. A File is one uploaded to the Mac mini.
   // Linked to holds booking, item, stay or checklist IDs, so the document shows on those cards.
   Documents: ['ID', 'Title', 'Kind', 'For', 'Link', 'File', 'File name', 'Linked to', 'Notes', 'Deleted', ...AUDIT],

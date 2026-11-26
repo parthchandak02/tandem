@@ -1,6 +1,7 @@
 // The health checks. One function per rule so each can be tested against the problem it was
 // written for. Same rules for the app and for Claude (via check_trip or the playbook).
 
+import { dayPhoto, mainPlans } from './dayPhoto'
 import { computeBudget } from './budget'
 import { hours, mixOf, tripBalance, type DayBalance } from './balance'
 import { clock, dayItems, itemDate, itemEnd, itemStart, isActive, startMinutes } from './time'
@@ -334,10 +335,22 @@ const mealsOpen: Rule = (trip, today) => {
     .map((b) => ({ rule: 'meals-open', level: 'warning' as const, day: b.day, ids: [], message: `Day ${b.day}: ${[b.lunch === 'open' && 'lunch', b.dinner === 'open' && 'dinner'].filter(Boolean).join(' and ')} not sorted` }))
 }
 
+// A day whose plans have places but none of them has a photo falls back to the day's own saved
+// photo, which may show something it no longer does. Say which place to give a photo.
+const photoOffPlan: Rule = (trip) =>
+  // Only for a trip that has started giving places photos; until then every day would warn.
+  !trip.places.some((p) => p.photo) ? [] : trip.days.flatMap((d) => {
+    const p = dayPhoto(trip, d)
+    const main = mainPlans(trip, d.day)[0]
+    if (p.from === 'plan' || p.from === 'pinned' || !main) return []
+    const place = trip.places.find((x) => x.id === main.placeId)
+    return [{ rule: 'photo', level: 'warning' as const, day: d.day, ids: [main.id, ...(place ? [place.id] : [])], message: `Day ${d.day}'s photo isn't from its plans. Add one photo of ${place?.name ?? main.plan} to that place.` }]
+  })
+
 export const RULES: Rule[] = [
   overlaps, outOfOrder, missingStart, dateMismatch, costDisagrees, samePlaceTwice, toBookUnlinked,
   deadlines, nightGaps, doublePicks, requiredColumns, longDriveHard, flightMismatch,
-  budgetDrift, longTravel, adventureStreak, noRest, mealsOpen,
+  budgetDrift, longTravel, adventureStreak, noRest, mealsOpen, photoOffPlan,
 ]
 
 export function validate(trip: Trip, today: string): Problem[] {

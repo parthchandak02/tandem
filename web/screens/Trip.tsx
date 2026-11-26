@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
+import { dayPhoto } from '../../shared/dayPhoto'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
 
@@ -78,6 +79,7 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
   const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
+  const photo = useMemo(() => dayPhoto(trip, day), [trip, day])
   const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
   const toggleMap = (open: boolean) => {
     setMapOpen(open)
@@ -87,7 +89,7 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       {/* Date block beside the title (Parth picked H2, 25 Nov 2026); weather sits in the corner. */}
       <div data-day-card data-active={active || undefined} className="day-card relative mb-2 flex min-h-28 flex-col justify-end overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
-        {day.photo && <img src={day.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
+        {photo.photo && <img src={photo.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/5" />
         <div className="absolute top-2.5 right-2.5 text-[13px] font-semibold"><DayWeather date={day.date} note={day.weather} /></div>
         <div className="relative flex items-end gap-3 px-3.5 pt-11 pb-2.5">
@@ -223,7 +225,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
                 style={{ outline: i === index ? 'var(--ring-w) solid var(--teal)' : 'none', outlineOffset: 2 }}
               >
                 {/* Calendar tile (Parth picked S2 with "8 · FRI" on the band, 25 Nov 2026). Same corners as the day cards. */}
-                {d.photo && <img src={d.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+                {dayPhoto(trip, d).photo && <img src={dayPhoto(trip, d).photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-0 bg-black/45" />
                 <span className="relative block bg-sun text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[d.day, dateParts(d.date).weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
                 <span className="relative grid content-center justify-items-center">

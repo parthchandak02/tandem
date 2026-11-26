@@ -1,3 +1,4 @@
+import { dayPhoto } from '../../shared/dayPhoto'
 import { VIEW } from '../lib/view'
 import { useState } from 'react'
 import { computeBudget } from '../../shared/budget'
@@ -224,8 +225,8 @@ function BeforeTrip({ trip, now, actions }: { trip: Trip; now: number; actions: 
   const booked = trip.bookings.filter((b) => b.booked).length
   const total = trip.bookings.length
   const budget = computeBudget(trip)
-  const cover = trip.coverPhoto || trip.days.find((d) => d.photo)?.photo
-  const credit = trip.days.find((d) => d.photo === cover)?.photoCredit
+  const cover = trip.coverPhoto || trip.days.map((d) => dayPhoto(trip, d).photo).find(Boolean)
+  const credit = trip.days.map((d) => dayPhoto(trip, d)).find((p) => p.photo === cover)?.credit
 
   return (
     <Screen
@@ -286,7 +287,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
     <Screen
       title={`Day ${day.day}: ${day.title}`}
       hero={
-        <Hero photo={day.photo} credit={day.photoCredit}>
+        <Hero photo={dayPhoto(trip, day).photo} credit={dayPhoto(trip, day).credit}>
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             {dayLabel(day.date)}
             <DayWeather date={day.date} note={day.weather} />
