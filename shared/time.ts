@@ -100,10 +100,20 @@ export function dayItems(trip: Trip, day: number): Item[] {
     else last = p.at
   }
   const byTime = placed.sort((a, b) => (a.at as number) - (b.at as number) || a.index - b.index).map((p) => p.item)
-  // A day someone has dragged into order keeps that order. Anything added since goes last, by time.
+  // A day someone has dragged into order keeps that order. A plan added since (no Order yet) slots
+  // in by its time among them, not at the end: a 9:30 AM drive added after the day was dragged
+  // once sat below the 10 PM stargazing (Day 3, 26 Nov 2026). An untimed one still goes last.
   if (!items.some((i) => i.order !== null)) return byTime
-  const rank = (i: Item) => i.order ?? Infinity
-  return byTime.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item) - rank(b.item) || a.at - b.at).map((x) => x.item)
+  const when = new Map(placed.map((p) => [p.item.id, itemStart(trip, p.item)]))
+  const ordered = byTime.map((item, at) => ({ item, at })).filter((x) => x.item.order !== null).sort((a, b) => (a.item.order as number) - (b.item.order as number) || a.at - b.at).map((x) => x.item)
+  const out = [...ordered]
+  for (const item of byTime.filter((i) => i.order === null)) {
+    const at = when.get(item.id)
+    const before = at === null || at === undefined ? -1 : out.findIndex((o) => { const t = when.get(o.id); return t !== null && t !== undefined && t > at })
+    if (before < 0) out.push(item)
+    else out.splice(before, 0, item)
+  }
+  return out
 }
 
 export interface TodayView {

@@ -129,10 +129,12 @@ function Stop({ trip, choice, who, lines, actions }: { trip: Trip; choice: StayC
   const others = choice.options.filter((s) => s.id !== choice.plan?.id).sort((a, b) => b.votes.length - a.votes.length || (stayCost(a) || Infinity) - (stayCost(b) || Infinity))
   const count = others.length + (choice.plan ? 1 : 0)
   return (
+    <div data-stay-ids={choice.options.map((s) => s.id).join(' ')} className="scroll-mt-28 rounded-card">
     <OptionRow label={choice.base} title={choice.base} note={`${dayLabel(choice.checkIn)}, ${daysWord(choice.nights)}${choice.booked ? ', booked' : count > 1 ? `, ${count} options` : ''}`}>
       {choice.plan && <StayCard trip={trip} stay={choice.plan} who={who} lines={lines} canChoose={false} actions={actions} isPlan />}
       {others.map((s) => <StayCard key={s.id} trip={trip} stay={s} who={who} lines={lines} canChoose={!choice.booked} actions={actions} />)}
     </OptionRow>
+    </div>
   )
 }
 
@@ -408,6 +410,26 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
     { label: 'Ideas', href: 'Ideas', count: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length, on: segment === 'Ideas' },
   ]
   const extra = { Docs: 'Documents', Checks: 'Plan checks', Deleted: 'Deleted' } as const
+  // A night on the Plan or Trip tab links to Lists/Stays/<stay>: open at that night's options and
+  // light them up once, so it's clear which night you came from.
+  useEffect(() => {
+    const go = () => {
+      const id = location.hash.split('/')[2]
+      if (!location.hash.startsWith('#Lists/Stays/') || !id) return
+      // A moment's wait: the To do tab may only just be showing.
+      setTimeout(() => {
+        const group = document.querySelector<HTMLElement>(`[data-stay-ids~="${CSS.escape(id)}"]`)
+        if (!group) return
+        group.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        group.classList.remove('found')
+        void group.offsetWidth
+        group.classList.add('found')
+      }, 150)
+    }
+    go()
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  }, [])
   // The chosen chip may sit past the edge on a phone, so bring it into view.
   useEffect(() => {
     document.querySelector('nav[aria-label="Categories"] [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })

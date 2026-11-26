@@ -404,7 +404,7 @@ export function App() {
       const id = p.ids[0] ?? ''
       const item = trip.items.find((i) => i.id === id)
       if (item) setOpenItem(item)
-      else if (id.startsWith('st-')) location.hash = 'Lists/Stays'
+      else if (id.startsWith('st-')) location.hash = `Lists/Stays/${id}`
       else if (id.startsWith('bk-')) location.hash = 'Lists/Bookings'
       else location.hash = 'Plan'
     },
@@ -462,7 +462,7 @@ export function App() {
     if (ref.type === 'item') {
       const item = trip.items.find((i) => i.id === ref.id)
       if (item) setOpenItem(item)
-    } else if (ref.type === 'stay') location.hash = 'Lists/Stays'
+    } else if (ref.type === 'stay') location.hash = `Lists/Stays/${ref.id}`
     else if (ref.type === 'booking') {
       const b = trip.bookings.find((x) => x.id === ref.id)
       if (b && !b.booked) setBookFlow({ start: b.id })

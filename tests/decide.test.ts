@@ -139,6 +139,18 @@ describe('a day in your own order', () => {
     expect(order.indexOf(second.id)).toBeLessThan(order.indexOf(first.id))
     expect(validate(t, '2027-01-01').some((p) => p.rule === 'order' && p.ids.includes(first.id))).toBe(true)
   })
+  it('a plan added after dragging slots in by its time, not at the end', () => {
+    const all = timed()
+    const [first] = all
+    const late = all.at(-1)!
+    const t = trip((raw) => {
+      // Drag every timed plan except the first, then the first has no Order, like a plan added later.
+      ;[...all.slice(1)].forEach((i, n) => setCell(raw, 'Itinerary', i.id, 'Order', String(n + 1)))
+      setCell(raw, 'Itinerary', first.id, 'Order', '')
+    })
+    const order = dayItems(t, day()).map((i) => i.id)
+    expect(order.indexOf(first.id)).toBeLessThan(order.indexOf(late.id))
+  })
   it('keeps time order until someone drags', () => {
     expect(dayItems(trip(), day()).map((i) => i.id)).toEqual(dayItems(trip(), day()).map((i) => i.id))
     expect(validate(trip(), '2027-01-01').some((p) => p.rule === 'order')).toBe(false)
