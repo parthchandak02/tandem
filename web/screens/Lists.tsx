@@ -24,7 +24,7 @@ import { db } from '../lib/db'
 import { BookingTag } from '../components/BookingTag'
 import { Progress } from '../components/Progress'
 import { Choice, dayOptions } from '../components/Choice'
-import { docsFor, hasOfflineDoc } from '../../shared/documents'
+import { docsFor, hasOfflineDoc, bookingLinks } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
 
@@ -71,12 +71,14 @@ const daysWord = (n: number) => `${n} night${n === 1 ? '' : 's'}`
 
 function BookedBadge({ trip, booking }: { trip: Trip; booking: Booking }) {
   const hasFile = hasOfflineDoc(trip, booking.id)
+  const { email } = bookingLinks(trip, booking.id)
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
       <span className="inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] text-on-ok"><Icon name="check" size={13} />Booked</span>
       {booking.confirmation && <span className="font-mono">{booking.confirmation}</span>}
       {booking.bookedBy && <span className="font-semibold text-muted">by {booking.bookedBy}</span>}
       {!hasFile && <span className="inline-flex h-6 items-center gap-1 rounded-full bg-hot/12 px-2.5 text-[12px] text-hot"><Icon name="offline" size={13} />No offline file</span>}
+      {email && <a href={email} target="_blank" rel="noreferrer" className="press -my-2 inline-flex min-h-11 items-center gap-1 text-[13px] text-teal"><Icon name="mail" size={15} />Open email</a>}
     </p>
   )
 }

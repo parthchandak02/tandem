@@ -1,6 +1,7 @@
 // Slides up from any item, with the day's items as a deck of cards. Swipe a card away to move on;
 // on the trip, a swipe right also finishes it. Swipe down on the handle, Escape or the backdrop closes.
 import { RateIt } from './Rating'
+import { BookingFacts } from './BookingFacts'
 import { VIEW } from '../lib/view'
 import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
@@ -154,7 +155,7 @@ function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
 function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions }) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
-  const booking = trip.bookings.find((b) => b.id === item.bookingId)
+  const booking = trip.bookings.find((b) => b.id === item.bookingId) ?? trip.bookings.find((b) => b.itemIds.includes(item.id))
 
   return (
     <article className="scroller min-h-0 flex-1 px-4" aria-label={item.plan}>
@@ -179,12 +180,11 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
           </div>
           {!VIEW && item.kind !== 'Meal' && item.kind !== 'Alternative' && <CountsAs item={item} onEdit={onEdit} />}
           {item.done && <div className="mt-3"><RateIt item={item} onRate={(n) => onEdit(item, 'Rating', n ? String(n) : '')} onReview={(text) => onEdit(item, 'Review', text)} /></div>}
-          {cost > 0 && (
+          {booking ? <BookingFacts trip={trip} booking={booking} now={Date.now()} /> : cost > 0 && (
             <p className="mt-3 text-[15px]">
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
-          {booking?.confirmation && <p className="mt-2 text-[15px]">Confirmation: {booking.confirmation}</p>}
           {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
             <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">

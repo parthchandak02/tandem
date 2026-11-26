@@ -62,8 +62,9 @@ const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | nu
 function TileDate({ day }: { day: Day }) {
   const parts = dateParts(day.date)
   return (
-    <span className="relative grid w-[70px] shrink-0 grid-rows-[20px_1fr]">
-      <span className="block bg-sun text-center text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[day.day, parts.weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
+    <span className="relative grid w-[70px] shrink-0 grid-rows-[26px_1fr]">
+      {/* A rounded pill, not a sharp band across the top (Parth, 26 Nov 2026). */}
+      <span className="mx-auto mt-1.5 block h-5 rounded-full bg-sun px-2 text-center text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[day.day, parts.weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
       <span className="grid content-center justify-items-center">
         <span className="font-display text-[22px] leading-none font-semibold">{parts.date}</span>
         <span className="mt-0.5 text-[12px] leading-none font-bold">{parts.month}</span>

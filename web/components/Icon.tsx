@@ -27,6 +27,7 @@ const PATHS: Record<string, string> = {
   doc: 'M7 3h7l5 5v13H7V3ZM14 3v5h5M10 13h6M10 17h6',
   upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
   copy: 'M9 9h11v11H9V9ZM5 15V4h11',
+  mail: 'M3 6h18v12H3V6Zm0 0 9 7 9-7',
   spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',

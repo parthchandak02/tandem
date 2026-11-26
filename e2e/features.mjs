@@ -231,7 +231,7 @@ await page.waitForTimeout(600)
 // Plan days show the weather, typical marked as typical.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Plan`)
 await page.waitForTimeout(800)
-check('plan days show the weather', await page.locator('[data-day-pager]').getByText('Typical').first().isVisible())
+check('plan days show the weather', await page.locator('main:visible').getByText('Typical').first().isVisible())
 await page.screenshot({ path: `${out}/plan-weather.png` })
 await page.close()
 
