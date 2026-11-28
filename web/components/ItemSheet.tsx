@@ -8,13 +8,15 @@ import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { mealOf, mixOf } from '../../shared/balance'
 import { MIX_COLOR } from './Balance'
+import { docsFor } from '../../shared/documents'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
-import type { Item, Trip } from '../../shared/trip'
+import type { Booking as TripBooking, Item, Trip, TripDocument } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Chip } from './Chip'
 import { Choice, dayOptions } from './Choice'
+import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
@@ -22,6 +24,11 @@ export type Edit = (item: Item, column: string, value: string) => void
 export interface PlaceActions {
   onLinkPlace: (item: Item, place: LinkedPlace) => void
   onDropPin: (item: Item) => void
+}
+/** Opens a linked file, and Book next at a booking. */
+export interface DocActions {
+  onDoc?: (d: TripDocument) => void
+  onBookFlow?: (bookingId?: string) => void
 }
 
 const UNDO_MS = 5000
@@ -152,7 +159,20 @@ function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
   )
 }
 
-function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions }) {
+/** Below the booking's facts: the Book action while it isn't booked, and the plan's files. */
+function Booking({ trip, item, booking, onDoc, onBookFlow }: { trip: Trip; item: Item; booking?: TripBooking } & DocActions) {
+  const docs = docsFor(trip, ...[item.id, booking?.id].filter((x): x is string => Boolean(x)))
+  const book = booking && !booking.booked && onBookFlow
+  if (!book && !(onDoc && docs.length)) return null
+  return (
+    <div className="mt-3 space-y-2">
+      {book && <button data-edit onClick={() => onBookFlow(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
+      {onDoc && <DocLinks docs={docs} onOpen={onDoc} />}
+    </div>
+  )
+}
+
+export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions } & DocActions) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
   const booking = trip.bookings.find((b) => b.id === item.bookingId) ?? trip.bookings.find((b) => b.itemIds.includes(item.id))
@@ -186,6 +206,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
+          <Booking trip={trip} item={item} booking={booking} onDoc={onDoc} onBookFlow={onBookFlow} />
           {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
             <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">
@@ -211,7 +232,7 @@ function Page({ trip, item, onTick, onDone, onEdit, onSwap, places }: { trip: Tr
   )
 }
 
-export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places }: {
+export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
   trip: Trip
   items: Item[]
   startId: string
@@ -222,7 +243,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
   onEdit: Edit
   onSwap: (item: Item) => void
   places?: PlaceActions
-}) {
+} & DocActions) {
   // Swiping a card done is an edit, so the view-only copy only browses.
   const completes = canComplete && !VIEW
   const sheet = useRef<HTMLDivElement>(null)
@@ -336,7 +357,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
             leftLabel={completes ? 'Later' : undefined}
             className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
           >
-            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} />
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
           </SwipeCard>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dateParts, dayItems, dayLabel, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
-import { ItemSheet, type Edit, type PlaceActions } from '../components/ItemSheet'
+import { ItemSheet, type DocActions, type Edit, type PlaceActions } from '../components/ItemSheet'
 import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
@@ -152,9 +152,11 @@ function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd,
   )
 }
 
-export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, onWear, places, visible, jump = null, onJumped }: {
+export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, onWear, places, onDoc, onBookFlow, visible, jump = null, onJumped }: {
   onOrder: (items: Item[]) => void
   places: PlaceActions
+  onDoc?: DocActions['onDoc']
+  onBookFlow?: DocActions['onBookFlow']
   trip: TripData
   now: number
   onTick: (item: Item) => void
@@ -311,7 +313,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
       <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
       {open && (
-        <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} />
+        <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} onDoc={onDoc} onBookFlow={onBookFlow} />
       )}
     </main>
   )

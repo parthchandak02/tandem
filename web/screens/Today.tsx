@@ -325,7 +325,7 @@ export function Today({ trip, now, actions }: { trip: Trip; now: number; actions
         {tomorrow && <TomorrowCard trip={trip} day={tomorrow} onOpen={(i) => setOpenId(i.id)} />}
       </div>
       {openId && (
-        <ItemSheet trip={trip} items={(() => { const it = trip.items.find((i) => i.id === openId); return it ? sheetItems(trip, it) : [] })()} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} />
+        <ItemSheet trip={trip} items={(() => { const it = trip.items.find((i) => i.id === openId); return it ? sheetItems(trip, it) : [] })()} startId={openId} completes onClose={() => setOpenId(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} onDoc={actions.onDoc} onBookFlow={actions.onBookFlow} />
       )}
     </Screen>
   )
