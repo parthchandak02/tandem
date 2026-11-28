@@ -3,6 +3,7 @@
 import { nights } from './budget'
 import { clock, dayLabel } from './time'
 import type { Trip } from './trip'
+import type { CellEdit } from './decide'
 
 export interface Pass {
   id: string
@@ -61,4 +62,14 @@ export function passes(trip: Trip): Pass[] {
     })
   }
   return out.sort((a, b) => Number(b.booked) - Number(a.booked) || (a.when || '9999').localeCompare(b.when || '9999'))
+}
+
+/** The cells a confirmation code from the Wallet changes: a booking becomes booked by `who`
+ * and its claim clears; a flight with no booking row just keeps the code. */
+export function confirmEdits(pass: Pick<Pass, 'bookingId' | 'flightId'>, code: string, who: string): CellEdit[] {
+  if (pass.bookingId) {
+    const cell = (column: string, value: string): CellEdit => ({ tab: 'Bookings', rowId: pass.bookingId, column, value })
+    return [cell('Confirmation', code), cell('Booked', 'TRUE'), cell('Booked by', who), cell('Started by', ''), cell('Started at', '')]
+  }
+  return pass.flightId ? [{ tab: 'Flights', rowId: pass.flightId, column: 'Confirmation', value: code }] : []
 }
