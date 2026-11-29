@@ -98,11 +98,12 @@ function cancelChip(cancelBy: string, refundable: boolean | null) {
   return null
 }
 
-function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }: { trip: Trip; stay: Stay; who: string; lines: Lines; canChoose: boolean; actions: ListActions; isPlan?: boolean }) {
+export function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }: { trip: Trip; stay: Stay; who: string; lines: Lines; canChoose: boolean; actions: ListActions; isPlan?: boolean }) {
   const total = stayCost(stay)
   const liked = stay.votes.includes(who)
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
   const hasFile = booking ? hasOfflineDoc(trip, booking.id) : true
+  const docs = booking ? docsFor(trip, booking.id, stay.id) : []
   const leg = optionLegs(trip).find((l) => l.stayId === stay.id)
   const drive = leg && lines[leg.key]
   return (
@@ -124,7 +125,9 @@ function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = false }
         {!VIEW && <IconButton icon="heart" label={liked ? `Unlike ${stay.place}` : `Like ${stay.place}`} pressed={liked} onClick={() => actions.onLike(stay)} />}
         {stay.placeId && <IconButton icon="pin" label={`Show ${stay.place} on the map`} onClick={() => actions.onShow(stay.placeId)} />}
       </>}
-    />
+    >
+      {docs.length > 0 && <DocLinks docs={docs} onOpen={actions.onDoc} />}
+    </OptionCard>
   )
 }
 

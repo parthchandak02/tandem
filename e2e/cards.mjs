@@ -213,7 +213,7 @@ await page.getByRole('heading', { name: 'Wallet' }).waitFor()
 const box = page.getByRole('textbox').first()
 const label = await box.getAttribute('aria-label')
 await box.fill('ABC123')
-await box.blur()
+await box.press('Enter')
 // Sync flush can land after a fixed sleep; poll like the booking tick above.
 let confirmSaved = false
 for (let i = 0; i < 20 && !confirmSaved; i++) {
