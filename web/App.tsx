@@ -8,7 +8,7 @@ import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
 import { dayLabel, plannedStatus, sheetItems, todayView } from '../shared/time'
 import { dayPhoto } from '../shared/dayPhoto'
-import type { Pass } from '../shared/wallet'
+import { confirmEdits, type Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice, reportAs } from './lib/sync'
@@ -474,10 +474,8 @@ export function App() {
   const me = people.find((p) => p.name === who)
 
   const confirm = (pass: Pass, code: string) => {
-    if (pass.bookingId) {
-      void setCell(doc, 'Bookings', pass.bookingId, 'Confirmation', code)
-      void setCell(doc, 'Bookings', pass.bookingId, 'Booked', 'TRUE')
-    } else if (pass.flightId) void setCell(doc, 'Flights', pass.flightId, 'Confirmation', code)
+    const edits = confirmEdits(pass, code, who)
+    if (edits.length) change(pass.bookingId ? `Booked ${pass.title}` : 'Confirmation saved', edits)
   }
 
   return (

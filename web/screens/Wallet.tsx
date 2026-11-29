@@ -39,6 +39,7 @@ function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pas
           aria-label={`Confirmation for ${pass.title}`}
           placeholder="Add confirmation"
           autoComplete="off"
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           onBlur={(e) => e.target.value.trim() && onConfirm(pass, e.target.value.trim())}
           className="mt-2 min-h-11 w-full rounded-xl border-2 border-dashed border-line bg-transparent px-3 font-medium text-ink"
         />
