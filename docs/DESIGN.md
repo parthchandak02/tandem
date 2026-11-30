@@ -54,6 +54,11 @@ On a phone the strip tile you're on grows to carry the day's photo, date, title 
 the day itself has no second header. On a wide screen each column's header is that grown tile,
 and a date bar above indexes every day. Photos come from the day's main plan (`shared/dayPhoto.ts`).
 
+### One stay, one gold thread
+Nights at the same stay are joined by a looping gold thread (`--sun`): hand-drawn loops across the
+gap between day columns on wide screens (`NightThreads.tsx`, `.night-loops`), short gold stubs on
+a phone. It follows both columns as they scroll, with no code running during the scroll.
+
 ### Facts live in fields
 Booking facts (code, booked via, price, free-cancel date, what's included, terms, email and manage
 links) are fields shown by `BookingFacts`; notes are at most two short lines for what has no field.

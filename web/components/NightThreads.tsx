@@ -1,5 +1,5 @@
-// One stay over several nights, on a wide screen with day columns side by side: a dashed line joins
-// each night's row to the next night's across the gap. The rows sit at different heights and each
+// One stay over several nights, on a wide screen with day columns side by side: a looping gold thread
+// (Parth, 29 Nov 2026; it was a dashed line) joins each night's row to the next night's across the gap. The rows sit at different heights and each
 // column scrolls on its own, so the line is drawn over the pager and moved as things scroll.
 // On a phone there is one column, and the night row's own stub (pure CSS, so it scrolls with the
 // row at full speed) shows the stay carries on; this overlay stays switched off there.
@@ -51,9 +51,8 @@ function LegacyThreads({ pager, version }: { pager: RefObject<HTMLElement | null
           if (!path) {
             path = document.createElementNS(SVG, 'path')
             path.setAttribute('fill', 'none')
-            path.setAttribute('stroke', 'var(--quiet)')
+            path.setAttribute('stroke', 'var(--sun)')
             path.setAttribute('stroke-width', '2')
-            path.setAttribute('stroke-dasharray', '5 5')
             path.setAttribute('stroke-linecap', 'round')
             canvas.appendChild(path)
             paths.set(key, path)
@@ -153,7 +152,9 @@ function measure(pager: HTMLElement): Link[] {
   return out
 }
 
-const dash = 'pointer-events-none absolute border-dashed border-quiet'
+const stub = 'pointer-events-none absolute h-[2px] rounded-full bg-sun'
+/** The vertical run: a column of hand-drawn loops, painted through a mask so it takes the theme colour. */
+const LOOP_W = 16
 
 function Piece({ l }: { l: Link }) {
   const xm = Math.round((l.x1 + l.x2) / 2)
@@ -161,18 +162,18 @@ function Piece({ l }: { l: Link }) {
   // Each is a line that follows one column, inside a box that follows the other and cuts it off at
   // the other row, so only the part between the two rows shows.
   const between = (lineCol: number, lineMax: number, lineY: number, boxCol: number, boxMax: number, boxY: number) => (
-    <div className="pointer-events-none absolute w-[2px] overflow-hidden" style={{ left: xm - 1, top: -FAR, height: boxY + FAR, ...follow(boxCol, boxMax) }}>
+    <div className="pointer-events-none absolute overflow-hidden" style={{ left: xm - LOOP_W / 2, width: LOOP_W, top: -FAR, height: boxY + FAR, ...follow(boxCol, boxMax) }}>
       <div className="absolute inset-0" style={follow(boxCol, boxMax, true)}>
         <div className="absolute inset-0" style={follow(lineCol, lineMax)}>
-          <div className={`${dash} left-0 border-l-2`} style={{ top: lineY + FAR, height: FAR * 2 }} />
+          <div className="night-loops pointer-events-none absolute left-0" style={{ top: lineY + FAR, height: FAR * 2, width: LOOP_W }} />
         </div>
       </div>
     </div>
   )
   return (
     <>
-      <div className={`${dash} border-t-2`} style={{ left: l.x1, top: l.y1 - 1, width: xm - l.x1, ...follow(l.a, l.maxA) }} />
-      <div className={`${dash} border-t-2`} style={{ left: xm, top: l.y2 - 1, width: l.x2 - xm, ...follow(l.b, l.maxB) }} />
+      <div data-thread="stub" className={stub} style={{ left: l.x1, top: l.y1 - 1, width: xm - l.x1, ...follow(l.a, l.maxA) }} />
+      <div data-thread="stub" className={stub} style={{ left: xm, top: l.y2 - 1, width: l.x2 - xm, ...follow(l.b, l.maxB) }} />
       {between(l.a, l.maxA, l.y1, l.b, l.maxB, l.y2)}
       {between(l.b, l.maxB, l.y2, l.a, l.maxA, l.y1)}
     </>
