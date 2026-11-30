@@ -1,4 +1,4 @@
-// A stay over two nights: on a wide screen a dashed line joins its night rows across the gap, and it
+// A stay over two nights: on a wide screen a looping gold thread joins its night rows across the gap, and it
 // stays on both rows while either day scrolls or the days swipe, with no code running to redraw it.
 // Run with: sh scripts/e2e.sh nightline
 import { chromium } from 'playwright'
@@ -19,10 +19,10 @@ check('this browser has scroll timelines', await p.evaluate(() => CSS.supports('
 const probe = () => p.evaluate(() => {
   const pager = document.querySelector('[data-day-pager]')
   const rows = [...pager.querySelectorAll('[data-night]')].filter((r) => r.dataset.nightAt === '1' || r.dataset.nightAt === '2').map((r) => { const b = r.getBoundingClientRect(); return { at: r.dataset.nightAt, mid: b.top + b.height / 2, right: b.right, left: b.left } })
-  const stubs = [...pager.querySelectorAll('[data-threads] .border-t-2')].slice(0, 2).map((s) => { const b = s.getBoundingClientRect(); return { top: b.top + 1, left: b.left, right: b.right } })
+  const stubs = [...pager.querySelectorAll('[data-threads] [data-thread="stub"]')].slice(0, 2).map((s) => { const b = s.getBoundingClientRect(); return { top: b.top + 1, left: b.left, right: b.right } })
   // The vertical piece that shows: its line clipped by its box.
   const vis = [...pager.querySelectorAll('[data-threads] .overflow-hidden')].slice(0, 2).map((box) => {
-    const bb = box.getBoundingClientRect(); const lb = box.querySelector('.border-l-2').getBoundingClientRect()
+    const bb = box.getBoundingClientRect(); const lb = box.querySelector('.night-loops').getBoundingClientRect()
     const top = Math.max(bb.top, lb.top), bottom = Math.min(bb.bottom, lb.bottom)
     return bottom > top ? { top, bottom } : null
   }).filter(Boolean)
