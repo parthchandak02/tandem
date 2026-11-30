@@ -153,8 +153,37 @@ function measure(pager: HTMLElement): Link[] {
 }
 
 const stub = 'pointer-events-none absolute h-[2px] rounded-full bg-sun'
-/** The vertical run: a column of hand-drawn loops, painted through a mask so it takes the theme colour. */
+/** The vertical run is a plain gold line with one hand-drawn loop near each night (two at most, one
+ * when the nights are close; Parth, 30 Nov 2026: a whole coil of loops was too many). */
 const LOOP_W = 16
+const LOOP_H = 22
+const LOOP_PATH = 'M8 0 C 15 4, 15 12, 8 13 C 1 14, 1 7, 8 9 C 15 11, 14 18, 8 22'
+
+/** One loop, on a patch of page colour so the straight line doesn't show through it. */
+function Loop({ x, y, column, max }: { x: number; y: number; column: number; max: number }) {
+  return (
+    <svg data-thread="loop" width={LOOP_W} height={LOOP_H} viewBox={`0 0 ${LOOP_W} ${LOOP_H}`} className="pointer-events-none absolute" style={{ left: x - LOOP_W / 2, top: y, ...follow(column, max) }}>
+      <rect x={4} y={1} width={8} height={LOOP_H - 2} fill="var(--paper)" />
+      <path d={LOOP_PATH} fill="none" stroke="var(--sun)" strokeWidth={2} strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// A loop just inside the run at each night, each moving with its own column; one when they're close.
+const loops = (l: Link, xm: number) => {
+  const gap = Math.abs(l.y2 - l.y1)
+  // Rows at nearly the same height: one loop centred between them.
+  if (gap < LOOP_H + 6) return <Loop x={xm} y={(l.y1 + l.y2) / 2 - LOOP_H / 2} column={l.a} max={l.maxA} />
+  const down = l.y2 > l.y1
+  const near = (y: number, toward: boolean) => (toward ? y + 6 : y - 6 - LOOP_H)
+  if (gap < 3 * LOOP_H) return <Loop x={xm} y={near(l.y1, down)} column={l.a} max={l.maxA} />
+  return (
+    <>
+      <Loop x={xm} y={near(l.y1, down)} column={l.a} max={l.maxA} />
+      <Loop x={xm} y={near(l.y2, !down)} column={l.b} max={l.maxB} />
+    </>
+  )
+}
 
 function Piece({ l }: { l: Link }) {
   const xm = Math.round((l.x1 + l.x2) / 2)
@@ -165,7 +194,7 @@ function Piece({ l }: { l: Link }) {
     <div className="pointer-events-none absolute overflow-hidden" style={{ left: xm - LOOP_W / 2, width: LOOP_W, top: -FAR, height: boxY + FAR, ...follow(boxCol, boxMax) }}>
       <div className="absolute inset-0" style={follow(boxCol, boxMax, true)}>
         <div className="absolute inset-0" style={follow(lineCol, lineMax)}>
-          <div className="night-loops pointer-events-none absolute left-0" style={{ top: lineY + FAR, height: FAR * 2, width: LOOP_W }} />
+          <div className="night-line pointer-events-none absolute w-[2px] bg-sun" style={{ left: LOOP_W / 2 - 1, top: lineY + FAR, height: FAR * 2 }} />
         </div>
       </div>
     </div>
@@ -176,6 +205,7 @@ function Piece({ l }: { l: Link }) {
       <div data-thread="stub" className={stub} style={{ left: xm, top: l.y2 - 1, width: l.x2 - xm, ...follow(l.b, l.maxB) }} />
       {between(l.a, l.maxA, l.y1, l.b, l.maxB, l.y2)}
       {between(l.b, l.maxB, l.y2, l.a, l.maxA, l.y1)}
+      {loops(l, xm)}
     </>
   )
 }

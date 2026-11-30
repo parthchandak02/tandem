@@ -55,9 +55,9 @@ the day itself has no second header. On a wide screen each column's header is th
 and a date bar above indexes every day. Photos come from the day's main plan (`shared/dayPhoto.ts`).
 
 ### One stay, one gold thread
-Nights at the same stay are joined by a looping gold thread (`--sun`): hand-drawn loops across the
-gap between day columns on wide screens (`NightThreads.tsx`, `.night-loops`), short gold stubs on
-a phone. It follows both columns as they scroll, with no code running during the scroll.
+Nights at the same stay are joined by a gold thread (`--sun`) on wide screens: a plain line across
+the gap between day columns with one hand-drawn loop near each night, two at most, one when the
+nights are close (`NightThreads.tsx`). A phone shows short gold stubs. It follows both columns as they scroll, with no code running during the scroll.
 
 ### Facts live in fields
 Booking facts (code, booked via, price, free-cancel date, what's included, terms, email and manage
