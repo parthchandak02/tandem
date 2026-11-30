@@ -1,4 +1,4 @@
-// A stay over two nights: on a wide screen a looping gold thread joins its night rows across the gap, and it
+// A stay over two nights: on a wide screen a gold thread with one or two loops joins its night rows across the gap, and it
 // stays on both rows while either day scrolls or the days swipe, with no code running to redraw it.
 // Run with: sh scripts/e2e.sh nightline
 import { chromium } from 'playwright'
@@ -22,15 +22,17 @@ const probe = () => p.evaluate(() => {
   const stubs = [...pager.querySelectorAll('[data-threads] [data-thread="stub"]')].slice(0, 2).map((s) => { const b = s.getBoundingClientRect(); return { top: b.top + 1, left: b.left, right: b.right } })
   // The vertical piece that shows: its line clipped by its box.
   const vis = [...pager.querySelectorAll('[data-threads] .overflow-hidden')].slice(0, 2).map((box) => {
-    const bb = box.getBoundingClientRect(); const lb = box.querySelector('.night-loops').getBoundingClientRect()
+    const bb = box.getBoundingClientRect(); const lb = box.querySelector('.night-line').getBoundingClientRect()
     const top = Math.max(bb.top, lb.top), bottom = Math.min(bb.bottom, lb.bottom)
     return bottom > top ? { top, bottom } : null
   }).filter(Boolean)
-  return { rows, stubs, vis }
+  const loops = pager.querySelectorAll('[data-threads] [data-thread="loop"]').length
+  return { rows, stubs, vis, loops }
 })
 const near = (a, b) => Math.abs(a - b) <= 2
 const verify = async (label) => {
-  const { rows, stubs, vis } = await probe()
+  const { rows, stubs, vis, loops } = await probe()
+  check(`${label}: at most two loops on the thread`, loops <= 2, String(loops))
   const [r1, r2] = rows
   const ok = rows.length === 2 && stubs.length === 2 && near(stubs[0].top, r1.mid) && near(stubs[1].top, r2.mid) && near(stubs[0].left, r1.right) && near(stubs[1].right, r2.left)
     && vis.length === 1 && near(vis[0].top, Math.min(r1.mid, r2.mid)) && near(vis[0].bottom, Math.max(r1.mid, r2.mid))
