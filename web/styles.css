@@ -422,5 +422,3 @@ ul.shadow-card,
 
 /* The stay line's pieces follow a day column's scroll: from the top of the column to the bottom,
    they move up by however far the column scrolls (--max, measured), or down, to undo it. */
-@keyframes thread-follow { from { transform: translateY(0); } to { transform: translateY(calc(var(--max) * -1)); } }
-@keyframes thread-undo { from { transform: translateY(0); } to { transform: translateY(var(--max)); } }
