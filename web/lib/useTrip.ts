@@ -7,7 +7,7 @@ import { netState, onNetState, type NetState } from './sync'
 
 export function useTrip(tripId: string | null): { trip: Trip | null; doc: StoredDoc | null; queued: number } {
   const doc = useLiveQuery(() => (tripId ? db.docs.get(tripId) : undefined), [tripId])
-  const outbox = useLiveQuery(() => db.outbox.toArray(), [])
+  const outbox = useLiveQuery(() => db.outbox.orderBy('at').toArray(), [])
   const trip = useMemo(() => (doc ? parseTrip(overlay(doc, outbox ?? [])) : null), [doc, outbox])
   return { trip, doc: doc ?? null, queued: outbox?.length ?? 0 }
 }

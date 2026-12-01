@@ -45,6 +45,19 @@ describe('outbox overlay', () => {
     const out = overlay(d, [{ op: 'add', id: 'c2', tripId: 'sample', tab: 'Expenses', rowId: 'ex-0001', row: {}, at: '' }])
     expect(out.tabs.Expenses).toHaveLength(1)
   })
+  it('applies changes in timestamp order even when given in UUID primary-key order', () => {
+    const d = doc()
+    const out = overlay(d, [
+      // Later edit happens to sort first by primary-key UUID.
+      set({ id: '00000000-0000-4000-8000-000000000002', newValue: '14:30', oldValue: '14:00', at: '2027-01-05T10:02:00.000Z' }),
+      set({ id: 'f0000000-0000-4000-8000-000000000001', newValue: '14:00', oldValue: '13:00', at: '2027-01-05T10:01:00.000Z' }),
+      // Edit on a newly added row sorts before the add by UUID, but happened later.
+      set({ id: '00000000-0000-4000-8000-000000000004', tab: 'Expenses', rowId: 'ex-new123', column: 'Deleted', newValue: 'TRUE', oldValue: '', at: '2027-01-05T10:04:00.000Z' }),
+      { op: 'add', id: 'f0000000-0000-4000-8000-000000000003', tripId: 'sample', tab: 'Expenses', rowId: 'ex-new123', row: { Description: 'Tea' }, at: '2027-01-05T10:03:00.000Z' },
+    ])
+    expect(out.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
+    expect(out.tabs.Expenses.find((r) => r.ID === 'ex-new123')?.Deleted).toBe('TRUE')
+  })
 })
 
 describe('offline IDs', () => {

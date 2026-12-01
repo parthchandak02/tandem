@@ -107,7 +107,7 @@ export async function flush(tripId: string): Promise<void> {
   try {
     const who = (await getPref('who')) ?? 'App'
     // Only this trip's edits: each trip's changes go to its own address.
-    const changes = (await db.outbox.where('at').above('').sortBy('at')).filter((c) => c.tripId === tripId)
+    const changes = (await db.outbox.orderBy('at').toArray()).filter((c) => c.tripId === tripId)
     if (changes.length) {
       const res = await call(`/api/trips/${tripId}/changes`, {
         method: 'POST',
@@ -153,33 +153,56 @@ export async function flush(tripId: string): Promise<void> {
   }
 }
 
-async function queue(change: Change) {
-  // Nothing is ever changed from the view-only copy; the server would refuse it anyway.
-  if (VIEW) return
+let lastMs = 0
+function nextAt(minAt?: string): string {
+  const floor = minAt ? Date.parse(minAt) : 0
+  const ms = Math.max(Date.now(), lastMs + 1, Number.isFinite(floor) ? floor + 1 : 0)
+  lastMs = ms
+  return new Date(ms).toISOString()
+}
+
+let writeChain = Promise.resolve()
+function serialize<T>(fn: () => Promise<T>): Promise<T> {
+  const next = writeChain.then(fn, fn)
+  writeChain = next.then(() => undefined, () => undefined)
+  return next
+}
+
+async function enqueue(change: Change) {
   await db.outbox.put(change)
   void flush(change.tripId)
 }
 
-export async function setCell(doc: StoredDoc, tab: DataTab, rowId: string, column: string, newValue: string) {
-  const queued = await db.outbox.toArray()
-  const latest = (await db.docs.get(doc.tripId)) ?? doc
-  const current = overlay(latest, queued).tabs[tab].find((r) => r.ID === rowId)
-  await queue({
-    op: 'set',
-    id: crypto.randomUUID(),
-    tripId: doc.tripId,
-    tab,
-    rowId,
-    column,
-    newValue,
-    oldValue: current?.[column] ?? '',
-    at: new Date().toISOString(),
+export function setCell(doc: StoredDoc, tab: DataTab, rowId: string, column: string, newValue: string): Promise<void> {
+  // Nothing is ever changed from the view-only copy; the server would refuse it anyway.
+  if (VIEW) return Promise.resolve()
+  return serialize(async () => {
+    const queued = await db.outbox.orderBy('at').toArray()
+    const latest = (await db.docs.get(doc.tripId)) ?? doc
+    const current = overlay(latest, queued).tabs[tab].find((r) => r.ID === rowId)
+    await enqueue({
+      op: 'set',
+      id: crypto.randomUUID(),
+      tripId: doc.tripId,
+      tab,
+      rowId,
+      column,
+      newValue,
+      oldValue: current?.[column] ?? '',
+      at: nextAt(queued.at(-1)?.at),
+    })
   })
 }
 
 export function addRow(tripId: string, tab: DataTab, row: Row): string {
   const rowId = newRowId(tab)
-  void queue({ op: 'add', id: crypto.randomUUID(), tripId, tab, rowId, row, at: new Date().toISOString() })
+  if (!VIEW) {
+    const id = crypto.randomUUID()
+    void serialize(async () => {
+      const last = (await db.outbox.orderBy('at').toArray()).at(-1)?.at
+      await enqueue({ op: 'add', id, tripId, tab, rowId, row, at: nextAt(last) })
+    })
+  }
   return rowId
 }
 
