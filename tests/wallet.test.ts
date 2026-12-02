@@ -1,6 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { dayLabel } from '../shared/time'
 import { flightTime, passes } from '../shared/wallet'
+import { Wallet } from '../web/screens/Wallet'
 import { addRow, setCell, trip } from './helpers'
 
 describe('flightTime', () => {
@@ -159,5 +162,29 @@ describe('passes at the counter', () => {
     expect(ids).toContain('st-0001')
     expect(ids).not.toContain('bk-0003')
     expect(ids).not.toContain('bk-0001')
+  })
+
+  it('shows offline cache indicators on ticket documents and standalone Wallet documents', () => {
+    const t = trip((raw) => {
+      addRow(raw, 'Documents', { ID: 'dc-pass', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf', 'Linked to': 'bk-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-ins', Title: 'Travel insurance', Kind: 'Insurance', File: '/files/sample/ins.pdf', 'Linked to': '' })
+    })
+    const noop = () => {}
+    const html = renderToStaticMarkup(
+      createElement(Wallet, {
+        trip: t,
+        cachedFiles: new Set(['/files/sample/pass.pdf']),
+        onConfirm: noop,
+        onDoc: noop,
+        onAddDoc: noop,
+        onBooked: noop,
+      }),
+    )
+    expect(html).toContain('Boarding pass')
+    expect(html).toContain('Offline')
+    expect(html).toContain('Travel insurance')
+    expect(html).toContain('Not saved')
+    expect(html).toContain('Hotel Kyoto confirmation')
+    expect(html).toContain('Needs signal')
   })
 })

@@ -1,5 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cacheDocFile, docHref, docsFor, hasOfflineDoc, hasSavedDoc, isImage, isPdf, isValidDocResponse, missingOfflineDocs, previewUrl } from '../shared/documents'
+import { cacheDocFile, docHref, docOfflineStatus, docsFor, hasOfflineDoc, hasSavedDoc, isImage, isPdf, isValidDocResponse, missingOfflineDocs, onDocCacheChange, previewUrl, savedDocFiles } from '../shared/documents'
+import { DocLinks } from '../web/components/Documents'
 import { addRow, setCell, trip } from './helpers'
 
 describe('documents', () => {
@@ -129,5 +132,68 @@ describe('documents', () => {
     fetchMock.mockClear()
     expect(await cacheDocFile('/files/sample/ticket.pdf')).toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reports per-document offline status for cached, uncached, link-only, checking, and redacted docs', () => {
+    const cached = new Set(['/files/sample/ticket.pdf'])
+    expect(docOfflineStatus({ file: '/files/sample/ticket.pdf', link: '' }, cached)).toBe('cached')
+    expect(docOfflineStatus({ file: '/files/sample/ticket.pdf', link: 'https://drive.google.com/file/d/1/view' }, cached)).toBe('cached')
+    expect(docOfflineStatus({ file: '/files/sample/other.pdf', link: '' }, cached)).toBe('uncached')
+    expect(docOfflineStatus({ file: '/files/sample/ticket.pdf', link: '' }, null)).toBe('checking')
+    expect(docOfflineStatus({ file: '', link: 'https://drive.google.com/file/d/1/view' }, cached)).toBe('link-only')
+    expect(docOfflineStatus({ file: '', link: '' }, cached)).toBe('none')
+  })
+
+  it('finds which uploaded document files are cached locally and notifies on new cache writes', async () => {
+    expect(await savedDocFiles([{ file: '/files/sample/a.pdf' }])).toEqual(new Set())
+
+    const entries = new Map<string, Response>()
+    const cache = {
+      match: vi.fn(async (key: string) => entries.get(key)),
+      put: vi.fn(async (key: string, res: Response) => { entries.set(key, res) }),
+      delete: vi.fn(async (key: string) => entries.delete(key)),
+    }
+    vi.stubGlobal('caches', { open: vi.fn(async () => cache), match: vi.fn(async (k: string) => entries.get(k)) })
+
+    const pdfRes = () => new Response('%PDF-1.4', { status: 200, headers: { 'content-type': 'application/pdf' } })
+    const htmlRes = () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })
+    entries.set('/files/sample/a.pdf', pdfRes())
+    entries.set('/files/sample/bad.pdf', htmlRes())
+
+    const saved = await savedDocFiles([
+      { file: '/files/sample/a.pdf' },
+      { file: '/files/sample/a.pdf' },
+      { file: '/files/sample/b.pdf' },
+      { file: '/files/sample/bad.pdf' },
+      { file: '', },
+    ])
+    expect(saved).toEqual(new Set(['/files/sample/a.pdf']))
+
+    const listener = vi.fn()
+    const off = onDocCacheChange(listener)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(pdfRes()))
+    expect(await cacheDocFile('/files/sample/b.pdf')).toBe(true)
+    expect(listener).toHaveBeenCalledTimes(1)
+    off()
+  })
+
+  it('renders offline-ready, not-saved, and link-only indicators on DocLinks pills', () => {
+    const t = trip((raw) => {
+      addRow(raw, 'Documents', { ID: 'dc-cached', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf' })
+      addRow(raw, 'Documents', { ID: 'dc-uncached', Title: 'Hotel voucher', Kind: 'Confirmation', File: '/files/sample/hotel.pdf' })
+    })
+    const html = renderToStaticMarkup(
+      createElement(DocLinks, {
+        docs: t.documents,
+        onOpen: () => {},
+        cachedFiles: new Set(['/files/sample/pass.pdf']),
+      }),
+    )
+    expect(html).toContain('Boarding pass')
+    expect(html).toContain('Offline')
+    expect(html).toContain('Hotel voucher')
+    expect(html).toContain('Not saved')
+    expect(html).toContain('Hotel Kyoto confirmation')
+    expect(html).toContain('Needs signal')
   })
 })

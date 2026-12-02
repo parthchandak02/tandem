@@ -277,6 +277,7 @@ check('temperatures switch to Celsius', /20°\s*\/\s*11°/.test(temps), temps)
 await trip.goto(`${base}/?now=2027-04-12T00:00:00Z#Wallet`)
 await trip.waitForTimeout(600)
 check('the Wallet shows a ticket\'s document', await trip.getByRole('button', { name: /Tea ticket/ }).isVisible())
+check('Wallet shows offline status for cached and link-only documents', await trip.getByRole('button', { name: /Tea ticket.*Offline/ }).isVisible() && await trip.getByRole('button', { name: /Hotel Kyoto confirmation.*Needs signal/ }).isVisible())
 await trip.screenshot({ path: `${out}/wallet.png` })
 
 // Wide screen
