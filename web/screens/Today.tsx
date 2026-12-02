@@ -36,7 +36,12 @@ export interface TodayActions {
   onDoc?: (d: TripDocument) => void
 }
 
+/** The confirmation code on a booked plan, or empty when there isn't one. */
+const confirmation = (trip: Trip, i: Item) => trip.bookings.find((b) => b.booked && (b.id === i.bookingId || b.itemIds.includes(i.id)))?.confirmation ?? ''
+
 function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: string; item: Item; note: string; onOpen: () => void; now?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const code = confirmation(trip, item)
   return (
     <div className={`ticket rounded-card ${now ? 'bg-hot text-white' : 'bg-card'}`}>
       <button onClick={onOpen} className="press w-full px-4 pt-3 pb-2 text-left">
@@ -50,6 +55,17 @@ function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: s
           {item.where ? `, ${item.where}` : ''}
         </span>
       </button>
+      {code && (
+        <button
+          onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
+          aria-label={`Copy confirmation ${code}`}
+          className="press flex min-h-11 w-full items-center gap-1.5 px-4 text-left text-sm font-bold"
+        >
+          <span className="font-mono">{code}</span>
+          <Icon name={copied ? 'check' : 'copy'} size={16} />
+          <span className={now ? '' : 'text-teal'}>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      )}
       <div className="flex gap-5 px-4 pb-1.5 text-sm font-bold">
         <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={`press flex min-h-11 items-center gap-1.5 ${now ? '' : 'text-teal'}`}>
           <Icon name="directions" size={18} /> Directions
@@ -131,7 +147,6 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 /** Booked, or covered by a booking someone ticked. */
 const isBooked = (trip: Trip, i: Item) => i.status === 'Booked' || trip.bookings.some((b) => b.booked && (b.id === i.bookingId || b.itemIds.includes(i.id)))
-const confirmation = (trip: Trip, i: Item) => trip.bookings.find((b) => b.booked && (b.id === i.bookingId || b.itemIds.includes(i.id)))?.confirmation ?? ''
 
 /** Rough weather on a day with outdoor plans, with each plan's Plan B. */
 export function WeatherWarning({ trip, day }: { trip: Trip; day: Day }) {
