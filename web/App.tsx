@@ -88,7 +88,8 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
   const style = 'glass-crisp flex h-(--bar-control) items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
-  if (net === 'password') note = <a href="/" className={style}>{dot('#e5482d')}Password needed</a>
+  // The gate's own page: a link to / would just reopen this app from the service worker's cache.
+  if (net === 'password') note = <a href="/__gate/login?next=/" className={style}>{dot('#e5482d')}Password needed</a>
   else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
