@@ -28,6 +28,18 @@ let reportName = ''
 /** Who is on this phone, sent with each request so the server knows which version each phone runs. */
 export const reportAs = (name: string) => { reportName = name }
 
+/** Parth, 6 Dec 2026: a phone signed out of the site password kept showing days-old plans with only
+ *  a small pill to say so. Now the first 401 of each visit opens the password page by itself.
+ *  Unsent edits wait in IndexedDB and go out after signing in. Once per visit, so it can't loop. */
+function openPasswordPage() {
+  if (VIEW || typeof location === 'undefined' || typeof sessionStorage === 'undefined') return
+  try {
+    if (sessionStorage.getItem('gateAsked')) return
+    sessionStorage.setItem('gateAsked', '1')
+  } catch { return }
+  location.assign(`/__gate/login?next=${encodeURIComponent(location.pathname + location.hash)}`)
+}
+
 async function call(path: string, init?: RequestInit): Promise<Response | null> {
   try {
     const headers = new Headers(init?.headers)
@@ -36,6 +48,8 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
     const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
     // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
     setState(res.status === 401 ? 'password' : 'online')
+    if (res.status === 401) openPasswordPage()
+    else try { sessionStorage.removeItem('gateAsked') } catch { /* private mode */ }
     return res.status === 401 ? null : res
   } catch {
     setState('offline')
