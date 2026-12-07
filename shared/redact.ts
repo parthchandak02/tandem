@@ -87,13 +87,14 @@ export function redactDoc(doc: TripDoc, extraSecrets: string[] = []): TripDoc {
   const tabs = {
     ...t,
     Itinerary: t.Itinerary.map((r) => ({ ...r, 'Cost per person': '', 'Cost total': '', Link: bareLink(r.Link ?? ''), Review: '' })),
-    Bookings: t.Bookings.map((r) => ({ ...r, Confirmation: masked(r.Confirmation), 'Cost total': '', Link: bareLink(r.Link ?? '') })),
+    // The booking's own link is where it is managed, so it stays private (Parth, 7 Dec 2026).
+    Bookings: t.Bookings.map((r) => ({ ...r, Confirmation: masked(r.Confirmation), 'Cost total': '', Link: '' })),
     Stays: t.Stays.map((r) => ({ ...r, Address: '', 'Price per night': '', Total: '', Link: bareLink(r.Link ?? '') })),
     Flights: t.Flights.map((r) => ({ ...r, Confirmation: masked(r.Confirmation), Seat: masked(r.Seat, SEAT_MASK) })),
     // Money is hidden entirely.
     Expenses: [],
-    // Documents stay listed, so people can see they exist, but nothing in them is reachable.
-    Documents: t.Documents.map((r) => ({ ...r, Title: r.Kind ? `${r.Kind}` : 'Document', Link: '', File: '', 'File name': '', Notes: '' })),
+    // Documents are not shown at all: the view-only site is a showcase (Parth, 7 Dec 2026).
+    Documents: [],
     Places: t.Places.map((r) => (sleepPlaces.has(r.ID) ? { ...r, Lat: round(r.Lat ?? ''), Lng: round(r.Lng ?? '') } : r)),
     Checklist: t.Checklist.map((r) => ({ ...r, Link: bareLink(r.Link ?? '') })),
   }

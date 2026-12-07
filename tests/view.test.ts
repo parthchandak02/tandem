@@ -108,9 +108,9 @@ describe('view-only server', () => {
     const doc = JSON.parse(body) as { tabs: { Expenses: unknown[]; Itinerary: { Notes: string }[]; Places: { ID: string; Lat: string }[]; Documents: { Title: string; Link: string; File: string }[]; Bookings: { Link: string; Confirmation: string }[] } }
     expect(doc.tabs.Expenses).toEqual([])
     expect(doc.tabs.Bookings.find((b) => b.Confirmation === MASK)).toBeTruthy()
-    expect(doc.tabs.Bookings.find((b) => b.Link.includes('example.com'))!.Link).toBe('https://www.example.com/book')
+    expect(doc.tabs.Bookings.every((b) => b.Link === '')).toBe(true)
     expect(doc.tabs.Itinerary.find((r) => r.Notes.includes(MASK))!.Notes).toContain(`Use code ${MASK}`)
-    expect(doc.tabs.Documents[0]).toMatchObject({ Title: 'Confirmation', Link: '', File: '' })
+    expect(doc.tabs.Documents).toEqual([])
     const gion = doc.tabs.Places.find((p) => p.ID === 'pl-gion')!
     const fushimi = doc.tabs.Places.find((p) => p.ID === 'pl-fushimi')!
     expect(gion.Lat).toBe('35.00')
