@@ -123,6 +123,26 @@ describe('view-only server', () => {
     expect(listed.map((t) => t.id)).toEqual(['sample'])
   })
 
+  it('answers the main address the same way, for the gate to send people without the password', async () => {
+    const res = await app.request('/api/trips/sample')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('x-tandem-view')).toBe('1')
+    const body = await text(res)
+    for (const secret of [CONFIRMATION, CODE, '42K', '555 0101', 'Secret Lane', 'passport.pdf', '/files/']) expect(body).not.toContain(secret)
+    expect(JSON.parse(body).tabs.Expenses).toEqual([])
+    expect((await (await app.request('/api/trips')).json()).map((t: { id: string }) => t.id)).toEqual(['sample'])
+    const post = await app.request('/api/trips/sample/changes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who: 'Alex', changes: [] }) })
+    expect(post.status).toBe(405)
+    expect(post.headers.get('x-tandem-view')).toBe('1')
+    expect((await app.request('/api/people')).headers.get('x-tandem-view')).toBe('1')
+    const page = await app.request('/')
+    expect(page.status).toBe(200)
+    const html = await page.text()
+    expect(html).toContain('<meta name="tandem-view" content="1">')
+    expect(html).toContain('noindex')
+    expect(html).not.toContain('manifest')
+  })
+
   it('does not serve people, readiness, uploads, link following, or the real API', async () => {
     for (const path of [
       '/view/api/people',
@@ -133,7 +153,10 @@ describe('view-only server', () => {
       '/view/api/trips/sample/google-photos/st-0001',
       '/view/api/google-photo?name=places/x',
       '/view/api/push/key',
-      '/api/trips/sample',
+      '/api/people',
+      '/api/readiness',
+      '/api/trips/sample/files',
+      '/api/push/key',
       '/files/sample/secret.pdf',
       '/oauth/token',
     ]) {

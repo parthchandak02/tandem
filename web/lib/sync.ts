@@ -1,5 +1,5 @@
 // Moves changes between the phone and the server. Nothing here blocks the UI.
-import { api, VIEW } from './view'
+import { api, noteAnswer, VIEW } from './view'
 import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/changes'
 import type { Row } from '../../shared/doc'
 import type { DataTab } from '../../shared/format'
@@ -46,11 +46,15 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
     headers.set('X-Tandem-Built', __BUILT__)
     if (reportName) headers.set('X-Tandem-Who', reportName)
     const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
-    // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
-    setState(res.status === 401 ? 'password' : 'online')
-    if (res.status === 401) openPasswordPage()
+    // 401 is the password gate, and a view-only answer on a phone used for editing means its
+    // sign-in ran out. Either way the app keeps working from its copy; only syncing pauses.
+    const answer = res.status === 401 ? 'signed-out' : noteAnswer(res)
+    if (answer === 'switching') return null // The page is reloading into the other mode.
+    const signedOut = answer === 'signed-out'
+    setState(signedOut ? 'password' : 'online')
+    if (signedOut) openPasswordPage()
     else try { sessionStorage.removeItem('gateAsked') } catch { /* private mode */ }
-    return res.status === 401 ? null : res
+    return signedOut ? null : res
   } catch {
     setState('offline')
     return null

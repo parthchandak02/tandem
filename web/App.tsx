@@ -1,4 +1,4 @@
-import { VIEW } from './lib/view'
+import { SIGN_IN, VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
@@ -89,7 +89,7 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
   // The gate's own page: a link to / would just reopen this app from the service worker's cache.
-  if (net === 'password') note = <a href="/__gate/login?next=/" className={style}>{dot('#e5482d')}Password needed</a>
+  if (net === 'password') note = <a href={SIGN_IN} className={style}>{dot('#e5482d')}Password needed</a>
   else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
@@ -98,7 +98,8 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
           Its width is published as --bar-w, and title rows keep that much space free. */}
       <div ref={bar} className="pointer-events-auto flex h-11 items-center gap-1.5">
         {note}
-        {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
+        {/* View only, and the way in: the password unlocks editing at this same address. */}
+        {VIEW && <a href={SIGN_IN} aria-label="View only. Sign in to edit" className={`press ${style}`}>{dot('var(--teal)')}View only<span className="text-teal">· Edit</span></a>}
         <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={18} />
           {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}

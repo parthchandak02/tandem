@@ -1,7 +1,10 @@
-// The view-only Tandem at /view: no password, nothing can be changed, and private details are
-// taken out on the server (shared/redact.ts) before anything leaves it. The tunnel sends this
-// server /view, the app's own files and the map; the real API, uploads and people stay behind
-// the site password. Only GET and HEAD are answered, so a viewer can never write anything.
+// The view-only Tandem: no password, nothing can be changed, and private details are taken out
+// on the server (shared/redact.ts) before anything leaves it. Two ways in:
+//  - the main address (Parth, 7 Dec 2026): the password gate sends every read from someone
+//    without the password here (GATE_GUEST_UPSTREAM), so / and /api/* are answered too;
+//  - the older /view address, which the tunnel sends here directly.
+// The real API, uploads and people never come here. Only GET and HEAD are answered, so a viewer
+// can never write anything, and every answer says X-Tandem-View so the page knows what it has.
 import fs from 'node:fs'
 import path from 'node:path'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -28,8 +31,9 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
   const app = new Hono()
 
   app.use('*', async (c, next) => {
-    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This is a view-only copy of the trip.' }, 405)
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This is a view-only copy of the trip.' }, 405, { 'X-Tandem-View': '1' })
     await next()
+    c.header('X-Tandem-View', '1')
     c.header('X-Robots-Tag', NOINDEX)
     if (!c.res.headers.get('Cache-Control')) c.header('Cache-Control', 'no-store')
     return
@@ -71,6 +75,7 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
   })
   api.all('*', (c) => c.json({ error: 'Not part of the view-only trip.' }, 404))
   app.route('/view/api', api)
+  app.route('/api', api)
 
   // The app's own files hold no trip data, so they can be cached anywhere.
   const data = path.relative(process.cwd(), dataDir)
@@ -101,13 +106,16 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
     app.get(`/${file}`, serveStatic({ path: path.join(distDir, file) }))
   }
 
-  // The page itself: the normal app, which sees /view in its address and switches to view-only.
+  // The page itself: the normal app, marked so it opens view-only.
   const page = (c: Context) => {
     const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8')
-      .replace('<head>', `<head><meta name="robots" content="${NOINDEX}">`)
+      .replace('<head>', `<head><meta name="robots" content="${NOINDEX}"><meta name="tandem-view" content="1">`)
       .replace(/<link rel="manifest"[^>]*>/, '')
     return c.html(html)
   }
+  // The app moves between screens with #hash, so the main address only needs / itself.
+  app.get('/', page)
+  app.get('/index.html', page)
   app.get('/view', page)
   app.get('/view/*', page)
   app.all('*', (c) => c.json({ error: 'not found' }, 404))
