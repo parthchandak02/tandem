@@ -261,7 +261,7 @@ A good run prints `PASS` lines from the test and exits zero. A busy default port
 On startup, `server/main.ts` loads `.env` if present (ignoring a missing file), opens `tandem.sqlite` under the data folder, initializes `LineBuilder`, `WeatherService`, `PushService`, and `GooglePhotos`, and binds up to three Hono HTTP servers on `127.0.0.1`:
 
 - Main app and API (`PORT`, default `8793`): serves `/api/*` (`server/app.ts`), private `/photos/*`, `/maps/*`, and `/files/*` from the data folder, built files from `dist/`, fallback `/assets/*` from `<dataDir>/old-builds`, and `dist/index.html` for SPA routes.
-- View-only server (`VIEW_PORT`, default `8799`): serves the redacted read-only `/view` app and `/view/api/*` (`server/view.ts`), unless `VIEW_PORT=off`.
+- View-only server (`VIEW_PORT`, default `8799`): serves the redacted read-only app and API (`server/view.ts`), unless `VIEW_PORT=off`. It answers both `/view` with `/view/api/*` (the old shared link) and `/` with `/api/*`: the site password gate sends every GET from someone without the password here (`GATE_GUEST_UPSTREAM`), so the main address is view-only until the password is entered. Every answer carries `X-Tandem-View: 1`, which the page uses to pick its mode (`web/lib/view.ts`).
 - Claude connector (`CONNECTOR_PORT`, default `8795`): serves `/mcp`, `/oauth/*`, and `/.well-known/*` (`server/connector.ts`) backed by `connector.sqlite`, only when `TANDEM_CONNECTOR_PASSPHRASE` is non-empty.
 
 It schedules route-line builds for existing trips on boot and starts the hourly weather refresh and 5-minute push notification loop unless `TANDEM_JOBS=off`.

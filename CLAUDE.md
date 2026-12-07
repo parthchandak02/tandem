@@ -57,8 +57,8 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
 
 ## Working rules
 
-- The view-only copy at /view (server/view.ts, shared/redact.ts, web/lib/view.ts) has no
-  password. Every control that changes the trip needs `data-edit`, every fetch goes through
+- The view-only copy (server/view.ts, shared/redact.ts, web/lib/view.ts) has no password: it is
+  what anyone sees at the main address before entering the password, and at /view. Every control that changes the trip needs `data-edit`, every fetch goes through
   `api()`, and any new private field must be redacted in shared/redact.ts. Run
   `sh scripts/e2e.sh view` before deploying.
 
