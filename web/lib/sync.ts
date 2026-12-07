@@ -7,7 +7,7 @@ import type { Lines } from '../../shared/map'
 import type { ReadinessRowSummary, ReadinessSummary } from '../../shared/readiness'
 import { db, getPref, setPref, type StoredDoc } from './db'
 
-export type NetState = 'online' | 'offline' | 'password'
+export type NetState = 'online' | 'offline'
 
 let state: NetState = navigator.onLine ? 'online' : 'offline'
 const listeners = new Set<() => void>()
@@ -28,33 +28,16 @@ let reportName = ''
 /** Who is on this phone, sent with each request so the server knows which version each phone runs. */
 export const reportAs = (name: string) => { reportName = name }
 
-/** Parth, 6 Dec 2026: a phone signed out of the site password kept showing days-old plans with only
- *  a small pill to say so. Now the first 401 of each visit opens the password page by itself.
- *  Unsent edits wait in IndexedDB and go out after signing in. Once per visit, so it can't loop. */
-function openPasswordPage() {
-  if (VIEW || typeof location === 'undefined' || typeof sessionStorage === 'undefined') return
-  try {
-    if (sessionStorage.getItem('gateAsked')) return
-    sessionStorage.setItem('gateAsked', '1')
-  } catch { return }
-  location.assign(`/__gate/login?next=${encodeURIComponent(location.pathname + location.hash)}`)
-}
-
 async function call(path: string, init?: RequestInit): Promise<Response | null> {
   try {
     const headers = new Headers(init?.headers)
     headers.set('X-Tandem-Built', __BUILT__)
     if (reportName) headers.set('X-Tandem-Who', reportName)
     const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
-    // 401 is the password gate, and a view-only answer on a phone used for editing means its
-    // sign-in ran out. Either way the app keeps working from its copy; only syncing pauses.
-    const answer = res.status === 401 ? 'signed-out' : noteAnswer(res)
-    if (answer === 'switching') return null // The page is reloading into the other mode.
-    const signedOut = answer === 'signed-out'
-    setState(signedOut ? 'password' : 'online')
-    if (signedOut) openPasswordPage()
-    else try { sessionStorage.removeItem('gateAsked') } catch { /* private mode */ }
-    return signedOut ? null : res
+    // Signed out or in since the page opened: it reloads into the right mode (web/lib/view.ts).
+    if (noteAnswer(res) === 'switching') return null
+    setState('online')
+    return res
   } catch {
     setState('offline')
     return null

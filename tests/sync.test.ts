@@ -170,36 +170,36 @@ afterEach(() => {
 })
 
 describe('netState and auth/offline transitions', () => {
-  it('tracks online, password (401), and offline transitions without duplicate notifications', async () => {
+  it('tracks online and offline without duplicate notifications, and a 401 changes nothing on the phone', async () => {
     const sync = await import('../web/lib/sync')
     expect(sync.netState()).toBe('online')
 
     const seen: string[] = []
     const stop = sync.onNetState(() => seen.push(sync.netState()))
 
+    // Signing in and out is handled by web/lib/view.ts (it reloads the page); the copy stays.
     vi.stubGlobal('fetch', vi.fn(async () => new Response('locked', { status: 401 })))
-    await sync.refresh('sample')
-    expect(sync.netState()).toBe('password')
-
-    // Repeating 401 does not fire listeners again.
-    await sync.refresh('sample')
-    expect(seen).toEqual(['password'])
+    expect(await sync.refresh('sample')).toBe(false)
 
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw new TypeError('network down')
     }))
     await sync.refresh('sample')
     expect(sync.netState()).toBe('offline')
+    await sync.refresh('sample')
+    expect(seen).toEqual(['offline'])
 
     vi.stubGlobal('fetch', apiFetch(api))
     await sync.refresh('sample')
     expect(sync.netState()).toBe('online')
-    expect(seen).toEqual(['password', 'offline', 'online'])
+    expect(seen).toEqual(['offline', 'online'])
 
     stop()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('locked', { status: 401 })))
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new TypeError('network down')
+    }))
     await sync.refresh('sample')
-    expect(seen).toEqual(['password', 'offline', 'online'])
+    expect(seen).toEqual(['offline', 'online'])
   })
 
   it('starts offline when navigator.onLine is false', async () => {

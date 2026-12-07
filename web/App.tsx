@@ -88,9 +88,7 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
   const style = 'glass-crisp flex h-(--bar-control) items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink'
   const dot = (colour: string) => <span className="size-2 rounded-full" style={{ background: colour }} />
   let note: React.ReactNode = null
-  // The gate's own page: a link to / would just reopen this app from the service worker's cache.
-  if (net === 'password') note = <a href={SIGN_IN} className={style}>{dot('#e5482d')}Password needed</a>
-  else if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
+  if (net === 'offline') note = <p className={style}>{dot('#ffb020')}Offline{queued > 0 ? `, ${queued} to send` : ''}</p>
   else if (queued > 0) note = <p className={style}>{dot('#ffb020')}{queued} to send</p>
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-0 z-20 flex justify-end px-(--gutter)">
@@ -98,8 +96,10 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
           Its width is published as --bar-w, and title rows keep that much space free. */}
       <div ref={bar} className="pointer-events-auto flex h-11 items-center gap-1.5">
         {note}
-        {/* View only, and the way in: the password unlocks editing at this same address. */}
-        {VIEW && <a href={SIGN_IN} aria-label="View only. Sign in to edit" className={`press ${style}`}>{dot('var(--teal)')}View only<span className="text-teal">· Edit</span></a>}
+        {/* View only, and the one way in: the password unlocks editing at this same address.
+            Nothing else on the view-only site leads to the password page (Parth, 7 Dec 2026). */}
+        {VIEW && <p className={style}>{dot('var(--teal)')}View only</p>}
+        {VIEW && <a href={SIGN_IN} className={`press tap-44 ${style} text-teal`}>Sign in</a>}
         <button data-edit onClick={onAlerts} aria-label={alerts ? `Alerts, ${alerts} need you` : 'Alerts'} className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink">
           <Icon name="bell" size={18} />
           {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
