@@ -1,5 +1,6 @@
 // Who's on this phone, their trips and how the app looks. Opens from the initial at the top of every screen.
 import { useEffect, useState } from 'react'
+import { SIGN_OUT } from '../lib/view'
 import { cacheDocFile, hasSavedDoc } from '../../shared/documents'
 import { agoLabel, dayLabel } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
@@ -413,6 +414,8 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
         </section>
 
         <Phones />
+        {/* Ends the password sign-in on this browser; the site comes back view-only. */}
+        <a href={SIGN_OUT} className="press mb-3 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-line text-sm font-bold text-ink">Sign out</a>
         <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">{agoLabel(synced, Date.now())}. Tandem, built {__BUILT__}</p>
       </div>
     </div>

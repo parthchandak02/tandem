@@ -227,7 +227,7 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
       <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-teal font-bold text-on-teal">
         {item.done ? 'Mark not done' : 'Mark done'}
       </button>
-      {item.updatedBy && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
+      {item.updatedBy && !VIEW && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
     </article>
   )
 }

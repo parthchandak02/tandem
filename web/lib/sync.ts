@@ -1,5 +1,5 @@
 // Moves changes between the phone and the server. Nothing here blocks the UI.
-import { api, VIEW } from './view'
+import { api, noteAnswer, VIEW } from './view'
 import { newRowId, overlay, type Change, type ChangeResult } from '../../shared/changes'
 import type { Row } from '../../shared/doc'
 import type { DataTab } from '../../shared/format'
@@ -7,7 +7,7 @@ import type { Lines } from '../../shared/map'
 import type { ReadinessRowSummary, ReadinessSummary } from '../../shared/readiness'
 import { db, getPref, setPref, type StoredDoc } from './db'
 
-export type NetState = 'online' | 'offline' | 'password'
+export type NetState = 'online' | 'offline'
 
 let state: NetState = navigator.onLine ? 'online' : 'offline'
 const listeners = new Set<() => void>()
@@ -34,9 +34,10 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
     headers.set('X-Tandem-Built', __BUILT__)
     if (reportName) headers.set('X-Tandem-Who', reportName)
     const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
-    // 401 is the password gate. The app keeps working from its copy; only syncing pauses.
-    setState(res.status === 401 ? 'password' : 'online')
-    return res.status === 401 ? null : res
+    // Signed out or in since the page opened: it reloads into the right mode (web/lib/view.ts).
+    if (noteAnswer(res) === 'switching') return null
+    setState('online')
+    return res
   } catch {
     setState('offline')
     return null
