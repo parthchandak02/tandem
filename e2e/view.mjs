@@ -70,6 +70,7 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   const sheet = p.getByRole('dialog')
   await sheet.waitFor()
   check(`${w}: details open, with no Edit or Mark done`, !(await sheet.getByRole('button', { name: 'Edit' }).isVisible()) && !(await sheet.getByRole('button', { name: /Mark (not )?done/ }).isVisible()))
+  check(`${w}: no Manage, email, code to copy, documents or last edited`, !(await sheet.getByRole('link', { name: /Manage|Open email/ }).count()) && !(await sheet.getByRole('button', { name: /^Copy confirmation/ }).count()) && !(await sheet.getByText(/Last edited by/).count()))
   check(`${w}: the booking code in notes is masked`, (await sheet.textContent()).includes('••••••') && !(await sheet.textContent()).includes('TEA9921'))
   await p.keyboard.press('Escape'); await p.waitForTimeout(400)
   await p.evaluate(() => { location.hash = 'Lists' }); await p.waitForTimeout(800)

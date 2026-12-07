@@ -5,6 +5,7 @@ import { docHref, isImage, isPdf, previewUrl } from '../../shared/documents'
 import { ENUMS } from '../../shared/format'
 import type { Trip, TripDocument } from '../../shared/trip'
 import { Icon } from './Icon'
+import { VIEW } from '../lib/view'
 import { Sheet } from './Sheet'
 import { Info } from './Info'
 import { Choice } from './Choice'
@@ -47,7 +48,7 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
 
 /** The documents on a card, as small tappable links. */
 export function DocLinks({ docs, onOpen }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void }) {
-  if (!docs.length) return null
+  if (!docs.length || VIEW) return null
   return (
     <div className="flex flex-wrap gap-1.5">
       {docs.map((d) => (

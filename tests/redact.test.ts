@@ -45,17 +45,17 @@ describe('view-only redaction', () => {
     expect(t.flights.find((f) => f.id === 'fl-0001')!.seat).toBe('••')
   })
 
-  test('links lose their query strings, where discount codes live', () => {
+  test('links lose their query strings, and booking links, where bookings are managed, go entirely', () => {
     expect(all).not.toContain('Z123456')
-    expect(t.bookings.find((b) => b.id === 'bk-0001')!.link).toBe('https://www.avis.com/en/reservation')
+    expect(t.bookings.every((b) => b.link === '')).toBe(true)
   })
 
-  test('money, documents and addresses are gone, but the rows still show', () => {
+  test('money, documents and addresses are gone, but the other rows still show', () => {
     expect(t.expenses).toEqual([])
     expect(t.items.every((i) => i.costTotal === null && i.costPerPerson === null)).toBe(true)
     expect(t.stays.every((s) => s.address === '' && s.total === null)).toBe(true)
-    expect(t.documents.length).toBe(parseTrip(before).documents.length)
-    expect(t.documents.every((d) => !d.link && !d.file && !d.notes)).toBe(true)
+    expect(parseTrip(before).documents.length).toBeGreaterThan(0)
+    expect(t.documents).toEqual([])
     expect(all).not.toContain('Secret Lane')
   })
 
