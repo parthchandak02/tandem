@@ -1,35 +1,32 @@
-// One address for everyone (Parth, 7 Dec 2026): the page learns from the server's answers whether
-// it is the full app or the view-only copy. A phone used for editing must never turn into a viewer
-// by itself, and nothing may reload in a loop.
+// One address for everyone (Parth, 7 Dec 2026): signed out is always the simple view-only site,
+// signed in is always the full app. The page learns which from the server's answers, reloads at
+// most once to match, and never opens the password page by itself.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 interface Setup {
   path?: string
   stored?: string | null
   viewMeta?: boolean
-  serviceWorker?: boolean
-  seenIntro?: boolean
 }
 
-async function load({ path = '/', stored = null, viewMeta = false, serviceWorker = false, seenIntro = false }: Setup = {}) {
+async function load({ path = '/', stored = null, viewMeta = false }: Setup = {}) {
   vi.resetModules()
   const store = new Map<string, string>()
   if (stored) store.set('tandemMode', stored)
-  if (seenIntro) store.set('seenIntro', 'true')
   const reload = vi.fn()
-  vi.stubGlobal('location', { pathname: path, reload })
+  const assign = vi.fn()
+  vi.stubGlobal('location', { pathname: path, reload, assign })
   vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } })
-  vi.stubGlobal('navigator', { serviceWorker: serviceWorker ? { controller: {} } : undefined })
   const classes = new Set<string>()
   vi.stubGlobal('document', {
     querySelector: (q: string) => (viewMeta && q.includes('tandem-view') ? {} : null),
     documentElement: { classList: { add: (c: string) => classes.add(c) } },
   })
   const mod = await import('../web/lib/view')
-  return { mod, store, reload, classes }
+  return { mod, store, reload, assign, classes }
 }
 
-const answer = (viewer: boolean) => new Response('{}', { headers: viewer ? { 'X-Tandem-View': '1' } : {} })
+const answer = (viewer: boolean, status = 200) => new Response(status === 200 ? '{}' : null, { status, headers: viewer ? { 'X-Tandem-View': '1' } : {} })
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -56,21 +53,17 @@ describe('edit or view on the main address', () => {
     expect(after.reload).not.toHaveBeenCalled()
   })
 
-  it('an editor whose sign-in ran out stays the full app and is asked for the password', async () => {
-    const { mod, store, reload } = await load({ stored: 'edit' })
-    expect(mod.VIEW).toBe(false)
-    expect(mod.noteAnswer(answer(true))).toBe('signed-out')
-    expect(store.get('tandemMode')).toBe('edit')
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('phones already set up before this change count as editors, even when signed out', async () => {
-    for (const setup of [{ serviceWorker: true }, { seenIntro: true }, { serviceWorker: true, viewMeta: true }]) {
-      const { mod, store, reload } = await load(setup)
-      expect(mod.VIEW).toBe(false)
-      expect(mod.noteAnswer(answer(true))).toBe('signed-out')
-      expect(store.get('tandemMode')).toBe('edit')
-      expect(reload).not.toHaveBeenCalled()
+  it('signing out, or a sign-in running out, turns the full app view-only after one reload', async () => {
+    for (const res of [answer(true), answer(false, 401)]) {
+      const { mod, store, reload, assign } = await load({ stored: 'edit' })
+      expect(mod.noteAnswer(res)).toBe('switching')
+      expect(store.get('tandemMode')).toBe('view')
+      expect(reload).toHaveBeenCalledOnce()
+      expect(assign).not.toHaveBeenCalled()
+      const after = await load({ stored: 'view' })
+      expect(after.mod.VIEW).toBe(true)
+      expect(after.mod.noteAnswer(answer(true))).toBe('ok')
+      expect(after.reload).not.toHaveBeenCalled()
     }
   })
 
@@ -90,5 +83,11 @@ describe('edit or view on the main address', () => {
     expect(mod.noteAnswer(answer(false))).toBe('ok')
     expect(store.get('tandemMode')).toBe('edit')
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('has one way in and one way out', async () => {
+    const { mod } = await load()
+    expect(mod.SIGN_IN).toBe('/__gate/login?next=/')
+    expect(mod.SIGN_OUT).toBe('/__gate/logout')
   })
 })

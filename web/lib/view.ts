@@ -18,22 +18,12 @@ const stored = (): Mode | null => {
   return m === 'edit' || m === 'view' ? m : null
 }
 
-/** A phone that already runs the full app: it has the offline copy or has picked who it is. */
-function usedForEditing(): boolean {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) return true
-    return browserStorage()?.getItem('seenIntro') === 'true'
-  } catch {
-    return false
-  }
-}
-
 /** The view server marks the page it sends, so a first visit without the password opens view-only straight away. */
 const viewPage = () => typeof document !== 'undefined' && !!document.querySelector('meta[name="tandem-view"]')
 
 function startMode(): Mode {
   if (PATH_VIEW) return 'view'
-  return stored() ?? (viewPage() && !usedForEditing() ? 'view' : 'edit')
+  return stored() ?? (viewPage() ? 'view' : 'edit')
 }
 
 export const VIEW = hasWindow && startMode() === 'view'
@@ -41,42 +31,29 @@ export const VIEW = hasWindow && startMode() === 'view'
 /** An API address. Only /view keeps its own prefix; on the main address the gate decides who answers. */
 export const api = (path: string) => (PATH_VIEW ? `/view${path}` : path)
 
-/** Where the password goes. The gate's own page, since / would reopen this app from its cache. */
+/** Where the password goes: the gate's own page, since / would reopen this app from its cache.
+ *  Only the Sign in button goes here (Parth, 7 Dec 2026): nothing opens it by itself. */
 export const SIGN_IN = '/__gate/login?next=/'
+/** Ends the sign-in on this browser; the page comes back view-only. */
+export const SIGN_OUT = '/__gate/logout'
 
-export type Answer = 'ok' | 'signed-out' | 'switching'
+export type Answer = 'ok' | 'switching'
 
 /**
- * Reads which server answered and keeps the mode in step. A phone used for editing never turns into
- * a viewer on its own: a view answer there means its sign-in ran out, so it keeps its own copy and
- * asks for the password. Returns 'signed-out' when the answer must not be used, and
- * 'switching' when the page is reloading into the other mode.
+ * Reads which server answered and keeps the mode in step (Parth, 7 Dec 2026): signed out is always
+ * the simple view-only site, signed in is always the full app. A 401 is the gate refusing a change
+ * because the sign-in ran out, which also means view-only. Edits still waiting stay in the full
+ * app's own store and go out after the next sign-in. Returns 'switching' when the page is
+ * reloading into the other mode, so the answer must not be used.
  */
 export function noteAnswer(res: Response): Answer {
   if (PATH_VIEW || !hasWindow) return 'ok'
-  const viewer = res.headers.get('X-Tandem-View') === '1'
-  const was = stored()
-  if (viewer) {
-    if (VIEW) {
-      if (was !== 'view') browserStorage()?.setItem(KEY, 'view')
-      return 'ok'
-    }
-    if (was === 'edit' || usedForEditing()) {
-      browserStorage()?.setItem(KEY, 'edit')
-      return 'signed-out'
-    }
-    // A first visit that opened as the full app: switch to view-only.
-    browserStorage()?.setItem(KEY, 'view')
-    location.reload()
-    return 'switching'
-  }
-  // The full app answered, so this phone is signed in.
-  if (was !== 'edit') browserStorage()?.setItem(KEY, 'edit')
-  if (VIEW) {
-    location.reload()
-    return 'switching'
-  }
-  return 'ok'
+  const viewer = res.status === 401 || res.headers.get('X-Tandem-View') === '1'
+  const want: Mode = viewer ? 'view' : 'edit'
+  if (stored() !== want) browserStorage()?.setItem(KEY, want)
+  if (VIEW === viewer) return 'ok'
+  location.reload()
+  return 'switching'
 }
 
 // Edit controls carry data-edit and disappear in view-only (see .view-only in styles.css).
