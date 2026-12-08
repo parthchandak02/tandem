@@ -2,6 +2,7 @@
   "name": "tandem",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "An offline trip app for two, built around a map.",
   "scripts": {

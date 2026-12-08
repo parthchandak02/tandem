@@ -56,3 +56,7 @@ Real trip data never goes in this repo: it lives in the app's database, outside 
 ## Credits
 
 Map data © OpenStreetMap contributors, tiles by Protomaps. Fonts: Inter and Fraunces.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
