@@ -48,7 +48,16 @@ vi.mock('../web/lib/db', () => {
         mem.outbox.set(c.id, structuredClone(c))
         return c.id
       },
-      toArray: async () => [...mem.outbox.values()].map((c) => structuredClone(c)),
+      toArray: async () =>
+        [...mem.outbox.values()]
+          .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+          .map((c) => structuredClone(c)),
+      orderBy: (field: 'at') => ({
+        toArray: async () =>
+          [...mem.outbox.values()]
+            .sort((a, b) => (a[field] < b[field] ? -1 : a[field] > b[field] ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+            .map((c) => structuredClone(c)),
+      }),
       delete: async (id: string) => {
         mem.outbox.delete(id)
       },
@@ -60,7 +69,9 @@ vi.mock('../web/lib/db', () => {
           sortBy: async (sortField: 'at') =>
             [...mem.outbox.values()]
               .filter((c) => c[field] > value)
-              .sort((a, b) => a[sortField].localeCompare(b[sortField]))
+              .sort((a, b) =>
+                a[sortField] < b[sortField] ? -1 : a[sortField] > b[sortField] ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+              )
               .map((c) => structuredClone(c)),
         }),
       }),
@@ -312,6 +323,80 @@ describe('offline editing and flush', () => {
     expect(serverDoc.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
     expect(serverDoc.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.['Updated by']).toBe('Alex')
     expect(mem.docs.get('sample')?.version).toBe(serverDoc.version)
+  })
+
+  it('chains 3+ offline edits in chronological order even when later UUIDs sort earlier or share the same millisecond', async () => {
+    const sync = await import('../web/lib/sync')
+    await sync.refresh('sample')
+    const stored = mem.docs.get('sample')!
+
+    const uuids = [
+      'f0000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      '80000000-0000-4000-8000-000000000003',
+    ]
+    let i = 0
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => uuids[i++] as `${string}-${string}-${string}-${string}-${string}`)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-05T10:00:01.000Z'))
+
+    const waitOffline = goOffline()
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:00')
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:30')
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '15:00')
+    await waitOffline(1)
+
+    expect(mem.outbox.get(uuids[2])).toMatchObject({ oldValue: '14:30', newValue: '15:00' })
+
+    vi.stubGlobal('fetch', apiFetch(api))
+    await sync.flush('sample')
+
+    expect(mem.outbox.size).toBe(0)
+    expect(mem.conflicts.size).toBe(0)
+    expect(store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('15:00')
+  })
+
+  it('keeps addRow before a follow-up setCell on the new row even when setCell has an earlier UUID and same millisecond', async () => {
+    const sync = await import('../web/lib/sync')
+    await sync.refresh('sample')
+    const stored = mem.docs.get('sample')!
+
+    const uuids = [
+      'f0000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ]
+    let i = 0
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => uuids[i++] as `${string}-${string}-${string}-${string}-${string}`)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-05T10:00:01.000Z'))
+
+    const waitOffline = goOffline()
+    const rowId = sync.addRow('sample', 'Expenses', { Date: '2027-04-12', Description: 'Matcha', Amount: '600', Currency: 'JPY' })
+    await sync.setCell(stored, 'Expenses', rowId, 'Deleted', 'TRUE')
+    await waitOffline(1)
+
+    vi.stubGlobal('fetch', apiFetch(api))
+    await sync.flush('sample')
+
+    expect(mem.outbox.size).toBe(0)
+    expect(mem.conflicts.size).toBe(0)
+    expect(store.getDoc('sample', AT)!.tabs.Expenses.find((r) => r.ID === rowId)?.Deleted).toBe('TRUE')
+  })
+
+  it('serializes back-to-back unawaited setCell calls on the same cell', async () => {
+    const sync = await import('../web/lib/sync')
+    await sync.refresh('sample')
+    const stored = mem.docs.get('sample')!
+
+    const waitOffline = goOffline()
+    void sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:00')
+    await sync.setCell(stored, 'Itinerary', 'it-0005', 'Start', '14:30')
+    await waitOffline(1)
+
+    vi.stubGlobal('fetch', apiFetch(api))
+    await sync.flush('sample')
+
+    expect(mem.outbox.size).toBe(0)
+    expect(mem.conflicts.size).toBe(0)
+    expect(store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')?.Start).toBe('14:30')
   })
 
   it('falls back to the caller doc in setCell when db.docs has no cached copy yet', async () => {
