@@ -26,6 +26,7 @@ VIEW_PORT=${E2E_VIEW_PORT:-8897}
 for p in $PORT $CONNECTOR_PORT $VIEW_PORT; do
   if lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then echo "Port $p is in use by something else, so the test won't touch it" >&2; exit 1; fi
 done
+mkdir -p local/shots # screenshots land here; git ignores local/
 DATA=$(mktemp -d)
 TANDEM_DATA_DIR=$DATA npx tsx scripts/seed.ts >/dev/null
 # The full offline map (data/maps) is too big for git; link it in so the map test can save it.

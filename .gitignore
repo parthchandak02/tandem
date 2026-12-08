@@ -7,15 +7,9 @@ dist/
 *.log
 .DS_Store
 # Real trip data never enters the repo
-local/*
-!local/.gitkeep
+local/
 
 data/
-
-# Cook working stills and third-party refs stay local
-cook/refs/
-cook/stills/
-cook/compare/
 
 
 # Databases, uploads, logs and session files stay local
