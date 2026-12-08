@@ -27,7 +27,7 @@ function Code({ value }: { value: string }) {
   )
 }
 
-function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pass; docs: TripDocument[]; booking?: Booking; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onBooked: (b: Booking) => void }) {
+function Ticket({ pass, docs, booking, cachedFiles, onConfirm, onDoc, onBooked }: { pass: Pass; docs: TripDocument[]; booking?: Booking; cachedFiles?: ReadonlySet<string>; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onBooked: (b: Booking) => void }) {
   return (
     <article aria-label={pass.title} className={`ticket rounded-card bg-card px-4 py-3 ${pass.booked ? '' : 'opacity-75'}`}>
       <p className="flex justify-between gap-3 text-sm font-bold text-muted"><span>{pass.kind}</span><span>{pass.booked ? 'Booked' : 'Not booked yet'}</span></p>
@@ -44,14 +44,14 @@ function Ticket({ pass, docs, booking, onConfirm, onDoc, onBooked }: { pass: Pas
           className="mt-2 min-h-11 w-full rounded-xl border-2 border-dashed border-line bg-transparent px-3 font-medium text-ink"
         />
       )}
-      {docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={onDoc} /></div>}
+      {docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={onDoc} cachedFiles={cachedFiles} /></div>}
       {pass.link && <a href={pass.link} target="_blank" rel="noreferrer" className="press mt-2 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="link" size={18} />Open booking</a>}
       {booking?.booked && <button data-edit onClick={() => onBooked(booking)} className="press mt-1 flex min-h-11 items-center gap-1.5 text-sm font-bold text-teal"><Icon name="undo" size={18} />Undo booking</button>}
     </article>
   )
 }
 
-export function Wallet({ trip, onConfirm, onDoc, onAddDoc, onBooked }: { trip: Trip; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onAddDoc: () => void; onBooked: (b: Booking) => void }) {
+export function Wallet({ trip, cachedFiles, onConfirm, onDoc, onAddDoc, onBooked }: { trip: Trip; cachedFiles?: ReadonlySet<string>; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onAddDoc: () => void; onBooked: (b: Booking) => void }) {
   const all = passes(trip)
   const onPass = (p: Pass) => docsFor(trip, ...[p.bookingId, p.id].filter(Boolean))
   const shown = new Set(all.flatMap((p) => onPass(p).map((d) => d.id)))
@@ -65,11 +65,11 @@ export function Wallet({ trip, onConfirm, onDoc, onAddDoc, onBooked }: { trip: T
           <p className="font-hand mt-0.5 text-teal">{booked} of {all.length} booked{VIEW ? '' : ', all saved for no signal'}</p>
         </header>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} booking={trip.bookings.find((b) => b.id === p.bookingId)} onConfirm={onConfirm} onDoc={onDoc} onBooked={onBooked} />)}
+          {all.map((p) => <Ticket key={p.id} pass={p} docs={onPass(p)} booking={trip.bookings.find((b) => b.id === p.bookingId)} cachedFiles={cachedFiles} onConfirm={onConfirm} onDoc={onDoc} onBooked={onBooked} />)}
         </div>
         <section aria-label="Documents" className="mt-5 max-w-3xl">
           <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Documents<button data-edit onClick={onAddDoc} className="press min-h-11 px-1 font-bold">Add</button></h2>
-          {others.length ? <div className="shadow-card rounded-card bg-card p-3"><DocLinks docs={others} onOpen={onDoc} /></div> : (
+          {others.length ? <div className="shadow-card rounded-card bg-card p-3"><DocLinks docs={others} onOpen={onDoc} cachedFiles={cachedFiles} /></div> : (
             <p className="rounded-card bg-card px-4 py-3 text-sm leading-snug text-muted">{trip.documents.length ? 'Every document is on its ticket above.' : 'Insurance, visas and anything else worth having at a counter. Add a Google Drive link or upload a PDF.'}</p>
           )}
         </section>
