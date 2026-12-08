@@ -309,8 +309,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         {trip.days.map((d, i) => (
           <DayPage key={d.id} trip={trip} day={d} style={style} wide={wide} active={i === index} pulse={pulse.i === i ? pulse.n : 0} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
         ))}
+        <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
-      <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
       {open && (
         <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} onDoc={onDoc} onBookFlow={onBookFlow} />

@@ -2,7 +2,11 @@
 // each night's row to the next night's across the gap. Parth asked for it to look hand-drawn (30 Nov
 // 2026), so it is one flowing curve with one or two loops, turned into an ink stroke that tapers at
 // both ends by perfect-freehand (the library behind tldraw's pen). The rows sit at different heights
-// and each column scrolls on its own, so the curve is redrawn on the next frame after any scroll.
+// and each column scrolls on its own.
+// Kept fast while dragging (Parth, 8 Dec 2026): the threads live inside the scrolling pager, so a
+// sideways swipe moves them with the days and runs no code at all. A column scrolling up or down
+// only moves the threads that touch it, and a stroke of a given shape is drawn once and then
+// just slid into place.
 // On a phone there is one column, and the night row's own gold stub shows the stay carries on.
 import { getStroke } from 'perfect-freehand'
 import { useEffect, useRef, type RefObject } from 'react'
@@ -79,6 +83,19 @@ function outline(points: Pt[]): string {
   return `${d}Z`
 }
 
+/** Stroke outlines by shape (the gap between the two ends), so a scroll mostly just moves them. */
+const shapes = new Map<string, string>()
+function shaped(dx: number, dy: number): string {
+  const key = `${dx},${dy}`
+  let d = shapes.get(key)
+  if (d === undefined) {
+    if (shapes.size > 400) shapes.clear()
+    d = outline(smooth(threadPoints(0, 0, dx, dy)))
+    shapes.set(key, d)
+  }
+  return d
+}
+
 export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement | null>; version: unknown }) {
   const svg = useRef<SVGSVGElement>(null)
   useEffect(() => {
@@ -88,6 +105,7 @@ export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement 
     let rows: HTMLElement[] = []
     const paths = new Map<string, SVGPathElement>()
     let frame = 0
+    let later = 0
     let on = false
 
     const collect = () => {
@@ -115,8 +133,12 @@ export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement 
             canvas.appendChild(path)
             paths.set(key, path)
           }
-          const pts = threadPoints(ra.right - origin.left, ra.top + ra.height / 2 - origin.top, rb.left - origin.left, rb.top + rb.height / 2 - origin.top)
-          path.setAttribute('d', outline(smooth(pts)))
+          const x1 = Math.round(ra.right - origin.left), y1 = Math.round(ra.top + ra.height / 2 - origin.top)
+          const x2 = Math.round(rb.left - origin.left), y2 = Math.round(rb.top + rb.height / 2 - origin.top)
+          const d = shaped(x2 - x1, y2 - y1)
+          if (path.getAttribute('d') !== d) path.setAttribute('d', d)
+          const at = `translate(${x1} ${y1})`
+          if (path.getAttribute('transform') !== at) path.setAttribute('transform', at)
           used.add(key)
         }
       }
@@ -127,31 +149,42 @@ export function NightThreads({ pager, version }: { pager: RefObject<HTMLElement 
         }
       }
     }
-    const schedule = () => {
-      if (on && !frame) frame = requestAnimationFrame(draw)
+    // The pager's own sideways scroll carries the threads with it, so only a column's scroll redraws.
+    const schedule = (e: Event) => {
+      if (e.target !== el && on && !frame) frame = requestAnimationFrame(draw)
     }
     // Switches on and off with the layout, and re-reads the rows when the days change.
     const refresh = () => {
+      later = 0
       on = columns(el)
       collect()
       cancelAnimationFrame(frame)
       draw()
     }
+    // Many changes in one frame (a re-render, a list growing) cost one redraw.
+    const soon = () => {
+      if (!later) later = requestAnimationFrame(refresh)
+    }
 
     refresh()
     el.addEventListener('scroll', schedule, { capture: true, passive: true })
-    const resized = new ResizeObserver(refresh)
+    const resized = new ResizeObserver(soon)
     resized.observe(el)
-    for (const page of el.children) resized.observe(page)
-    const changed = new MutationObserver(refresh)
+    for (const page of el.children) if (page !== canvas) resized.observe(page)
+    // The threads' own paths sit inside the pager too; changes to them are not the days changing.
+    const changed = new MutationObserver((list) => {
+      if (list.some((m) => !canvas.contains(m.target))) soon()
+    })
     changed.observe(el, { childList: true, subtree: true })
     return () => {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(later)
       el.removeEventListener('scroll', schedule, { capture: true })
       resized.disconnect()
       changed.disconnect()
       for (const path of paths.values()) path.remove()
     }
   }, [pager, version])
-  return <svg ref={svg} data-threads aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] size-full overflow-hidden" />
+  // Sits inside the pager at its scroll origin; the pager clips it, the strokes run past its 1px box.
+  return <svg ref={svg} data-threads aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-[1] size-px overflow-visible" />
 }
