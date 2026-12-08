@@ -17,7 +17,8 @@ import { tripEvents, tripIcs } from '../../shared/ics'
 
 declare const __BUILT__: string
 
-const CONNECTOR = 'https://tandem.example.com/mcp'
+/** The Claude connector lives on this same address. */
+const connectorUrl = () => `${location.origin}/mcp`
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const section = 'border-t-2 border-dashed border-line py-4'
 /** A tiny day for the card style preview: a short drive, a long hike, lunch, an afternoon walk. */
@@ -400,12 +401,12 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
           </ol>
           <button
             onClick={() => {
-              void navigator.clipboard?.writeText(CONNECTOR)
+              void navigator.clipboard?.writeText(connectorUrl())
               setCopied(true)
             }}
             className="press mt-1 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-paper px-3 text-left text-sm font-semibold"
           >
-            <span className="min-w-0 truncate">{CONNECTOR}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+            <span className="min-w-0 truncate">{connectorUrl()}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
           </button>
           <p className="mt-3 text-sm text-muted">Things to ask</p>
           <ul className="mt-1 grid gap-1.5">

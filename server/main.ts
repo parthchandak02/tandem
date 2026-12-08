@@ -49,12 +49,14 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   const dataDir = process.env.TANDEM_DATA_DIR ?? 'data'
   const port = Number(process.env.PORT ?? 8793)
   fs.mkdirSync(dataDir, { recursive: true })
+  // The address people open, from .env. Push and the Claude connector name it.
+  const publicUrl = process.env.TANDEM_PUBLIC_URL ?? `http://localhost:${port}`
 
   const store = new Store(path.join(dataDir, 'tandem.sqlite'))
   const lines = new LineBuilder(store, path.join(dataDir, 'lines'))
   const weather = new WeatherService(store)
   const vapid = process.env.TANDEM_VAPID_PUBLIC && process.env.TANDEM_VAPID_PRIVATE
-    ? { publicKey: process.env.TANDEM_VAPID_PUBLIC, privateKey: process.env.TANDEM_VAPID_PRIVATE, subject: process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.example.com' }
+    ? { publicKey: process.env.TANDEM_VAPID_PUBLIC, privateKey: process.env.TANDEM_VAPID_PRIVATE, subject: publicUrl }
     : null
   const push = new PushService(store, weather, vapid)
   const google = new GooglePhotos(store, process.env.TANDEM_GOOGLE_PLACES_KEY)
@@ -80,7 +82,8 @@ if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   // these paths. The app and its data stay behind the site password.
   const passphrase = process.env.TANDEM_CONNECTOR_PASSPHRASE
   if (passphrase) {
-    const issuer = process.env.TANDEM_PUBLIC_URL ?? 'https://tandem.example.com'
+    if (!process.env.TANDEM_PUBLIC_URL) console.warn('TANDEM_PUBLIC_URL is not set, so the Claude connector names http://localhost')
+    const issuer = publicUrl
     const connector = createConnector({ store, lines, weather, push, dataDir, passphrase, issuer, authFile: path.join(dataDir, 'connector.sqlite') })
     const connectorPort = Number(process.env.CONNECTOR_PORT ?? 8795)
     serve({ fetch: connector.fetch, port: connectorPort, hostname: '127.0.0.1' }, () => console.log(`connector on 127.0.0.1:${connectorPort}`))
