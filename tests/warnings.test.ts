@@ -82,6 +82,12 @@ describe('build and test warnings', () => {
     expect(lock.packages['node_modules/@hono/node-server'].version).toBe('2.1.8')
   })
 
+  it('pins cross-spawn at 7.1.1, which closes every Windows command injection advisory', () => {
+    const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
+    const copies = Object.keys(lock.packages).filter((name) => name === 'node_modules/cross-spawn' || name.endsWith('/node_modules/cross-spawn'))
+    expect(copies.map((name) => lock.packages[name].version)).toEqual(['7.1.1'])
+  })
+
   it('creates the earlier-build folder before serveStatic checks it', () => {
     for (const file of ['server/main.ts', 'server/view.ts']) {
       const text = fs.readFileSync(file, 'utf8')
