@@ -1,12 +1,12 @@
-import { createElement } from 'react'
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { allAlerts } from '../shared/alerts'
 import { bookByValue, bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt, CLAIM_MS, deadlineTag, hasOfflineDoc, missingOfflineDocs } from '../shared/booking'
 import { overlay } from '../shared/changes'
 import { blankPerson } from '../shared/people'
 import { parseTrip } from '../shared/trip'
-import { BookFlow, DueLine, MarkBookedForm } from '../web/components/BookFlow'
+import { BookedDocPrompt, BookFlow, DueLine, MarkBookedForm, submitMarkBooked } from '../web/components/BookFlow'
 import { addRow, doc, setCell, trip } from './helpers'
 
 describe('the booking queue', () => {
@@ -291,6 +291,91 @@ describe('Mark booked form cells and pre-fill', () => {
     )
     expect(bookedCardHtml).toContain('No offline confirmation file yet')
     expect(bookedCardHtml).toContain('Add the confirmation as a document')
+  })
+
+  it('prompts to add an offline document after submitting when none exists, and triggers onAddDoc before dismissing', () => {
+    const t = trip((raw) => {
+      addRow(raw, 'Documents', {
+        ID: 'dc-file',
+        Title: 'Flight ticket PDF',
+        Kind: 'Confirmation',
+        File: '/files/sample/flights.pdf',
+        'File name': 'flights.pdf',
+        'Linked to': 'bk-0001',
+      })
+    })
+    const values = { confirmation: 'RYO-77', paid: '58000', currency: 'JPY', cancel: '2027-04-01' }
+
+    // Booking with an offline file saves and dismisses immediately without prompting.
+    const withFileBooked = vi.fn()
+    const withFileDone = vi.fn()
+    const withFilePrompt = vi.fn()
+    submitMarkBooked(t, t.bookings.find((b) => b.id === 'bk-0001')!, 'Alex', values, {
+      onBooked: withFileBooked,
+      onDone: withFileDone,
+      onPromptDoc: withFilePrompt,
+    })
+    expect(withFileBooked).toHaveBeenCalledTimes(1)
+    expect(withFileDone).toHaveBeenCalledTimes(1)
+    expect(withFilePrompt).not.toHaveBeenCalled()
+
+    // Booking without an offline file saves and opens the prompt instead of dismissing.
+    const noFileBooking = t.bookings.find((b) => b.id === 'bk-0004')!
+    const noFileBooked = vi.fn()
+    const noFileDone = vi.fn()
+    const noFilePrompt = vi.fn()
+    submitMarkBooked(t, noFileBooking, 'Alex', values, {
+      onBooked: noFileBooked,
+      onDone: noFileDone,
+      onPromptDoc: noFilePrompt,
+    })
+    expect(noFileBooked).toHaveBeenCalledWith(noFileBooking, bookedCells('Alex', values))
+    expect(noFilePrompt).toHaveBeenCalledTimes(1)
+    expect(noFileDone).not.toHaveBeenCalled()
+
+    // Prompt renders the shortcut and invokes onAddDoc(booking.id) or onDone().
+    const onAddDoc = vi.fn()
+    const onDone = vi.fn()
+    const promptHtml = renderToStaticMarkup(
+      createElement(BookedDocPrompt, { booking: noFileBooking, hasFile: false, onAddDoc, onDone }),
+    )
+    expect(promptHtml).toContain(`Booked ${noFileBooking.what}`)
+    expect(promptHtml).toContain('No offline confirmation file yet')
+    expect(promptHtml).toContain('Add confirmation document')
+    expect(promptHtml).toContain('Not now')
+
+    const textOf = (node: ReactNode): string => {
+      if (typeof node === 'string' || typeof node === 'number') return String(node)
+      if (Array.isArray(node)) return node.map(textOf).join('')
+      if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children)
+      return ''
+    }
+    const buttons = (node: ReactNode): ReactElement<{ onClick?: () => void; children?: ReactNode }>[] => {
+      if (Array.isArray(node)) return node.flatMap(buttons)
+      if (!isValidElement<{ onClick?: () => void; children?: ReactNode }>(node)) return []
+      const own = node.type === 'button' ? [node] : []
+      return [...own, ...buttons(node.props.children)]
+    }
+
+    const tree = BookedDocPrompt({ booking: noFileBooking, hasFile: false, onAddDoc, onDone })
+    const renderedButtons = buttons(tree)
+    const addBtn = renderedButtons.find((b) => textOf(b).includes('Add confirmation document'))!
+    const dismissBtn = renderedButtons.find((b) => textOf(b).includes('Not now'))!
+
+    addBtn.props.onClick?.()
+    expect(onAddDoc).toHaveBeenCalledWith('bk-0004')
+    expect(onDone).not.toHaveBeenCalled()
+
+    dismissBtn.props.onClick?.()
+    expect(onDone).toHaveBeenCalledTimes(1)
+
+    // Once an offline file exists, the prompt offers Done instead of Add confirmation document.
+    const savedHtml = renderToStaticMarkup(
+      createElement(BookedDocPrompt, { booking: noFileBooking, hasFile: true, onAddDoc, onDone }),
+    )
+    expect(savedHtml).toContain('Offline confirmation file saved.')
+    expect(savedHtml).toContain('Done')
+    expect(savedHtml).not.toContain('Add confirmation document')
   })
 })
 

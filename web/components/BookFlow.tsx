@@ -1,6 +1,6 @@
 // Book next: one booking at a time, with everything needed on one card. Saying "I'm booking this"
 // shows on the other phone, so nothing gets booked twice. Claude can do the clicking.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bookedCells, bookingContext, bookingQueue, claimedBy, claudePrompt } from '../../shared/booking'
 import { hasOfflineDoc, missingOfflineDocs } from '../../shared/documents'
 import { dayLabel, daysUntil, localDate } from '../../shared/time'
@@ -38,6 +38,50 @@ function due(b: Booking, today: string) {
   return { text: `Book by ${dayLabel(b.bookBy)}, in ${n} day${n === 1 ? '' : 's'}`, urgent: n <= 7 }
 }
 
+/** Saves booking details and either advances immediately or opens the offline-document prompt. */
+export function submitMarkBooked(
+  trip: Trip,
+  booking: Booking,
+  who: string,
+  values: { confirmation: string; paid: string; currency: string; cancel: string },
+  actions: { onBooked: BookActions['onBooked']; onDone: () => void; onPromptDoc: () => void },
+) {
+  actions.onBooked(booking, bookedCells(who, values))
+  if (hasOfflineDoc(trip, booking.id)) actions.onDone()
+  else actions.onPromptDoc()
+}
+
+/** Post-submit prompt offering an immediate shortcut to attach an offline confirmation document. */
+export function BookedDocPrompt({
+  booking,
+  hasFile,
+  onAddDoc,
+  onDone,
+}: {
+  booking: Booking
+  hasFile: boolean
+  onAddDoc: BookActions['onAddDoc']
+  onDone: () => void
+}) {
+  return (
+    <div role="status" className="enter grid gap-2 rounded-card bg-card p-4">
+      <p className="font-bold">Booked {booking.what}</p>
+      {hasFile ? (
+        <>
+          <p className="text-sm text-muted">Offline confirmation file saved.</p>
+          <button type="button" onClick={onDone} className={`${btn} bg-teal text-on-teal`}><Icon name="check" size={18} />Done</button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted">No offline confirmation file yet. Upload a PDF or photo so it opens with no signal.</p>
+          <button type="button" onClick={() => onAddDoc(booking.id)} className={`${btn} bg-teal text-on-teal`}><Icon name="upload" size={18} />Add confirmation document</button>
+          <button type="button" onClick={onDone} className={`${btn} border-2 border-line text-sm`}>Not now</button>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Form for recording or updating a booking's confirmation, paid total and free-cancel date. */
 export function MarkBookedForm({
   trip,
@@ -55,6 +99,19 @@ export function MarkBookedForm({
   onAddDoc: BookActions['onAddDoc']
 }) {
   const hasFile = hasOfflineDoc(trip, booking.id)
+  const [needsDoc, setNeedsDoc] = useState(false)
+  const doneRef = useRef(false)
+  useEffect(() => {
+    if (needsDoc && hasFile && !doneRef.current) {
+      doneRef.current = true
+      onDone()
+    }
+  }, [needsDoc, hasFile, onDone])
+
+  if (needsDoc) {
+    return <BookedDocPrompt booking={booking} hasFile={hasFile} onAddDoc={onAddDoc} onDone={onDone} />
+  }
+
   return (
     <form
       aria-label="Mark booked"
@@ -62,14 +119,18 @@ export function MarkBookedForm({
       onSubmit={(e) => {
         e.preventDefault()
         const d = new FormData(e.currentTarget)
-        const cells = bookedCells(who, {
-          confirmation: String(d.get('confirmation') ?? ''),
-          paid: String(d.get('paid') ?? ''),
-          currency: String(d.get('currency') ?? ''),
-          cancel: String(d.get('cancel') ?? ''),
-        })
-        onBooked(booking, cells)
-        onDone()
+        submitMarkBooked(
+          trip,
+          booking,
+          who,
+          {
+            confirmation: String(d.get('confirmation') ?? ''),
+            paid: String(d.get('paid') ?? ''),
+            currency: String(d.get('currency') ?? ''),
+            cancel: String(d.get('cancel') ?? ''),
+          },
+          { onBooked, onDone, onPromptDoc: () => setNeedsDoc(true) },
+        )
       }}
     >
       <input name="confirmation" aria-label="Confirmation number" placeholder="Confirmation number" defaultValue={booking.confirmation} autoComplete="off" autoFocus className={`${field} font-mono`} />
@@ -215,8 +276,12 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
   const booked = trip.bookings.length - queue.length
   const missingDocs = missingOfflineDocs(trip)
   const next = () => {
-    if (current) setSkipped([...skipped.filter((id) => id !== current.id), current.id])
-    setCurrentId(null)
+    if (current) {
+      const nextSkipped = [...skipped.filter((id) => id !== current.id), current.id]
+      setSkipped(nextSkipped)
+      const after = queue.filter((b) => !nextSkipped.includes(b.id))
+      setCurrentId((after[0] ?? queue.find((b) => b.id !== current.id) ?? queue[0])?.id ?? null)
+    }
   }
   return (
     <Sheet
@@ -243,7 +308,19 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
         </div>
       )}
       {current ? (
-        <Card key={current.id} trip={trip} booking={current} who={who} now={now} actions={actions} onDone={() => { setStamp({ id: current.id, what: current.what }); setCurrentId(null) }} />
+        <Card
+          key={current.id}
+          trip={trip}
+          booking={current}
+          who={who}
+          now={now}
+          actions={actions}
+          onDone={() => {
+            setStamp({ id: current.id, what: current.what })
+            const nextCard = rest.find((b) => b.id !== current.id) ?? queue.find((b) => b.id !== current.id)
+            setCurrentId(nextCard?.id ?? null)
+          }}
+        />
       ) : (
         <div className="rounded-card bg-card p-5 text-center">
           <p className="text-2xl font-extrabold">Everything's booked</p>
