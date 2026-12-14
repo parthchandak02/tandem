@@ -72,6 +72,8 @@ export function decide(change: SetChange, currentRaw: string): { status: ResultS
 /** Overlays queued edits on a server doc, so the UI never shows a tick un-happening. */
 export function overlay(doc: TripDoc, changes: Change[]): TripDoc {
   if (!changes.length) return doc
+  const ordered =
+    changes.length > 1 ? [...changes].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : changes
   const tabs = { ...doc.tabs }
   const touched = new Set<DataTab>()
   const editable = (tab: DataTab) => {
@@ -81,7 +83,7 @@ export function overlay(doc: TripDoc, changes: Change[]): TripDoc {
     }
     return tabs[tab]
   }
-  for (const c of changes) {
+  for (const c of ordered) {
     if (c.tripId !== doc.tripId) continue
     const rows = editable(c.tab)
     const existing = rows.find((r) => r.ID === c.rowId)
