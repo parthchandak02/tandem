@@ -54,6 +54,31 @@ export const missingOfflineDocs = (trip: Trip) =>
 
 const DOC_CACHE = 'documents'
 
+export type DocOfflineStatus = 'cached' | 'uncached' | 'link-only' | 'checking' | 'none'
+
+/** Whether a document is cached locally on this phone, still needs saving, or only has a web link. */
+export function docOfflineStatus(doc: Pick<TripDocument, 'file' | 'link'>, cachedFiles?: ReadonlySet<string> | null): DocOfflineStatus {
+  if (doc.file) {
+    if (cachedFiles == null) return 'checking'
+    return cachedFiles.has(doc.file) ? 'cached' : 'uncached'
+  }
+  return doc.link ? 'link-only' : 'none'
+}
+
+const docCacheListeners = new Set<() => void>()
+
+/** Subscribes to local documents cache updates written by cacheDocFile. */
+export function onDocCacheChange(fn: () => void): () => void {
+  docCacheListeners.add(fn)
+  return () => {
+    docCacheListeners.delete(fn)
+  }
+}
+
+function notifyDocCacheChange() {
+  for (const fn of docCacheListeners) fn()
+}
+
 /** True for a real uploaded document response: HTTP 2xx, not redirected, and not an HTML page. */
 export const isValidDocResponse = (res: Response | null | undefined): res is Response =>
   Boolean(res?.ok && !res.redirected && !(res.headers?.get('content-type') ?? '').toLowerCase().includes('text/html'))
@@ -70,6 +95,14 @@ export async function hasSavedDoc(file: string): Promise<boolean> {
   return false
 }
 
+/** Returns the set of uploaded document file paths currently cached locally on this phone. */
+export async function savedDocFiles(docs: Pick<TripDocument, 'file'>[]): Promise<Set<string>> {
+  const files = [...new Set(docs.map((d) => d.file).filter(Boolean))]
+  if (!files.length || typeof caches === 'undefined') return new Set()
+  const hits = await Promise.all(files.map(async (f) => ((await hasSavedDoc(f)) ? f : null)))
+  return new Set(hits.filter((f): f is string => f !== null))
+}
+
 /** Fetches and stores an uploaded document in the phone's documents cache, rejecting redirects and HTML. */
 export async function cacheDocFile(file: string): Promise<boolean> {
   if (!file || typeof caches === 'undefined') return false
@@ -79,7 +112,15 @@ export async function cacheDocFile(file: string): Promise<boolean> {
     await caches.open(DOC_CACHE).then((c) => c.delete?.(file)).catch(() => false)
     return false
   }
-  return caches.open(DOC_CACHE).then((c) => c.put(file, res).then(() => true)).catch(() => false)
+  return caches
+    .open(DOC_CACHE)
+    .then((c) =>
+      c.put(file, res).then(() => {
+        notifyDocCacheChange()
+        return true
+      }),
+    )
+    .catch(() => false)
 }
 
 /** The booking's confirmation email in Gmail, when one was linked, and where to manage it. */

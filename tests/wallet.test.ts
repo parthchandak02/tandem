@@ -1,6 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { dayLabel } from '../shared/time'
-import { flightTime, passes } from '../shared/wallet'
+import { flightTime, passes, walletSubtitle } from '../shared/wallet'
+import { Wallet } from '../web/screens/Wallet'
 import { addRow, setCell, trip } from './helpers'
 
 describe('flightTime', () => {
@@ -159,5 +162,43 @@ describe('passes at the counter', () => {
     expect(ids).toContain('st-0001')
     expect(ids).not.toContain('bk-0003')
     expect(ids).not.toContain('bk-0001')
+  })
+
+  it('shows icon-only offline indicators and matching header summary in Wallet', () => {
+    const t = trip((raw) => {
+      addRow(raw, 'Documents', { ID: 'dc-pass', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf', 'Linked to': 'bk-0001' })
+      addRow(raw, 'Documents', { ID: 'dc-ins', Title: 'Travel insurance', Kind: 'Insurance', File: '/files/sample/ins.pdf', 'Linked to': '' })
+    })
+    const noop = () => {}
+    const html = renderToStaticMarkup(
+      createElement(Wallet, {
+        trip: t,
+        cachedFiles: new Set(['/files/sample/pass.pdf']),
+        onConfirm: noop,
+        onDoc: noop,
+        onAddDoc: noop,
+        onBooked: noop,
+      }),
+    )
+    expect(html).toContain('0 of 6 booked, 1 file not saved, 1 link needs signal')
+    expect(html).not.toContain('all saved for no signal')
+    expect(html).toContain('Boarding pass')
+    expect(html).toContain('title="Offline"')
+    expect(html).toContain('Travel insurance')
+    expect(html).toContain('title="Not saved"')
+    expect(html).toContain('Hotel Kyoto confirmation')
+    expect(html).toContain('title="Needs signal"')
+  })
+
+  it('agrees Wallet header text with document offline status', () => {
+    const cached = new Set(['/files/a.pdf', '/files/b.pdf'])
+    expect(walletSubtitle(2, 4, [{ file: '/files/a.pdf', link: '' }], cached)).toBe('2 of 4 booked, all saved for no signal')
+    expect(walletSubtitle(2, 4, [], cached)).toBe('2 of 4 booked, all saved for no signal')
+    expect(walletSubtitle(2, 4, [{ file: '/files/a.pdf', link: '' }], null)).toBe('2 of 4 booked')
+    expect(walletSubtitle(2, 4, [{ file: '/files/missing.pdf', link: '' }], cached)).toBe('2 of 4 booked, 1 file not saved')
+    expect(walletSubtitle(2, 4, [{ file: '/files/m1.pdf', link: '' }, { file: '/files/m2.pdf', link: '' }], cached)).toBe('2 of 4 booked, 2 files not saved')
+    expect(walletSubtitle(2, 4, [{ file: '', link: 'https://example.com' }], cached)).toBe('2 of 4 booked, 1 link needs signal')
+    expect(walletSubtitle(2, 4, [{ file: '', link: 'https://a.example' }, { file: '', link: 'https://b.example' }], cached)).toBe('2 of 4 booked, 2 links need signal')
+    expect(walletSubtitle(2, 4, [{ file: '/files/missing.pdf', link: '' }], cached, true)).toBe('2 of 4 booked')
   })
 })

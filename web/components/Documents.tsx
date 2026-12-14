@@ -1,7 +1,7 @@
 // Documents: a list by kind, a viewer that shows Drive files and uploads inside the app, an add
 // form, and small links that put a document on the card it belongs to.
 import { useState } from 'react'
-import { docHref, isImage, isPdf, previewUrl } from '../../shared/documents'
+import { docHref, docOfflineStatus, isImage, isPdf, previewUrl } from '../../shared/documents'
 import { ENUMS } from '../../shared/format'
 import type { Trip, TripDocument } from '../../shared/trip'
 import { Icon } from './Icon'
@@ -12,6 +12,11 @@ import { Choice } from './Choice'
 
 const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const DOC_STATUS_META = {
+  cached: { icon: 'check', label: 'Offline', style: 'bg-ok/15 text-ok' },
+  uncached: { icon: 'offline', label: 'Not saved', style: 'bg-hot/12 text-hot' },
+  'link-only': { icon: 'link', label: 'Needs signal', style: 'bg-card text-muted' },
+} as const
 
 /** Opens a document inside the app when it can, and says plainly when it can't. */
 export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClose: () => void; onDelete?: (d: TripDocument) => void }) {
@@ -46,16 +51,28 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
   )
 }
 
-/** The documents on a card, as small tappable links. */
-export function DocLinks({ docs, onOpen }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void }) {
+/** The documents on a card, as small tappable links. Pass cachedFiles in Wallet to show icon-only offline status. */
+export function DocLinks({ docs, onOpen, cachedFiles }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null }) {
   if (!docs.length || VIEW) return null
+  const showStatus = cachedFiles !== undefined
   return (
     <div className="flex flex-wrap gap-1.5">
-      {docs.map((d) => (
-        <button key={d.id} onClick={() => onOpen(d)} className="press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper px-3 text-sm font-bold text-teal">
-          <Icon name="doc" size={15} /><span className="truncate">{d.title}</span>
-        </button>
-      ))}
+      {docs.map((d) => {
+        const status = showStatus ? docOfflineStatus(d, cachedFiles) : 'none'
+        const meta = status === 'cached' || status === 'uncached' || status === 'link-only' ? DOC_STATUS_META[status] : null
+        return (
+          <button key={d.id} onClick={() => onOpen(d)} className={`press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper ${meta ? 'pl-3 pr-2.5' : 'px-3'} text-sm font-bold text-teal`}>
+            <span className="shrink-0"><Icon name="doc" size={15} /></span>
+            <span className="min-w-0 truncate">{d.title}</span>
+            {meta && (
+              <span title={meta.label} className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full ${meta.style}`}>
+                <Icon name={meta.icon} size={13} />
+                <span className="sr-only">{meta.label}</span>
+              </span>
+            )}
+          </button>
+        )
+      })}
     </div>
   )
 }

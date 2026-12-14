@@ -1,8 +1,9 @@
 // Everything to show at a counter: flights, stays and bookings, in the order they happen.
 
 import { nights } from './budget'
+import { docOfflineStatus } from './documents'
 import { clock, dayLabel } from './time'
-import type { Trip } from './trip'
+import type { Trip, TripDocument } from './trip'
 import type { CellEdit } from './decide'
 
 export interface Pass {
@@ -72,4 +73,31 @@ export function confirmEdits(pass: Pick<Pass, 'bookingId' | 'flightId'>, code: s
     return [cell('Confirmation', code), cell('Booked', 'TRUE'), cell('Booked by', who), cell('Started by', ''), cell('Started at', '')]
   }
   return pass.flightId ? [{ tab: 'Flights', rowId: pass.flightId, column: 'Confirmation', value: code }] : []
+}
+
+/** Wallet header line: booked passes and whether every document works with no signal. */
+export function walletSubtitle(
+  booked: number,
+  total: number,
+  docs: Pick<TripDocument, 'file' | 'link'>[],
+  cachedFiles: ReadonlySet<string> | null,
+  view = false,
+): string {
+  const base = `${booked} of ${total} booked`
+  if (view) return base
+  let checking = false
+  let uncached = 0
+  let linkOnly = 0
+  for (const d of docs) {
+    const s = docOfflineStatus(d, cachedFiles)
+    if (s === 'checking') checking = true
+    else if (s === 'uncached') uncached++
+    else if (s === 'link-only') linkOnly++
+  }
+  if (checking) return base
+  const notes = [
+    uncached > 0 ? `${uncached} ${uncached === 1 ? 'file' : 'files'} not saved` : '',
+    linkOnly > 0 ? `${linkOnly} ${linkOnly === 1 ? 'link needs' : 'links need'} signal` : '',
+  ].filter(Boolean)
+  return notes.length ? `${base}, ${notes.join(', ')}` : `${base}, all saved for no signal`
 }
