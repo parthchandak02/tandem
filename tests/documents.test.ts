@@ -177,11 +177,17 @@ describe('documents', () => {
     off()
   })
 
-  it('renders offline-ready, not-saved, and link-only indicators on DocLinks pills', () => {
+  it('renders icon-only offline indicators on DocLinks only when opted in via cachedFiles', () => {
     const t = trip((raw) => {
       addRow(raw, 'Documents', { ID: 'dc-cached', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf' })
       addRow(raw, 'Documents', { ID: 'dc-uncached', Title: 'Hotel voucher', Kind: 'Confirmation', File: '/files/sample/hotel.pdf' })
     })
+    const plain = renderToStaticMarkup(createElement(DocLinks, { docs: t.documents, onOpen: () => {} }))
+    expect(plain).toContain('Boarding pass')
+    expect(plain).not.toContain('Offline')
+    expect(plain).not.toContain('Not saved')
+    expect(plain).not.toContain('Needs signal')
+
     const html = renderToStaticMarkup(
       createElement(DocLinks, {
         docs: t.documents,
@@ -190,10 +196,13 @@ describe('documents', () => {
       }),
     )
     expect(html).toContain('Boarding pass')
-    expect(html).toContain('Offline')
+    expect(html).toContain('title="Offline"')
+    expect(html).toContain('<span class="sr-only">Offline</span>')
     expect(html).toContain('Hotel voucher')
-    expect(html).toContain('Not saved')
+    expect(html).toContain('title="Not saved"')
+    expect(html).toContain('<span class="sr-only">Not saved</span>')
     expect(html).toContain('Hotel Kyoto confirmation')
-    expect(html).toContain('Needs signal')
+    expect(html).toContain('title="Needs signal"')
+    expect(html).toContain('<span class="sr-only">Needs signal</span>')
   })
 })

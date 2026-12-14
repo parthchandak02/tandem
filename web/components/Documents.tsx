@@ -1,7 +1,7 @@
 // Documents: a list by kind, a viewer that shows Drive files and uploads inside the app, an add
 // form, and small links that put a document on the card it belongs to.
-import { useEffect, useState } from 'react'
-import { docHref, docOfflineStatus, isImage, isPdf, onDocCacheChange, previewUrl, savedDocFiles } from '../../shared/documents'
+import { useState } from 'react'
+import { docHref, docOfflineStatus, isImage, isPdf, previewUrl } from '../../shared/documents'
 import { ENUMS } from '../../shared/format'
 import type { Trip, TripDocument } from '../../shared/trip'
 import { Icon } from './Icon'
@@ -12,34 +12,11 @@ import { Choice } from './Choice'
 
 const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
-const EMPTY_SET: ReadonlySet<string> = new Set()
-
-function useDocCache(docs: TripDocument[], override?: ReadonlySet<string>): ReadonlySet<string> | null {
-  const key = docs.map((d) => d.file).filter(Boolean).join('|')
-  const [saved, setSaved] = useState<ReadonlySet<string> | null>(null)
-  useEffect(() => {
-    if (override !== undefined || !key) return
-    let active = true
-    let seq = 0
-    const check = () => {
-      const id = ++seq
-      void savedDocFiles(docs).then((set) => {
-        if (active && id === seq) setSaved(set)
-      })
-    }
-    check()
-    const off = onDocCacheChange(check)
-    window.addEventListener('hashchange', check)
-    document.addEventListener('visibilitychange', check)
-    return () => {
-      active = false
-      off()
-      window.removeEventListener('hashchange', check)
-      document.removeEventListener('visibilitychange', check)
-    }
-  }, [key, override]) // eslint-disable-line react-hooks/exhaustive-deps
-  return override ?? (key ? saved : EMPTY_SET)
-}
+const DOC_STATUS_META = {
+  cached: { icon: 'check', label: 'Offline', style: 'bg-ok/15 text-ok' },
+  uncached: { icon: 'offline', label: 'Not saved', style: 'bg-hot/12 text-hot' },
+  'link-only': { icon: 'link', label: 'Needs signal', style: 'bg-card text-muted' },
+} as const
 
 /** Opens a document inside the app when it can, and says plainly when it can't. */
 export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClose: () => void; onDelete?: (d: TripDocument) => void }) {
@@ -74,32 +51,23 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
   )
 }
 
-/** The documents on a card, as small tappable links with their offline cache status. */
-export function DocLinks({ docs, onOpen, cachedFiles }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> }) {
-  const saved = useDocCache(docs, cachedFiles)
+/** The documents on a card, as small tappable links. Pass cachedFiles in Wallet to show icon-only offline status. */
+export function DocLinks({ docs, onOpen, cachedFiles }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null }) {
   if (!docs.length || VIEW) return null
+  const showStatus = cachedFiles !== undefined
   return (
     <div className="flex flex-wrap gap-1.5">
       {docs.map((d) => {
-        const status = docOfflineStatus(d, saved)
-        const hasBadge = status === 'cached' || status === 'uncached' || status === 'link-only'
+        const status = showStatus ? docOfflineStatus(d, cachedFiles) : 'none'
+        const meta = status === 'cached' || status === 'uncached' || status === 'link-only' ? DOC_STATUS_META[status] : null
         return (
-          <button key={d.id} onClick={() => onOpen(d)} className={`press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper ${hasBadge ? 'pl-3 pr-2' : 'px-3'} text-sm font-bold text-teal`}>
+          <button key={d.id} onClick={() => onOpen(d)} className={`press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper ${meta ? 'pl-3 pr-2.5' : 'px-3'} text-sm font-bold text-teal`}>
             <span className="shrink-0"><Icon name="doc" size={15} /></span>
             <span className="min-w-0 truncate">{d.title}</span>
-            {status === 'cached' && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-bold text-ok">
-                <Icon name="check" size={11} />Offline
-              </span>
-            )}
-            {status === 'uncached' && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-hot/12 px-2 py-0.5 text-[11px] font-bold text-hot">
-                <Icon name="offline" size={11} />Not saved
-              </span>
-            )}
-            {status === 'link-only' && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[11px] font-semibold text-muted">
-                <Icon name="link" size={11} />Needs signal
+            {meta && (
+              <span title={meta.label} className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full ${meta.style}`}>
+                <Icon name={meta.icon} size={13} />
+                <span className="sr-only">{meta.label}</span>
               </span>
             )}
           </button>
