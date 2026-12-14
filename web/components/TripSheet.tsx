@@ -56,6 +56,29 @@ export function tripStartDay(trip: Trip, now: number): number {
 
 const pill = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
 
+/** The confirmation code on a booked plan, or empty when there isn't one. */
+function confirmation(trip: Trip, item: Item): string {
+  return trip.bookings.find((b) => b.booked && (b.id === item.bookingId || b.itemIds.includes(item.id)))?.confirmation?.trim() ?? ''
+}
+
+/** The code to give at the desk. A tap copies it, and the word changes only after the phone accepts it. */
+function ConfirmChip({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard?.writeText(code)?.then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    }, () => {})
+  }
+  return (
+    <button onClick={copy} aria-label={`Copy confirmation ${code}`} className={`${pill} mt-2 w-full`}>
+      <span className="min-w-0 truncate font-mono">{code}</span>
+      <Icon name={copied ? 'check' : 'copy'} size={16} />
+      <span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  )
+}
+
 /** What the collapsed sheet shows: the day, and the one thing to do next. */
 export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day: Day; now: number; actions: TripSheetActions; onDay: (day: number) => void }) {
   const view = todayView(trip, now)
@@ -67,6 +90,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
   // Today it's what's on now or next; another day it's the first thing that day.
   const hero = isToday ? (view.now ?? view.next) : items.find((i) => !i.done) ?? null
   const heroDay = hero && hero.day === day.day
+  const code = isToday && hero && heroDay ? confirmation(trip, hero) : ''
   const label = !hero ? '' : isToday ? (view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`) : 'First up'
   return (
     <div className="px-4">
@@ -89,6 +113,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
             <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{hero.plan}</span>
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
           </button>
+          {code && <ConfirmChip code={code} />}
           <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
             <a href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
             {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
