@@ -12,7 +12,11 @@ export interface Day extends Audit {
   id: string
   day: number
   date: string
+  /** Where the day happens, a few words like "Kaikōura" or "Wānaka to Haast Pass". */
+  area: string
   title: string
+  /** The day's picture: one of the built-in drawings (shared/drawings.ts) or a link to an image. */
+  drawing: string
   nightAt: string
   weather: string
   /** The day's own photo: used when it is pinned, or when none of its plans' places has one. */
@@ -285,7 +289,9 @@ export function parseTrip(doc: TripDoc): Trip {
       id: r.ID,
       day: dayNum(r.Day),
       date: toIsoDate(r.Date),
+      area: r.Area ?? '',
       title: r.Title ?? '',
+      drawing: r.Drawing ?? '',
       nightAt: r['Night at'] ?? '',
       weather: r['Weather note'] ?? '',
       photo: r.Photo ?? '',

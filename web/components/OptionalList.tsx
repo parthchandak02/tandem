@@ -27,7 +27,7 @@ export function OptionalList({ items, onOpen, onPlanIn, compact = false }: {
       <ul className="rounded-card border-2 border-dashed border-line">
         {items.map((i) => (
           <li key={i.id} data-row={i.id} className="flex items-center border-b-2 border-dashed border-line last:border-b-0">
-            <button onClick={() => onOpen(i)} className="press flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1.5 pl-3 text-left">
+            <button data-open onClick={() => onOpen(i)} className="press flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1.5 pl-3 text-left">
               <StateCircle state="optional" icon={PLAN_ICON[i.kind] ?? 'flag'} size="size-8" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate leading-snug font-semibold">{i.plan}</span>

@@ -34,8 +34,8 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
    top blur band (see `--edge` in styles.css).
 9. **Honest data.** Never present a guess as fact: typical weather says Typical, estimates
    say so, every price and pin has a source.
-   Photos show the day's actual place or main activity (look at each one before using it),
-   with the photographer and licence credited. A new photo gets a new file name, because
+   Photos show the place or option's actual place (look at each one before using it), with the
+   photographer and licence credited. Days show drawings instead (docs/DESIGN.md). A new photo gets a new file name, because
    phones keep old photos cached.
 13. **Group by what things are.** Long lists are grouped the way people think of them
    (bookings by Flights, Stays, Car, Activities, Dining), each group with its own count.

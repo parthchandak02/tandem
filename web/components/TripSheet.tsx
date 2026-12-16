@@ -98,7 +98,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
         <button onClick={() => prev && onDay(prev.day)} disabled={!prev} aria-label="Previous day" className="press -ml-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="rotate-90"><Icon name="chevron" size={20} /></span></button>
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-[15px] font-bold">Day {day.day} · {dayLabel(day.date)}</p>
-          <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-muted"><span className="min-w-0 truncate">{day.title}</span><span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span></div>
+          <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-muted"><span className="min-w-0 truncate">{[day.area, day.title].filter(Boolean).join(' · ')}</span><span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span></div>
         </div>
         <button onClick={() => next && onDay(next.day)} disabled={!next} aria-label="Next day" className="press -mr-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="-rotate-90"><Icon name="chevron" size={20} /></span></button>
       </div>
@@ -108,23 +108,23 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
       {isToday && <RateLast items={items} onRate={actions.onRate} />}
       {hero && heroDay ? (
         <div className="mt-2">
-          <button data-hero onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
+          <button data-hero data-open onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
             <span className="block text-sm font-bold text-hot">{label}</span>
             <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{hero.plan}</span>
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
           </button>
           {code && <ConfirmChip code={code} />}
           <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
-            <a href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
+            <a data-full href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
             {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
-            <button onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
+            <button data-full onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
             <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
           </div>
         </div>
       ) : (
         <div className="mt-2 flex items-center gap-2">
           <p className="min-w-0 flex-1 truncate text-[17px] font-bold">{items.length ? 'All done for the day' : 'Nothing planned'}</p>
-          <button onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
+          <button data-full onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
           <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
         </div>
       )}
@@ -155,7 +155,7 @@ export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?
       {stay.address && <p className="text-sm font-medium text-muted">{stay.address}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         {unbooked && actions?.onBookFlow && <button data-edit onClick={() => actions.onBookFlow!(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
-        <a href={where} target="_blank" rel="noreferrer" className={pill}><Icon name="directions" size={17} />Directions</a>
+        <a data-full href={where} target="_blank" rel="noreferrer" className={pill}><Icon name="directions" size={17} />Directions</a>
         {code && (
           <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
             <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
