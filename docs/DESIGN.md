@@ -24,7 +24,8 @@ A thing that can be booked or done shows the timeline's status circle (`StateCir
 
 Plans, nights, stays, bookings on To book and map pins all use it. Never invent a second way
 to say "booked" (a word badge is fine as text, but the circle carries the meaning). The key that
-explains it is `TimelineKey`.
+explains it is `TimelineKey`; on the Plan it sits behind the four-circle button at the top left
+(`PlanKey`), not under the dates.
 
 ### Category colour
 A plan's mix (Travel, Adventure, Explore, Relax) has one colour token (`--travel`, `--adventure`,
@@ -49,10 +50,27 @@ title, one muted line of facts (deadline tag, date, price, code), and a chevron.
 opens its full card underneath; an **Expand all / Collapse all** button sits at the top. Big
 photo cards only appear when a row is opened or when choosing between options side by side.
 
-### A day is shown once
-On a phone the strip tile you're on grows to carry the day's photo, date, title and weather;
-the day itself has no second header. On a wide screen each column's header is that grown tile,
-and a date bar above indexes every day. Photos come from the day's main plan (`shared/dayPhoto.ts`).
+### A day is shown once, with its drawing
+On a phone the strip tile you're on grows to carry the day's drawing, date, title and weather;
+the day itself has no second header. On a wide screen each column's header is the drawing with
+the day pill and weather on its corners, then the date and title on the card below it, and a
+date bar above indexes every day. The trip's name sits centred above, in Fraunces italic
+(`.trip-title`).
+
+### Day drawings
+Every day on the Plan shows one illustration in one style (`DayArt.tsx`, Parth 16 Dec 2026): a
+national park poster, like the Trail Map theme. Flat layered land, a big soft sun or moon, a
+limited warm palette, one small character that says what the day is (dolphins, a raft, a
+waterfall, a plane). The drawing follows the day's most telling plan (`shared/dayArt.ts`); a
+day's Art field names a scene or gives an image address to show instead (for drawings made
+elsewhere, in the same style). Movement is small and slow and stops for reduced motion. Keep
+anything that matters between y 20 and 140 of the 400 by 160 frame, since headers crop it.
+Photos stay on Today and on places.
+
+### View-only is a quiet copy
+Without the password, tapping a plan opens one small card (`Peek` in `ItemSheet.tsx`): the
+plan's drawing, when and where, its note and Directions. No deck, maps, outfits, edits or
+opening rows on To do.
 
 ### One stay, one gold thread
 Nights at the same stay are joined on wide screens by one hand-drawn gold stroke (`--sun`): a flowing
@@ -81,6 +99,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-16: Day photos varied in light, colour and crop, so the Plan looked patchy; one drawing
+  style per day reads faster and feels like one trip. Visitors who aren't signed in get less to
+  tap, not the full app with buttons hidden.
 - 2026-11-26: To book used big photo cards for every booking and its own "Booked" badge; it now
   uses slim rows with the Plan's status circle and Expand all. Parth: "right now we aren't
   following consistency everywhere".

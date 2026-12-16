@@ -29,7 +29,10 @@ check('compact is the default: a plain list with no free-time gaps', (await free
 
 await pick('Expanded')
 check('expanded spaces plans by the clock, with free time between them', (await free(day)) > 0 && (await rowHeight(day, 'Fushimi Inari')) > 100)
+// The key lives behind the four-circle button at the top (Parth, 16 Dec 2026); with expanded cards it adds the colours.
+await page.getByRole('button', { name: 'Key' }).click()
 check('the colour key shows with expanded cards', (await page.getByText('Adventure', { exact: true }).locator('visible=true').count()) > 0)
+await page.getByRole('button', { name: 'Key' }).click()
 await page.reload()
 day = await openDay2()
 check('the choice stays after a reload', (await free(day)) > 0)

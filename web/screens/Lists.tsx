@@ -135,6 +135,20 @@ export function StayCard({ trip, stay, who, lines, canChoose, actions, isPlan = 
 /** One slim line per booking or town, with the Plan tab's status circle (green tick booked, orange
  * ring to book, dashed optional). Tap it to open the full card underneath (Parth, 26 Nov 2026). */
 function SlimRow({ id, icon, state, title, sub, open, onToggle, children, stayIds }: { id: string; icon: string; state: 'booked' | 'todo' | 'optional'; title: string; sub: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode; stayIds?: string }) {
+  // The view-only copy shows each row as it stands, with nothing to open (Parth, 16 Dec 2026).
+  if (VIEW) {
+    return (
+      <li data-row-slim={id} data-stay-ids={stayIds} className="scroll-mt-28 border-b border-line last:border-b-0">
+        <div className="flex min-h-16 w-full items-center gap-3 px-3 py-2">
+          <StateCircle state={state} icon={icon} />
+          <span className="min-w-0 flex-1">
+            <span className={`block text-[15px] leading-snug font-semibold ${state === 'booked' ? 'text-muted' : ''}`}>{title}</span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-muted">{sub}</span>
+          </span>
+        </div>
+      </li>
+    )
+  }
   return (
     <li data-row-slim={id} data-stay-ids={stayIds} className="scroll-mt-28 border-b border-line last:border-b-0">
       <button onClick={onToggle} aria-expanded={open} className="press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left">
@@ -313,7 +327,7 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1"><Progress done={inView.length - left} total={inView.length} label={`${inView.length - left} of ${inView.length} booked`} /></div>
-          {rowIds.length > 0 && (
+          {rowIds.length > 0 && !VIEW && (
             <button onClick={() => setOpen(allOpen ? new Set() : new Set(rowIds))} aria-pressed={allOpen} className={`${small} shrink-0`}>
               <span className={allOpen ? 'rotate-180' : ''}><Icon name="chevron" size={16} /></span>{allOpen ? 'Collapse all' : 'Expand all'}
             </button>
@@ -523,7 +537,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
             </a>
           ))}
         </nav>
-        {BOOK.has(segment) && (
+        {BOOK.has(segment) && !VIEW && (
           <nav aria-label="Categories" className="pager -mx-(--gutter) mb-1 flex gap-1.5 overflow-x-auto px-(--gutter) py-1.5">
             {[undefined, ...chips].map((c) => {
               const on = chipOf(segment) === c
@@ -542,11 +556,11 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
         {segment === 'Ideas' && <Ideas trip={trip} actions={actions} />}
         {segment === 'Checks' && <Checks problems={problems} actions={actions} />}
         {segment === 'Deleted' && <Deleted trip={trip} actions={actions} />}
-        <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 px-1 text-sm font-semibold text-muted">
+        {!VIEW && <p className="mt-6 flex flex-wrap gap-x-5 gap-y-1 px-1 text-sm font-semibold text-muted">
           <a href="#Lists/Docs" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="doc" size={16} />Documents {trip.documents.length}</a>
           {problems.length > 0 && <a href="#Lists/Checks" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="info" size={16} />Plan checks {problems.length}</a>}
           {trip.deleted.length > 0 && <a href="#Lists/Deleted" className="press inline-flex min-h-11 items-center gap-1.5"><Icon name="undo" size={16} />Deleted {trip.deleted.length}</a>}
-        </p>
+        </p>}
       </div>
     </main>
   )

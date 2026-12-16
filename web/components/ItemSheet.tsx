@@ -19,6 +19,8 @@ import { Choice, dayOptions } from './Choice'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
+import { DayArt } from './DayArt'
+import { dayArt, sceneOf } from '../../shared/dayArt'
 
 export type Edit = (item: Item, column: string, value: string) => void
 export interface PlaceActions {
@@ -232,7 +234,44 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
   )
 }
 
-export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
+/** The view-only copy's whole answer to a tap (Parth, 16 Dec 2026): one small card with the plan's
+ * drawing, when and where, its note and a way to get there. No deck, no edits, nothing to manage. */
+function Peek({ trip, item, onClose }: { trip: Trip; item: Item; onClose: () => void }) {
+  const day = trip.days.find((d) => d.day === item.day)
+  const scene = sceneOf(`${item.plan} ${item.kind}`) ?? (day ? dayArt(trip, day).scene : 'peaks')
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [onClose])
+  return (
+    <div className="scrim fixed inset-0 z-30 flex flex-col justify-end bg-black/50 p-3 md:justify-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={item.plan} onClick={(e) => e.stopPropagation()} className="sheet pb-safe mx-auto w-full max-w-md overflow-hidden rounded-sheet bg-card shadow-sheet">
+        <div className="relative h-28">
+          <DayArt scene={scene} className="absolute inset-0" />
+          <span className="absolute top-2 right-2"><button onClick={onClose} aria-label="Close" className="press tap-44 flex size-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"><Icon name="close" size={16} /></button></span>
+        </div>
+        <div className="px-4 pt-3 pb-4">
+          <p className="text-sm font-semibold text-muted">{dayLabel(itemDate(trip, item))}, {whenLabel(item, trip.timeZone)}</p>
+          <h2 className="mt-0.5 text-[24px] leading-[1.1] font-semibold tracking-tight">{item.plan}</h2>
+          {item.where && <p className="mt-1 font-medium text-muted">{item.where}</p>}
+          {item.notes && <p className="mt-3 line-clamp-4 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
+          <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={`${button} mt-4`}><Icon name="directions" size={18} />Directions</a>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ItemSheet(props: Parameters<typeof FullSheet>[0]) {
+  if (VIEW) {
+    const item = props.items.find((i) => i.id === props.startId) ?? props.items[0]
+    return item ? <Peek trip={props.trip} item={item} onClose={props.onClose} /> : null
+  }
+  return <FullSheet {...props} />
+}
+
+function FullSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
   trip: Trip
   items: Item[]
   startId: string

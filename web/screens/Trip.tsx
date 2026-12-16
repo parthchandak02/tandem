@@ -14,7 +14,9 @@ import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
-import { dayPhoto } from '../../shared/dayPhoto'
+import { dayArt } from '../../shared/dayArt'
+import { DayPicture } from '../components/DayArt'
+import { VIEW } from '../lib/view'
 import { dayBalance, hours, tripBalance } from '../../shared/balance'
 import { ENUMS } from '../../shared/format'
 
@@ -73,6 +75,37 @@ function TileDate({ day }: { day: Day }) {
   )
 }
 
+/** What the circles mean, behind one button at the top (Parth, 16 Dec 2026: not under the dates).
+ * The button itself shows the four circles, so it reads as a key before it is opened. */
+function PlanKey({ expanded }: { expanded: boolean }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: Event) => { if (!(e.target as Element).closest?.('[data-plan-key]')) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    addEventListener('pointerdown', close)
+    addEventListener('keydown', esc)
+    return () => { removeEventListener('pointerdown', close); removeEventListener('keydown', esc) }
+  }, [open])
+  const dot = 'relative inline-block size-2.5 rounded-full border-[1.5px]'
+  return (
+    <div data-plan-key className="relative z-[3]">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Key" className={`press tap-44 flex h-(--bar-control) items-center gap-1 rounded-full px-2.5 ${open ? 'bg-card shadow-card' : ''}`}>
+        <span className={`${dot} border-line`}><span className="absolute -right-[3px] -bottom-[3px] size-1.5 rounded-full bg-ok" /></span>
+        <span className={`${dot} border-hot`}><span className="absolute -right-[3px] -bottom-[3px] size-1.5 rounded-full bg-hot" /></span>
+        <span className={`${dot} border-dashed border-muted`} />
+        <span className={`${dot} border-done bg-done`} />
+      </button>
+      {open && (
+        <div role="note" className="enter shadow-card absolute top-full left-0 mt-1 grid w-max max-w-[80vw] gap-2 rounded-card bg-card p-3">
+          <TimelineKey />
+          {expanded && <span className="px-1 text-[13px] font-semibold text-muted"><MixKey /></span>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
   /** The day you're on: its card lifts and its photo slowly zooms. */
   active: boolean
@@ -97,7 +130,7 @@ function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd,
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
   const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
-  const photo = useMemo(() => dayPhoto(trip, day), [trip, day])
+  const art = useMemo(() => dayArt(trip, day), [trip, day])
   const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
   const toggleMap = (open: boolean) => {
     setMapOpen(open)
@@ -106,13 +139,20 @@ function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd,
   return (
     <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       {wide ? (
-        <div data-day-card data-active={active || undefined} className="day-card relative mb-2 flex h-[92px] overflow-hidden rounded-card bg-gradient-to-br from-photo-a to-photo-b text-white">
-          {photo.photo && <img src={photo.photo} alt="" loading="lazy" className="day-photo absolute inset-0 size-full object-cover" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-black/20" />
-          <TileDate day={day} />
-          <div className="relative flex min-w-0 flex-1 flex-col justify-end gap-1 py-2 pr-3 pl-1">
-            <div className="text-[12px] font-semibold"><DayWeather date={day.date} note={day.weather} /></div>
-            <h1 className="line-clamp-2 text-[18px] leading-tight font-semibold">{day.title}</h1>
+        // The day's drawing on top, then its date and title on the card, so a glance says what the
+        // day is about (Parth, 16 Dec 2026). Weather and the day pill sit on the drawing's corners.
+        <div data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
+          <div className="relative h-[132px] overflow-hidden">
+            <DayPicture art={art} className="day-photo absolute inset-0" />
+            <span className="absolute top-2 left-2 h-5 rounded-full bg-sun px-2 text-[12px] leading-5 font-extrabold whitespace-nowrap text-[#1f1913]">{[day.day, dateParts(day.date).weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
+            <span className="absolute top-1.5 right-2 text-[12px] font-semibold text-white"><DayWeather date={day.date} note={day.weather} /></span>
+          </div>
+          <div className="flex min-h-[60px] items-center gap-3 px-3 py-2">
+            <span className="grid w-9 shrink-0 justify-items-center">
+              <span className="font-display text-[24px] leading-none font-semibold">{dateParts(day.date).date}</span>
+              <span className="mt-0.5 text-[12px] leading-none font-bold text-muted">{dateParts(day.date).month}</span>
+            </span>
+            <h1 className="font-display line-clamp-2 min-w-0 flex-1 text-[19px] leading-tight font-semibold">{day.title}</h1>
           </div>
           {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
         </div>
@@ -120,14 +160,14 @@ function DayPage({ trip, day, style, active, pulse, wide, onOpen, onTick, onAdd,
         <h1 className="sr-only">Day {day.day}, {dayLabel(day.date)}: {day.title}</h1>
       )}
       <DayBalanceBar b={dayBalance(trip, day)}>
-        {canMap && (
+        {canMap && !VIEW && (
           <button onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
             <span className={`flex h-6 items-center rounded-full border-2 px-1.5 ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} /></span>
           </button>
         )}
-        <WearChip trip={trip} day={day} onOpen={onWear} />
+        {!VIEW && <WearChip trip={trip} day={day} onOpen={onWear} />}
       </DayBalanceBar>
-      {canMap && mapOpen && (
+      {canMap && mapOpen && !VIEW && (
         <DayMap
           trip={trip}
           day={day}
@@ -239,7 +279,12 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
 
   return (
     <main className="pt-safe @container flex h-full flex-col">
-      <p className="h-11 shrink-0 truncate pr-[calc(var(--bar-w,16rem)+var(--gutter)+8px)] pl-3 text-[15px] @min-[600px]:pl-5 leading-[44px] font-bold">{trip.name}</p>
+      {/* The trip's name, centred in a display face (Parth, 16 Dec 2026). On a phone it gets its own
+          row under the top bar; wider, it sits in the bar's row. The key to the circles is one tap away. */}
+      <header className="relative shrink-0">
+        <div className="flex h-11 items-center pl-1.5 @min-[600px]:pl-3.5"><PlanKey expanded={style === 'expanded'} /></div>
+        <p className="trip-title pointer-events-none truncate px-4 pb-1 text-center text-[24px] leading-[34px] @min-[600px]:absolute @min-[600px]:inset-x-0 @min-[600px]:top-0 @min-[600px]:mt-0 @min-[600px]:px-[calc(var(--bar-w,16rem)+var(--gutter)+8px)] @min-[600px]:pb-0 @min-[600px]:text-[26px] @min-[600px]:leading-[44px]">{trip.name}</p>
+      </header>
       {wide ? (
         // E2: a date bar indexes every day; the days in view are shaded, the first one ringed.
         <div ref={strip} className="pager flex shrink-0 gap-1 overflow-x-auto px-3 pt-1.5 pb-2 @min-[600px]:px-5">
@@ -267,7 +312,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
           const b = balance[i]
           const hrs = ENUMS.mix.filter((m) => b.minutes[m]).map((m) => `${hours(b.minutes[m])} ${m.toLowerCase()}`).join(', ')
           const on = i === index
-          const p = dayPhoto(trip, d).photo
+          const a = dayArt(trip, d)
           return (
             // E1: the day you're on grows in place to show its title and weather (Parth, 26 Nov 2026).
             <button
@@ -278,8 +323,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
               className={`press relative flex h-[84px] shrink-0 overflow-hidden rounded-card bg-teal text-white transition-[width] duration-[380ms] ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${on ? 'w-[min(260px,calc(100cqw-110px))]' : 'w-[70px]'}`}
               style={{ outline: on ? 'var(--ring-w) solid var(--teal)' : 'none', outlineOffset: 2 }}
             >
-              {p && <img src={p} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
-              <span className={`absolute inset-0 ${on ? 'bg-gradient-to-t from-black/75 to-black/25' : 'bg-black/45'}`} />
+              <DayPicture art={a} align={on ? 'xMidYMid' : 'xMaxYMid'} className="absolute inset-0" />
+              <span className={`absolute inset-0 ${on ? 'bg-gradient-to-r from-black/75 via-black/40 to-black/0' : 'bg-gradient-to-t from-black/60 to-black/10'}`} />
               <TileDate day={d} />
               {on && (
                 <span className="tile-more relative flex min-w-0 flex-1 flex-col justify-end gap-1 py-2 pr-2.5 pl-1 text-left">
@@ -292,10 +337,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         })}
       </div>
       )}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2 @min-[600px]:px-5">
-        <TimelineKey />
-        {style === 'expanded' && <p className="text-[13px] font-semibold text-muted"><MixKey /></p>}
-      </div>
+      <div className="h-1.5 shrink-0" />
       <div className="relative flex min-h-0 flex-1">
       <div
         ref={pager}

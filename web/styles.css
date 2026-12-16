@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/fraunces';
+/* Fraunces' full italic, for the trip's name only: soft and a little wonky, like a hand-lettered poster title. */
+@import '@fontsource-variable/fraunces/full-italic.css';
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/dm-mono/500.css';
 
@@ -422,3 +424,35 @@ ul.shadow-card,
 
 /* The stay line's pieces follow a day column's scroll: from the top of the column to the bottom,
    they move up by however far the column scrolls (--max, measured), or down, to undo it. */
+
+/* Day drawings (DayArt.tsx). Small, slow movements so the Plan feels alive: stars twinkle, water
+   drifts, boats bob, falls run. All of it stops for people who ask for less motion. */
+.day-art { display: block; width: 100%; height: 100%; }
+.day-art [class^='art-'] { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .art-twinkle { animation: art-twinkle 3.2s ease-in-out infinite; }
+  .art-drift { animation: art-drift 9s ease-in-out infinite alternate; }
+  .art-drift-slow { animation: art-drift 14s ease-in-out infinite alternate; }
+  .art-bob { animation: art-bob 3.4s ease-in-out infinite; }
+  .art-bob-slow { animation: art-bob 4.6s ease-in-out infinite; }
+  .art-bounce { animation: art-bounce 2.8s cubic-bezier(.45,0,.55,1) infinite; transform-origin: top; }
+  .art-flow line { animation: art-flow 1.2s linear infinite; }
+  .art-steam { animation: art-steam 4s ease-in-out infinite; }
+}
+@keyframes art-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes art-drift { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
+@keyframes art-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes art-bounce { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.12); } }
+@keyframes art-flow { to { stroke-dashoffset: -20; } }
+@keyframes art-steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-8px); } }
+.day-art .art-bounce { transform-origin: top; }
+
+/* The trip's name on the Plan (Parth, 16 Dec 2026): Fraunces italic at its softest and wonkiest. */
+.trip-title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 72;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}

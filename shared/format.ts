@@ -38,7 +38,7 @@ const AUDIT = ['Updated at', 'Updated by']
 const OPTION = ['Photos', 'Photo credit', 'Pros', 'Cons', 'Review count', 'Reviews']
 
 export const COLUMNS: Record<DataTab, string[]> = {
-  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Photo pinned', 'Lunch', 'Dinner', 'Deleted', ...AUDIT],
+  Days: ['ID', 'Day', 'Date', 'Title', 'Night at', 'Weather note', 'Photo', 'Photo credit', 'Photo pinned', 'Art', 'Lunch', 'Dinner', 'Deleted', ...AUDIT],
   Itinerary: [
     'ID', 'Day', 'Date', 'Start', 'End', 'Slot', 'Time zone', 'Kind', 'Plan', 'Where', 'Maps URL',
     'Status', 'Energy', 'Cost per person', 'Cost total', 'Currency', 'Booking ID', 'Link',

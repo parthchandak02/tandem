@@ -20,6 +20,8 @@ export interface Day extends Audit {
   photoCredit: string
   /** Keep the day's own photo even when its plans change. */
   photoPinned?: boolean
+  /** The day's drawing: a scene name (see shared/dayArt.ts) or an image address. Empty follows the plans. */
+  art?: string
   /** A note when lunch or dinner is included somewhere, like "Included on the canyon trip". */
   lunch: string
   dinner: string
@@ -291,6 +293,7 @@ export function parseTrip(doc: TripDoc): Trip {
       photo: r.Photo ?? '',
       photoCredit: r['Photo credit'] ?? '',
       photoPinned: toBool(r['Photo pinned']),
+      art: r.Art ?? '',
       lunch: r.Lunch ?? '',
       dinner: r.Dinner ?? '',
     })).sort((a, b) => a.day - b.day),
