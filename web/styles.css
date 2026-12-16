@@ -4,6 +4,7 @@
 @import '@fontsource-variable/fraunces/full-italic.css';
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/dm-mono/500.css';
+@import '@fontsource/bebas-neue';
 
 @theme {
   /* Inter for everything you read and tap; Fraunces only for headings, where it gives character. */
@@ -429,6 +430,8 @@ ul.shadow-card,
 
 /* The trip's name (Parth, 16 Dec 2026: centred, with a better title font): Fraunces' soft, wonky
    italic, which suits the hand-drawn day pictures. */
+/* The day's place, printed on its poster like the name on an old travel poster. */
+.poster-label { font-family: 'Bebas Neue', 'Inter Variable', sans-serif; letter-spacing: .08em; line-height: 1; color: #f6ead2; text-shadow: 0 1px 0 rgb(0 0 0 / .25); }
 .trip-title { font-family: var(--font-display); font-style: italic; font-weight: 620; letter-spacing: -.01em; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 96; }
 /* The day drawings are made for paper; in the dark theme they dim a little to sit with the page. */
 .dark .drawing { filter: brightness(.86) saturate(.92); }
