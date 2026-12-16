@@ -51,8 +51,10 @@ photo cards only appear when a row is opened or when choosing between options si
 
 ### A day opens with its drawing
 Every width shows the same thing (Parth, 16 Dec 2026): a date bar on top, then each day starts
-with one header card: the day's drawing, its "4 · TUE" pill and weather on the drawing, then the
-date and area (where) in small caps over a short title (what, 2 to 5 words). Drawings are cartoons
+with one header card: the day's drawing, its "4 · TUE" pill and the day map button on the drawing, then the
+date and area (where) in small caps over a short title (what, 2 to 5 words), then the day's essentials
+as one quiet list (`DayFacts.tsx`): weather, what to wear (one line for both, taps open each person's
+clothes), lunch and dinner, and the hours by kind with their bar. No chips or pop-ups for these. Drawings are cartoons
 in one hand, made by `scripts/drawings.mjs` into `web/drawings/` (one palette, one ink line, one
 paper grain, a little gentle motion); a day names one in its Drawing column, or links its own image
 there, which wins. New drawings join the same generator so the set stays cohesive. Photos stay on
@@ -98,6 +100,8 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - 2026-12-17: The profile sheet had 13 sections and repeated itself (offline map, alerts and phones twice,
   links the tab bar already has). It now has four groups (Ready for no signal, Trip, You, Settings);
   long parts are slim rows that open, and settings sit on one line each with help behind an ⓘ.
+- 2026-12-16: The day's weather, clothes, meals and hours were small icon chips that each opened
+  their own pop-up; Parth asked for a simple, clean list of the essentials inside the card instead.
 - 2026-12-16: Day photos varied in light and subject, so days didn't read as a set; Parth asked for
   one drawing style for every day, a place + short title header, the legend out of the top, and a
   simpler signed-out site.
