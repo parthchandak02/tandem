@@ -1,6 +1,6 @@
-// The day strip and day cards (Parth, 25 Nov 2026): calendar tiles reading "8 · SAT" over the
-// date, a date block beside each day's title, the day you're on lifted with its photo zoomed,
-// and one gold ring when you jump to a day that traces the card's rounded corners exactly.
+// The date bar and day headers (Parth, 25 Nov 2026; drawings 16 Dec 2026): a date bar on top, a
+// header with the day's drawing, "8 · SAT" pill, where and what, the day you're on lifted, and one
+// gold ring when you jump to a day that traces the header's rounded corners exactly.
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
 const browser = await chromium.launch()
@@ -17,26 +17,21 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   await page.waitForTimeout(1200)
 
   const tile = page.getByRole('button', { name: /^Day 2, / }).first()
-  const wide = width >= 600
-  const band = wide ? '2 · MON' : await tile.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().textContent()
-  check(/^2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the tile band reads like "2 · MON" (${band.trim()})`)
   const fits = await tile.evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))
   check(fits, `${width}px: nothing in a tile is cut off`)
 
   await tile.click()
   await page.waitForTimeout(150)
-  if (!wide) {
-    // Phones (E1): the tile you're on grows in place to show its title; the day has no second header.
-    await page.waitForTimeout(600)
-    const grown = await page.getByRole('button', { name: /^Day 2, / }).first().evaluate((el) => ({ w: el.getBoundingClientRect().width, title: el.textContent }))
-    check(grown.w > 180 && /Temples/.test(grown.title), `${width}px: the Day 2 tile grows and shows its title (${Math.round(grown.w)} px)`)
-    check(await page.locator('section[aria-label="Day 2"] [data-day-card]').count() === 0, `${width}px: no second header repeats the photo and date`)
-    const pill = await page.getByRole('button', { name: /^Day 2, / }).first().locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
-    check(parseFloat(pill) >= 9, `${width}px: the day band is a rounded pill (${pill})`)
-    await page.screenshot({ path: `local/shots/daystrip-${width}-${scheme}.png` })
-    await ctx.close()
-    continue
-  }
+  // Every width (Parth, 16 Dec 2026): a date bar on top, and each day opens with its own header:
+  // a drawing, the "2 · MON" pill, then the date and area over a short title.
+  const head = page.locator('section[aria-label="Day 2"] [data-day-card]')
+  const band = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().textContent()
+  check(/^2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the day pill reads like "2 · MON" (${band.trim()})`)
+  const pill = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+  check(parseFloat(pill) >= 9, `${width}px: the day band is a rounded pill (${pill})`)
+  const pic = await head.locator('img').first().evaluate((img) => ({ src: img.getAttribute('src'), ok: img.complete && img.naturalWidth > 0 }))
+  check(/svg/.test(pic.src) && pic.ok, `${width}px: the header shows the day's drawing (${pic.src.slice(0, 40)})`)
+  check(/Kyoto/.test(await head.textContent()) && /Temples/.test(await head.locator('h1').textContent()), `${width}px: the header says where (Kyoto) and what (Temples and tofu)`)
   const ring = await page.evaluate(() => {
     const pulse = document.querySelector('.day-pulse')
     if (!pulse) return null

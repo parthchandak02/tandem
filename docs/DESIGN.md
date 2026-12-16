@@ -49,10 +49,21 @@ title, one muted line of facts (deadline tag, date, price, code), and a chevron.
 opens its full card underneath; an **Expand all / Collapse all** button sits at the top. Big
 photo cards only appear when a row is opened or when choosing between options side by side.
 
-### A day is shown once
-On a phone the strip tile you're on grows to carry the day's photo, date, title and weather;
-the day itself has no second header. On a wide screen each column's header is that grown tile,
-and a date bar above indexes every day. Photos come from the day's main plan (`shared/dayPhoto.ts`).
+### A day opens with its drawing
+Every width shows the same thing (Parth, 16 Dec 2026): a date bar on top, then each day starts
+with one header card: the day's drawing, its "4 · TUE" pill and weather on the drawing, then the
+date and area (where) in small caps over a short title (what, 2 to 5 words). Drawings are cartoons
+in one hand, made by `scripts/drawings.mjs` into `web/drawings/` (one palette, one ink line, one
+paper grain, a little gentle motion); a day names one in its Drawing column, or links its own image
+there, which wins. New drawings join the same generator so the set stays cohesive. Photos stay on
+places and options, not on day headers. The trip's name sits centred above in Fraunces' soft
+italic (`.trip-title`), with its dates and days to go; the key to the circles sits behind the i at
+the end of the date bar.
+
+### Signed out is simple
+Without the password the site shows only Trip and Plan, plans open nothing, and search, the day
+map, clothes, wallet and directions are hidden (`data-edit` for changes, `data-full` for full-app
+only parts, `data-open` for rows that open details).
 
 ### One stay, one gold thread
 Nights at the same stay are joined on wide screens by one hand-drawn gold stroke (`--sun`): a flowing
@@ -81,6 +92,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-16: Day photos varied in light and subject, so days didn't read as a set; Parth asked for
+  one drawing style for every day, a place + short title header, the legend out of the top, and a
+  simpler signed-out site.
 - 2026-11-26: To book used big photo cards for every booking and its own "Booked" badge; it now
   uses slim rows with the Plan's status circle and Expand all. Parth: "right now we aren't
   following consistency everywhere".

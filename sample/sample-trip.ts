@@ -23,11 +23,11 @@ export const sampleRaw = (): RawValues => ({
     ['Planned food', '40000'],
   ],
   Days: table('Days', [
-    { ID: 'dy-0000', Day: 'Day 0', Date: '2027-04-10', Title: 'Fly out', 'Night at': 'Transit', ...by },
-    { ID: 'dy-0001', Day: 'Day 1', Date: '2027-04-11', Title: 'Arrive in Kyoto', 'Night at': 'st-0001', 'Weather note': '18° / 9°', ...by },
-    { ID: 'dy-0002', Day: 'Day 2', Date: '2027-04-12', Title: 'Temples and tofu', 'Night at': 'st-0001', ...by },
-    { ID: 'dy-0003', Day: 'Day 3', Date: '2027-04-13', Title: 'Hakone hot springs', 'Night at': 'st-0002', ...by },
-    { ID: 'dy-0004', Day: 'Day 4', Date: '2027-04-14', Title: 'Home', ...by },
+    { ID: 'dy-0000', Day: 'Day 0', Date: '2027-04-10', Area: 'In the air', Title: 'Fly out', Drawing: 'plane', 'Night at': 'Transit', ...by },
+    { ID: 'dy-0001', Day: 'Day 1', Date: '2027-04-11', Area: 'Kyoto', Title: 'Arrive in Kyoto', Drawing: 'trail', 'Night at': 'st-0001', 'Weather note': '18° / 9°', ...by },
+    { ID: 'dy-0002', Day: 'Day 2', Date: '2027-04-12', Area: 'Kyoto', Title: 'Temples and tofu', Drawing: 'aoraki', 'Night at': 'st-0001', ...by },
+    { ID: 'dy-0003', Day: 'Day 3', Date: '2027-04-13', Area: 'Hakone', Title: 'Hakone hot springs', Drawing: 'hot-pools', 'Night at': 'st-0002', ...by },
+    { ID: 'dy-0004', Day: 'Day 4', Date: '2027-04-14', Area: 'Tokyo', Title: 'Home', Drawing: 'home', ...by },
   ]),
   Itinerary: table('Itinerary', [
     { ID: 'it-0001', Day: 'Day 0', Date: '2027-04-10', Start: '22:30', Kind: 'Flight', Plan: 'Fly ZZ101 Seattle to Osaka', Where: 'SEA to KIX', Status: 'To book', 'Cost total': '200000', 'Cost per person': '100000', Currency: 'JPY', 'Booking ID': 'bk-0001', 'Time zone': 'America/Los_Angeles', ...by },

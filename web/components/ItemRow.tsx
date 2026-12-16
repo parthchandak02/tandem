@@ -107,7 +107,7 @@ export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed, scale
   const mix = mixOf(item)
   const body = (
     <>
-      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className={`flex w-[4.375rem] shrink-0 flex-col items-end py-2 pr-1 pl-1 text-right ${scale ? 'justify-start pt-3' : 'justify-center'}`}>
+      <button data-open onClick={onOpen} tabIndex={-1} aria-hidden="true" className={`flex w-[4.375rem] shrink-0 flex-col items-end py-2 pr-1 pl-1 text-right ${scale ? 'justify-start pt-3' : 'justify-center'}`}>
         <When item={item} zone={zone} />
       </button>
       <div className={`timeline-node relative flex w-12 shrink-0 justify-center ${scale ? 'items-start pt-2' : 'items-center'}`}>
@@ -115,7 +115,7 @@ export function ItemRow({ trip, item, zone, onOpen, onTick, handle, fixed, scale
         {scale && scale.height > MIN_ROW && <span aria-hidden="true" className="absolute top-8 bottom-2 left-1/2 w-2 -translate-x-1/2 rounded-full opacity-55" style={{ background: mix ? MIX_COLOR[mix] : 'var(--line)' }} />}
         <Node trip={trip} item={item} onTick={onTick} />
       </div>
-      <button onClick={onOpen} className={`press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left ${scale ? 'self-start pt-2.5' : ''}`}>
+      <button data-open onClick={onOpen} tabIndex={VIEW ? -1 : undefined} className={`press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left ${scale ? 'self-start pt-2.5' : ''}`}>
         <span className={`block text-[16px] leading-snug font-semibold ${quiet ? 'text-muted' : ''}`}>{item.plan}</span>
         {item.rating ? <span className="flex items-center gap-1.5"><Stars value={item.rating} />{item.review && <span className="truncate text-[13px] text-muted">{item.review}</span>}</span> : item.where && <span className="block truncate text-[13px] font-medium text-muted">{item.where}</span>}
       </button>
@@ -208,11 +208,11 @@ export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day
     <li data-fixed="true" data-night={total > 1 ? stay.id : undefined} data-night-at={total > 1 ? at : undefined} className={`timeline-row relative flex items-stretch ${total > 1 ? 'bg-quiet/[0.08]' : ''}`}>
       {stubs && nth > 1 && <span aria-hidden="true" className={`${stub} right-full`} />}
       {stubs && nth < total && <span aria-hidden="true" className={`${stub} left-full`} />}
-      <button onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
+      <button data-open onClick={onOpen} tabIndex={-1} aria-hidden="true" className="flex w-[4.375rem] shrink-0 items-center justify-end pr-1 pl-1 text-[12px] font-semibold text-muted">Night</button>
       <div className="timeline-node relative flex w-12 shrink-0 items-center justify-center">
         <StateCircle state={booked ? 'booked' : 'todo'} icon="moon" />
       </div>
-      <button onClick={onOpen} aria-label={`Night ${nth} of ${total} at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
+      <button data-open onClick={onOpen} tabIndex={VIEW ? -1 : undefined} aria-label={`Night ${nth} of ${total} at ${stay.place}, ${booked ? 'booked' : 'to book'}`} className="press min-h-[52px] min-w-0 flex-1 py-2 pr-2 text-left">
         <span className="block text-[16px] leading-snug font-semibold">{stay.place}</span>
         <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
           <span className="truncate">{sub}</span>

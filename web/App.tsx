@@ -46,12 +46,16 @@ const TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Money', 'Today', 'Wallet']
 // the map with one day's sheet. Its hash stays #Map so old links and reminders still open it.
 const MAIN_TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Wallet', 'Money']
 const ICONS: Record<string, string> = { Map: 'map', Plan: 'plan', Lists: 'todo', Money: 'money', Today: 'today', Wallet: 'wallet', Wear: 'shirt' }
+/** Signed out, the site is the plan and the map only: no to-dos, wallet, money or clothes (Parth, 16 Dec 2026). */
+const GUEST_TABS = ['Map', 'Plan']
 const LABELS: Record<string, string> = { Map: 'Trip', Lists: 'To do' }
 const TOAST_MS = 5000
 const tabFromHash = (fallback = 'Map') => {
   const tab = location.hash.slice(1).split('/')[0]
   // Today now lives in the Trip tab's day sheet, so old links and reminders open it.
   if (tab === 'Today') return 'Map'
+  // A guest who follows an old link to a private tab lands on the plan.
+  if (VIEW && TABS.includes(tab) && !GUEST_TABS.includes(tab)) return 'Plan'
   return TABS.includes(tab) ? tab : fallback
 }
 const segmentFromHash = (): Segment => {
@@ -104,7 +108,7 @@ function StatusBar({ queued, onSearch, alerts, onAlerts }: { queued: number; onS
           <Icon name="bell" size={18} />
           {alerts > 0 && <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[10px] font-extrabold text-white">{alerts > 9 ? '9+' : alerts}</span>}
         </button>
-        <button onClick={onSearch} aria-label="Search" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
+        <button data-full onClick={onSearch} aria-label="Search" className="press tap-44 glass-crisp shadow-card flex size-(--bar-control) items-center justify-center rounded-full text-ink"><Icon name="search" size={18} /></button>
       </div>
     </div>
   )
@@ -499,7 +503,7 @@ export function App() {
       {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
-      {openItem && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} />}
+      {openItem && !VIEW && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} />}
       {tab !== 'Map' && tab !== 'Wear' && (
         <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
       )}
@@ -545,7 +549,7 @@ export function App() {
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}
       {<nav aria-label="Main" className="glass pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-line md:static md:order-first md:flex md:w-[72px] md:shrink-0 md:flex-col md:border-t-0 md:border-r">
         <ul className="flex md:h-full md:w-full md:flex-col md:pt-2">
-          {MAIN_TABS.map((t) => (
+          {(VIEW ? GUEST_TABS : MAIN_TABS).map((t) => (
             <li key={t} className="flex-1 md:flex-none">
               <a
                 href={`#${t}`}
