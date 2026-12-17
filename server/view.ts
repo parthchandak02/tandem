@@ -113,6 +113,12 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
   for (const file of ['favicon.ico', 'favicon-32.png', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
     app.get(`/${file}`, serveStatic({ path: path.join(distDir, file) }))
   }
+  // A phone with the app installed updates it while signed out too: the gate sends it the app's
+  // own /sw.js, which loads push-sw.js and saves the manifest. Here they were missing, so every
+  // update failed and the phone kept its old copy (Parth, 17 Dec 2026). Neither holds trip data.
+  for (const file of ['push-sw.js', 'manifest.webmanifest']) {
+    app.get(`/${file}`, serveStatic({ path: path.join(distDir, file) }))
+  }
 
   // A phone that once had the full app installed keeps its offline copy, and the browser keeps
   // asking for /sw.js to update it. A 404 here left that old copy in charge forever (Parth, 17 Dec
