@@ -44,11 +44,21 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
   }
 }
 
+// pickTrip and listTrips both run as the app opens, so they share one request for the list.
+let tripList: Promise<TripChoice[] | null> | null = null
+function fetchTrips() {
+  if (!tripList) {
+    const list = call('/api/trips').then((res) => (res?.ok ? (res.json() as Promise<TripChoice[]>) : null))
+    tripList = list
+    // Later calls, like switching trips in Profile, ask again.
+    void list.catch(() => null).then(() => setTimeout(() => { if (tripList === list) tripList = null }, 2000))
+  }
+  return tripList
+}
+
 export async function pickTrip(): Promise<string | null> {
-  const saved = await getPref('trip')
-  const res = await call('/api/trips')
-  if (!res?.ok) return saved // Offline or locked: keep using the copy on this phone.
-  const trips = (await res.json()) as { id: string }[]
+  const [saved, trips] = await Promise.all([getPref('trip'), fetchTrips()])
+  if (!trips) return saved // Offline or locked: keep using the copy on this phone.
   const id = trips.find((t) => t.id === saved)?.id ?? trips[0]?.id ?? null
   if (id) await setPref('trip', id)
   return id
@@ -63,9 +73,8 @@ export interface TripChoice {
 
 /** Every trip on the server, kept so the picker still works with no signal. */
 export async function listTrips(): Promise<TripChoice[]> {
-  const res = await call('/api/trips')
-  if (res?.ok) {
-    const trips = (await res.json()) as TripChoice[]
+  const trips = await fetchTrips()
+  if (trips) {
     await setPref('trips', JSON.stringify(trips))
     return trips
   }

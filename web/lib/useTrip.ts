@@ -36,8 +36,15 @@ export function useNow(): number {
   const [now, setNow] = useState(() => (pinned ? Date.parse(pinned) : Date.now()))
   useEffect(() => {
     if (pinned) return
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
+    // Each tick draws the whole app again, so it ticks once a minute and not while the app is
+    // in the background, then catches up as soon as it's back on screen.
+    const tick = () => { if (!document.hidden) setNow(Date.now()) }
+    const t = setInterval(tick, 60_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', tick)
+    }
   }, [pinned])
   return now
 }

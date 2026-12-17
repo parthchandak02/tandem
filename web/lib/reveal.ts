@@ -1,6 +1,7 @@
 // Scrolls a row into view once its screen has drawn it, and flashes it so the eye lands on it.
 // Rows mark themselves with data-row="<row id>".
-const TRIES = 60
+// About four seconds, so a screen that loads its code the first time it opens still gets there.
+const TRIES = 240
 /** Lists fold their rows; this asks the list holding a row to open it first. */
 export const REVEAL_EVENT = 'tandem:reveal'
 const FLASH_MS = 2200
