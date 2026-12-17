@@ -15,7 +15,10 @@ import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance } from '../../shared/balance'
-import { dayDrawing } from '../lib/drawings'
+import { dayDrawing, dayDrawingStill } from '../lib/drawings'
+
+/** Asked for less motion: every drawing stays still. */
+const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 import { VIEW } from '../lib/view'
 
 
@@ -62,18 +65,22 @@ const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | nu
  * then where it is and what you do, so a glance says what the day is about. */
 const DayHeader = memo(function DayHeader({ day, active, pulse }: { day: Day; active: boolean; pulse: number }) {
   const parts = dateParts(day.date)
+  // The date shows once, in the pill; the area and title sit on the drawing, so nothing repeats
+  // (Parth, 17 Dec 2026). Only the day in view moves: the still copy sits under it.
+  const when = [day.day, `${parts.weekday} ${parts.date} ${parts.month}`.toUpperCase()].filter((x) => x !== '').join(' · ')
   return (
     <header data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
-      <div className="relative h-[clamp(112px,34cqw,150px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(104px,13cqw,140px)]">
-        <img src={dayDrawing(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />
-        <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{[day.day, parts.weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
-        {day.area && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-linear-to-t from-[#1f3a4d]/85 via-[#1f3a4d]/45 to-transparent" />}
-        {day.area && <span className="poster-label absolute bottom-1.5 left-3 right-3 truncate text-[clamp(22px,6.4cqw,30px)] uppercase @min-[600px]:text-[clamp(20px,2.4cqw,28px)]">{day.area}</span>}
+      <div className="relative h-[clamp(132px,40cqw,176px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(120px,15cqw,160px)]">
+        <img src={dayDrawingStill(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />
+        {active && !STILL && <img src={dayDrawing(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />}
+        <span aria-hidden className="drawing-dim absolute inset-0" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[70%] bg-linear-to-t from-[#1f3a4d]/90 via-[#1f3a4d]/50 to-transparent" />
+        <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{when}</span>
         <span className="absolute top-2 right-2"><span className="glass-crisp block rounded-full px-2 text-[12px] leading-[22px] font-semibold whitespace-nowrap text-ink empty:hidden"><DayWeather date={day.date} note={day.weather} /></span></span>
-      </div>
-      <div className="px-3 pt-2 pb-2.5">
-        <p className="truncate text-[12px] font-bold tracking-wide text-muted uppercase">{parts.date} {parts.month}</p>
-        <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold">{day.title}</h1>
+        <div className="absolute inset-x-3 bottom-2 text-[#fbf3e4]">
+          {day.area && <p className="poster-label truncate text-[clamp(15px,4.4cqw,19px)] uppercase @min-[600px]:text-[clamp(14px,1.7cqw,18px)]">{day.area}</p>}
+          <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold [text-shadow:0_1px_3px_rgb(0_0_0/.45)]">{day.title}</h1>
+        </div>
       </div>
       {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
     </header>

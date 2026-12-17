@@ -23,11 +23,11 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   await tile.click()
   await page.waitForTimeout(150)
   // Every width (Parth, 16 Dec 2026): a date bar on top, and each day opens with its own header:
-  // a drawing, the "2 · MON" pill, then the date and area over a short title.
+  // a drawing, the "2 · MON 12 APR" pill (the only date), then the area over a short title.
   const head = page.locator('section[aria-label="Day 2"] [data-day-card]')
-  const band = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().textContent()
-  check(/^2 · [A-Z]{3}$/.test(band.trim()), `${width}px: the day pill reads like "2 · MON" (${band.trim()})`)
-  const pill = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3}$/ }).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+  const band = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3} \d+ [A-Z]{3}$/ }).first().textContent()
+  check(/^2 · [A-Z]{3} \d+ [A-Z]{3}$/.test(band.trim()), `${width}px: the day pill reads like "2 · MON 12 APR" (${band.trim()})`)
+  const pill = await head.locator('span').filter({ hasText: /^\d+ · [A-Z]{3} \d+ [A-Z]{3}$/ }).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
   check(parseFloat(pill) >= 9, `${width}px: the day band is a rounded pill (${pill})`)
   const pic = await head.locator('img').first().evaluate((img) => ({ src: img.getAttribute('src'), ok: img.complete && img.naturalWidth > 0 }))
   check(/svg/.test(pic.src) && pic.ok, `${width}px: the header shows the day's drawing (${pic.src.slice(0, 40)})`)
