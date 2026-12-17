@@ -13,7 +13,7 @@ import { isDark } from '../lib/theme'
 import { Choice, dayOptions } from '../components/Choice'
 import { ItemSheet } from '../components/ItemSheet'
 import { TripBody, TripHeader, tripStartDay, type TripSheetActions } from '../components/TripSheet'
-import { MAP_DAY_EVENT } from '../components/DayMap'
+import { askedMapDay, MAP_DAY_EVENT } from '../components/DayMap'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
@@ -260,7 +260,7 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
   const today = todayView(trip, now).day?.day ?? null
   // The Trip tab shows one day: today on the trip, otherwise the day you last looked at here
   // (kept on this phone), otherwise where the trip starts. Parth, 25 Nov 2026.
-  const [tripDay, setTripDayState] = useState(() => today ?? (trip.days.some((d) => d.day === lastTripDay()) ? lastTripDay()! : tripStartDay(trip, now)))
+  const [tripDay, setTripDayState] = useState(() => askedMapDay.day ?? today ?? (trip.days.some((d) => d.day === lastTripDay()) ? lastTripDay()! : tripStartDay(trip, now)))
   const setTripDay = (day: number) => {
     setTripDayState(day)
     setLastTripDay(day)
