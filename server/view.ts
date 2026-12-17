@@ -26,6 +26,14 @@ export interface ViewOptions {
 /** Photos that are fine to show anyone: day pictures and option galleries, never uploads. */
 const PUBLIC_PHOTOS = /^\/photos\/(?!looks\/)[\w-]+\/[\w.-]+\.(jpe?g|png|webp|avif)$/i
 const NOINDEX = 'noindex, nofollow, noarchive'
+/** Replaces an old offline app with nothing: clear its files, unregister, reload open pages. */
+export const STEP_ASIDE = `self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const key of await caches.keys()) await caches.delete(key)
+  await self.registration.unregister()
+  for (const page of await self.clients.matchAll({ type: 'window' })) page.navigate(page.url)
+})()))
+`
 
 export function createView({ store, lines, weather, dataDir, distDir = 'dist', logosDir }: ViewOptions) {
   const app = new Hono()
@@ -105,6 +113,13 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
   for (const file of ['favicon.ico', 'favicon-32.png', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
     app.get(`/${file}`, serveStatic({ path: path.join(distDir, file) }))
   }
+
+  // A phone that once had the full app installed keeps its offline copy, and the browser keeps
+  // asking for /sw.js to update it. A 404 here left that old copy in charge forever (Parth, 17 Dec
+  // 2026: his phone kept the old site after a deploy). So the view-only copy answers with a worker
+  // that clears the old offline files, removes itself and reloads open pages onto the live site.
+  // Saved edits in the app's database are left alone; signing in installs the full app again.
+  app.get('/sw.js', (c) => c.body(STEP_ASIDE, 200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }))
 
   // The page itself: the normal app, marked so it opens view-only.
   const page = (c: Context) => {

@@ -234,4 +234,16 @@ describe('view-only server', () => {
     expect((await app.request('/view', { method: 'POST' })).status).toBe(405)
     expect((await app.request('/nope')).status).toBe(404)
   })
+
+  it('answers an old offline app with a worker that clears it and steps aside', async () => {
+    const res = await app.request('/sw.js')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('javascript')
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const js = await res.text()
+    expect(js).toContain('skipWaiting')
+    expect(js).toContain('caches.delete')
+    expect(js).toContain('unregister')
+    expect(() => new Function(js)).not.toThrow()
+  })
 })
