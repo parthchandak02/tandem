@@ -15,8 +15,9 @@ export function useUpdate(): (() => void) | null {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    // The view-only copy runs without the offline app, so there is nothing to update.
-    if (VIEW || !('serviceWorker' in navigator) || import.meta.env.DEV) return
+    // The view-only copy runs without the offline app, unless this phone installed it earlier
+    // (signed in, then signed out): that copy still needs updating, or it shows an old site.
+    if (!('serviceWorker' in navigator) || import.meta.env.DEV || (VIEW && !navigator.serviceWorker.controller)) return
     const opened = Date.now()
     let touched = false
     const touch = () => { touched = true }
