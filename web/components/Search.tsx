@@ -79,6 +79,16 @@ function Row({ hit, query, active, onPick }: { hit: Hit; query: string; active: 
   )
 }
 
+/** A quiet, centred message with its icon, for an empty or fruitless search. */
+function Empty({ icon, children }: { icon: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-muted">
+      <span className="flex size-11 items-center justify-center rounded-full border-2 border-line"><Icon name={icon} size={18} /></span>
+      <p className="max-w-sm text-sm font-medium text-balance">{children}</p>
+    </div>
+  )
+}
+
 /** Full screen on a phone. On a wide screen it floats over the app, and the keyboard drives it. */
 export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hit) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
@@ -123,62 +133,73 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
     e.preventDefault()
   }
 
-  const frame = 'fixed inset-0 z-40 flex flex-col bg-paper md:items-center md:bg-black/35 md:pt-[12vh] md:backdrop-blur-sm'
-  const panel = 'pt-safe flex min-h-0 w-full flex-1 flex-col md:pt-0 md:max-h-[70vh] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-card md:bg-paper md:shadow-2xl'
+  // A phone gets the whole screen, so the keyboard and results have room. A wide screen gets the
+  // same panel as every other sheet (scrim, corners, padding), held near the top so it grows down
+  // as results arrive instead of jumping around the middle.
+  const pad = 'px-(--gutter) md:px-5'
+  const kbd = 'rounded-md border border-line bg-card px-1.5 py-0.5 font-bold text-ink'
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Search" className={`enter ${frame}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={panel} onKeyDown={onKey}>
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-(--gutter) py-3">
-          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border-2 border-line bg-card px-3 focus-within:border-teal">
+    <div role="dialog" aria-modal="true" aria-label="Search" className="scrim fixed inset-0 z-40 flex flex-col bg-paper md:items-center md:bg-black/50 md:px-6 md:pt-[10vh]" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="enter pt-safe flex min-h-0 w-full flex-1 flex-col md:max-h-[min(78dvh,720px)] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-sheet md:border md:border-line md:bg-paper md:pt-0 md:shadow-2xl" onKeyDown={onKey}>
+        <div className={`flex shrink-0 items-center gap-2 pt-3 pb-2 md:pt-4 ${pad}`}>
+          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border-2 border-line bg-card px-3.5 focus-within:border-teal">
             <span className="text-muted"><Icon name="search" size={18} /></span>
             <input
               autoFocus value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search this trip" placeholder="Search this trip"
               autoComplete="off" enterKeyHint="search" role="combobox" aria-expanded={order.length > 0} aria-controls="search-results"
               aria-activedescendant={order[at] ? `hit-${order[at].key}` : undefined}
-              className="min-w-0 flex-1 bg-transparent font-medium text-ink outline-none"
+              className="min-w-0 flex-1 bg-transparent font-medium text-ink outline-none placeholder:text-muted"
             />
-            {query && <button onClick={() => setQuery('')} aria-label="Clear" className="press -mr-1 flex size-9 items-center justify-center text-muted"><Icon name="close" size={16} /></button>}
+            {query && <button onClick={() => setQuery('')} aria-label="Clear" className="press -mr-2 flex size-10 items-center justify-center rounded-full text-muted"><Icon name="close" size={16} /></button>}
           </label>
-          <button onClick={onClose} aria-label="Close" className="press flex size-12 shrink-0 items-center justify-center"><Icon name="close" size={22} /></button>
+          <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 shrink-0 items-center justify-center"><Icon name="close" size={20} /></button>
         </div>
         {groups.length > 1 && (
-          <div role="radiogroup" aria-label="Show" className="pager mx-auto flex w-full max-w-2xl shrink-0 gap-2 overflow-x-auto px-(--gutter) pb-2">
+          <div role="radiogroup" aria-label="Show" className={`pager flex shrink-0 gap-1.5 overflow-x-auto py-1.5 ${pad}`}>
             {[null, ...groups].map((g) => (
-              <button key={g ?? 'all'} role="radio" aria-checked={only === g} onClick={() => setOnly(g)} className={`press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-bold ${only === g ? 'bg-teal text-on-teal' : 'bg-card text-muted'}`}>
+              <button key={g ?? 'all'} role="radio" aria-checked={only === g} onClick={() => setOnly(g)} className={`press tap-44 flex h-9 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 text-[13px] font-bold ${only === g ? 'border-teal bg-teal text-on-teal' : 'border-line bg-card text-muted'}`}>
                 {g && <Icon name={GROUP_ICON[g] ?? 'flag'} size={14} />}{g ?? 'All'}
                 <span className="opacity-70">{g ? all.filter((h) => h.group === g).length : all.length}</span>
               </button>
             ))}
           </div>
         )}
-        <div ref={list} id="search-results" className="scroller pb-safe mx-auto min-h-0 w-full max-w-2xl flex-1 px-(--gutter) pb-6">
-          {query.trim() && !all.length && <p className="px-2 pt-6 text-center font-medium text-muted">Nothing found for "{query.trim()}"</p>}
-          {!query.trim() && (recent.length ? (
-            <section aria-label="Recent" className="pt-2">
-              <h2 className="font-hand mb-1 flex items-center justify-between px-1 text-teal">Recent<button onClick={() => { clearSearches(); setRecent([]) }} className="press min-h-11 px-1 font-sans text-sm font-bold text-muted">Clear</button></h2>
-              <div className="flex flex-wrap gap-2">
-                {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press flex min-h-11 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold"><Icon name="undo" size={14} />{r}</button>)}
-              </div>
-            </section>
-          ) : <p className="px-2 pt-6 text-center font-medium text-muted">Plans, stays, bookings, codes, notes, or a new place</p>)}
-          {shown.map(({ group, hits, more }) => (
-            <section key={group} aria-label={group} className="mb-4">
-              {!only && <h2 className="font-hand mb-1 flex items-center gap-1.5 px-1 text-teal">{group}</h2>}
-              <ul className="shadow-card overflow-hidden rounded-card bg-card">
-                {hits.map((h) => (
-                  <li key={h.key} id={`hit-${h.key}`} className="border-b-2 border-dashed border-line last:border-b-0">
-                    <Row hit={h} query={query} active={order[at] === h} onPick={() => pick(h)} />
-                  </li>
-                ))}
-                {more > 0 && (
-                  <li><button onClick={() => setOpen([...open, group])} className="press flex min-h-12 w-full items-center justify-center gap-1 text-sm font-bold text-teal">All {more + hits.length}<Icon name="chevron" size={16} /></button></li>
-                )}
-              </ul>
-            </section>
-          ))}
-          {order.length > 0 && <p className="hidden pt-1 text-center text-xs font-semibold text-muted md:block">↑ ↓ to move, Enter to open, Esc to close</p>}
+        <div ref={list} id="search-results" className={`scroller pb-safe min-h-0 flex-1 md:flex-auto ${order.length ? 'border-t border-line' : ''} ${pad}`}>
+          <div className="pt-3 pb-5">
+            {query.trim() && !all.length && <Empty icon="search">Nothing for "{query.trim()}"</Empty>}
+            {!query.trim() && (recent.length ? (
+              <section aria-label="Recent">
+                <h2 className="mb-1.5 flex items-center justify-between px-1 text-sm font-bold text-muted">Recent<button onClick={() => { clearSearches(); setRecent([]) }} className="press -mr-1 min-h-11 px-1 text-sm font-bold text-teal">Clear</button></h2>
+                <div className="flex flex-wrap gap-2">
+                  {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press tap-44 flex h-9 items-center gap-1.5 rounded-full border-2 border-line bg-card px-3 text-[13px] font-bold"><Icon name="undo" size={14} />{r}</button>)}
+                </div>
+              </section>
+            ) : <Empty icon="search">Plans, stays, bookings, codes, notes or a new place</Empty>)}
+            {shown.map(({ group, hits, more }) => (
+              <section key={group} aria-label={group} className="mb-4 last:mb-0">
+                {!only && <h2 className="mb-1.5 flex items-center gap-1.5 px-1 text-sm font-bold text-muted"><Icon name={GROUP_ICON[group] ?? 'flag'} size={14} />{group}</h2>}
+                <ul className="shadow-card overflow-hidden rounded-card bg-card">
+                  {hits.map((h) => (
+                    <li key={h.key} id={`hit-${h.key}`} className="border-b-2 border-dashed border-line last:border-b-0">
+                      <Row hit={h} query={query} active={order[at] === h} onPick={() => pick(h)} />
+                    </li>
+                  ))}
+                  {more > 0 && (
+                    <li><button onClick={() => setOpen([...open, group])} className="press flex min-h-11 w-full items-center justify-center gap-1 text-sm font-bold text-teal">All {more + hits.length}<Icon name="chevron" size={16} /></button></li>
+                  )}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
+        {order.length > 0 && (
+          <div aria-hidden="true" className="hidden shrink-0 items-center justify-center gap-4 border-t border-line px-5 py-2.5 text-xs font-semibold text-muted md:flex">
+            <span><kbd className={kbd}>↑</kbd> <kbd className={kbd}>↓</kbd> move</span>
+            <span><kbd className={kbd}>Enter</kbd> open</span>
+            <span><kbd className={kbd}>Esc</kbd> close</span>
+          </div>
+        )}
       </div>
     </div>
   )

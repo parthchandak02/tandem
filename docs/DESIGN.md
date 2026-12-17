@@ -92,6 +92,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-17: Search floated in its own blurred frame with no room below, so its hint was cut off. It now
+  uses the sheet's scrim, corners and padding, sits near the top on a wide screen and grows with its
+  results, and shows its keys in a footer. `e2e/search-looks.mjs` takes its screenshots.
 - 2026-12-17: The profile sheet had 13 sections and repeated itself (offline map, alerts and phones twice,
   links the tab bar already has). It now has four groups (Ready for no signal, Trip, You, Settings);
   long parts are slim rows that open, and settings sit on one line each with help behind an ⓘ.
