@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { overlay } from '../../shared/changes'
 import { parseTrip, type Trip } from '../../shared/trip'
 import { db, type StoredDoc } from './db'
@@ -8,7 +8,19 @@ import { netState, onNetState, type NetState } from './sync'
 export function useTrip(tripId: string | null): { trip: Trip | null; doc: StoredDoc | null; queued: number } {
   const doc = useLiveQuery(() => (tripId ? db.docs.get(tripId) : undefined), [tripId])
   const outbox = useLiveQuery(() => db.outbox.orderBy('at').toArray(), [])
-  const trip = useMemo(() => (doc ? parseTrip(overlay(doc, outbox ?? [])) : null), [doc, outbox])
+  // A sync that finds nothing new still saves the doc with a new fetch time, once a minute, and an
+  // edit passes through the outbox and back from the server as the same content. The trip only
+  // changes when what it says does, so the screens don't all draw again for nothing.
+  const last = useRef<{ key: string; trip: Trip } | null>(null)
+  const trip = useMemo(() => {
+    if (!doc) return null
+    const merged = overlay(doc, outbox ?? [])
+    const key = JSON.stringify({ ...merged, fetchedAt: '', version: '' })
+    if (last.current?.key === key) return last.current.trip
+    const next = parseTrip(merged)
+    last.current = { key, trip: next }
+    return next
+  }, [doc, outbox])
   return { trip, doc: doc ?? null, queued: outbox?.length ?? 0 }
 }
 

@@ -1,6 +1,6 @@
 import { SIGN_IN, VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
 import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
@@ -151,6 +151,50 @@ function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => 
   )
 }
 
+/** A tab out of sight keeps what it last drew and skips updates until it shows again, so an edit
+ * or the clock only draws the screen you are looking at. It still keeps its place and state. */
+const Kept = memo(function Kept({ children }: { visible: boolean; children: ReactNode }) {
+  return <>{children}</>
+}, (before, after) => !before.visible && !after.visible)
+
+/** The round add button. It keeps its own hidden or shown state, so hiding it while you scroll
+ * draws only the button, not the whole app. */
+function AddButton({ tab, show, onAdd }: { tab: string; show: boolean; onAdd: () => void }) {
+  const [fabAway, setFabAway] = useState(false)
+  // The add button hides while you scroll down any list and returns when you scroll back up, so it
+  // never sits on top of what you're reading. Scroll events don't bubble, so this listens early.
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>()
+    const onScroll = (e: Event) => {
+      const el = e.target as HTMLElement
+      if (!el || typeof el.scrollTop !== 'number') return
+      const prev = last.get(el) ?? 0
+      const top = el.scrollTop
+      if (Math.abs(top - prev) < 8) return
+      last.set(el, top)
+      setFabAway(top > prev && top > 40)
+    }
+    document.addEventListener('scroll', onScroll, true)
+    return () => document.removeEventListener('scroll', onScroll, true)
+  }, [])
+  useEffect(() => setFabAway(false), [tab])
+  // It also steps aside while someone types, so it never sits on a form's own buttons.
+  useEffect(() => {
+    const typing = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) setFabAway(e.type === 'focusin')
+    }
+    document.addEventListener('focusin', typing)
+    document.addEventListener('focusout', typing)
+    return () => {
+      document.removeEventListener('focusin', typing)
+      document.removeEventListener('focusout', typing)
+    }
+  }, [])
+  if (!show) return null
+  return <button data-edit onClick={onAdd} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
+}
+
 export function App() {
   const [focus, setFocus] = useState<string | null>(null)
   const update = useUpdate()
@@ -179,7 +223,6 @@ export function App() {
   const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
   const [intro, setIntro] = useState(false)
   const [unit, setUnit] = useState(tempUnit)
-  const [fabAway, setFabAway] = useState(false)
   const { weather, loading: weatherLoading } = useWeather(tripId ?? '')
   const [people, savePerson] = usePeople()
 
@@ -222,36 +265,6 @@ export function App() {
     if (todayView(trip, now).day) setTab('Map')
   }, [trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The add button hides while you scroll down any list and returns when you scroll back up, so it
-  // never sits on top of what you're reading. Scroll events don't bubble, so this listens early.
-  useEffect(() => {
-    const last = new WeakMap<EventTarget, number>()
-    const onScroll = (e: Event) => {
-      const el = e.target as HTMLElement
-      if (!el || typeof el.scrollTop !== 'number') return
-      const prev = last.get(el) ?? 0
-      const top = el.scrollTop
-      if (Math.abs(top - prev) < 8) return
-      last.set(el, top)
-      setFabAway(top > prev && top > 40)
-    }
-    document.addEventListener('scroll', onScroll, true)
-    return () => document.removeEventListener('scroll', onScroll, true)
-  }, [])
-  useEffect(() => setFabAway(false), [tab])
-  // It also steps aside while someone types, so it never sits on a form's own buttons.
-  useEffect(() => {
-    const typing = (e: FocusEvent) => {
-      const el = e.target as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) setFabAway(e.type === 'focusin')
-    }
-    document.addEventListener('focusin', typing)
-    document.addEventListener('focusout', typing)
-    return () => {
-      document.removeEventListener('focusin', typing)
-      document.removeEventListener('focusout', typing)
-    }
-  }, [])
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
@@ -504,9 +517,7 @@ export function App() {
       {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
       {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
       {openItem && !VIEW && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} />}
-      {tab !== 'Map' && tab !== 'Wear' && (
-        <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
-      )}
+      <AddButton tab={tab} show={tab !== 'Map' && tab !== 'Wear'} onAdd={() => setAdding('Activity')} />
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
           <p className="min-w-0 truncate text-sm font-semibold">{toast.text}</p>
@@ -536,6 +547,7 @@ export function App() {
       {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
       {TABS.map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
+          <Kept visible={t === tab}>
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
@@ -544,6 +556,7 @@ export function App() {
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={false} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
+          </Kept>
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}

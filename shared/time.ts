@@ -4,8 +4,21 @@
 import { DEFAULT_MINUTES, SLOT_MINUTES } from './format'
 import type { Day, Item, Trip } from './trip'
 
+// Making an Intl.DateTimeFormat is slow (a large share of a millisecond on a phone), and the Plan
+// asks for one per plan on every render, so each format is made once and kept.
+const formats = new Map<string, Intl.DateTimeFormat>()
+function format(locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(opts)}`
+  let f = formats.get(key)
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, opts)
+    formats.set(key, f)
+  }
+  return f
+}
+
 function offsetMs(instant: number, zone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = format('en-US', {
     timeZone: zone,
     hourCycle: 'h23',
     year: 'numeric',
@@ -19,16 +32,25 @@ function offsetMs(instant: number, zone: string): number {
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - instant
 }
 
+/** The same wall clock always gives the same instant, so answers are kept (a few thousand at most). */
+const instants = new Map<string, number>()
+
 /** Local wall clock in `zone` to an instant. Second pass handles DST boundaries. */
 export function zonedInstant(date: string, minutes: number, zone: string): number {
+  const key = `${date}|${minutes}|${zone}`
+  const known = instants.get(key)
+  if (known !== undefined) return known
   const [y, m, d] = date.split('-').map(Number)
   const wall = Date.UTC(y, m - 1, d, 0, minutes)
   const guess = wall - offsetMs(wall, zone)
-  return wall - offsetMs(guess, zone)
+  const at = wall - offsetMs(guess, zone)
+  if (instants.size > 5000) instants.clear()
+  instants.set(key, at)
+  return at
 }
 
 export const localDate = (instant: number, zone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(instant))
+  format('en-CA', { timeZone: zone }).format(new Date(instant))
 
 const hm = (t: string) => {
   const [h, m] = t.split(':').map(Number)
@@ -164,8 +186,7 @@ export function todayView(trip: Trip, at: number): TodayView {
   }
 }
 
-const dateFmt = (opts: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...opts })
+const dateFmt = (opts: Intl.DateTimeFormatOptions) => format('en-GB', { timeZone: 'UTC', ...opts })
 
 /** "Sun 24 Jan" */
 export function dayLabel(iso: string): string {
