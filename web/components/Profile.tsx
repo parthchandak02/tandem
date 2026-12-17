@@ -1,5 +1,7 @@
 // Who's on this phone, their trips and how the app looks. Opens from the initial at the top of every screen.
-import { useEffect, useState } from 'react'
+// Four groups, each with a short label: this phone's readiness, the trip, you, and settings. Anything
+// long (travel details, clothes, Claude, versions) is a slim row that opens.
+import { useEffect, useState, type ReactNode } from 'react'
 import { SIGN_OUT } from '../lib/view'
 import { cacheDocFile, hasSavedDoc } from '../../shared/documents'
 import { agoLabel, dayLabel } from '../../shared/time'
@@ -13,6 +15,7 @@ import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/pre
 import { usePeople } from '../lib/people'
 import { blankPerson, DEFAULT_WEAR, type Person } from '../../shared/people'
 import { Icon } from './Icon'
+import { Info } from './Info'
 import { tripEvents, tripIcs } from '../../shared/ics'
 
 declare const __BUILT__: string
@@ -21,51 +24,69 @@ declare const __BUILT__: string
 const connectorUrl = () => `${location.origin}/mcp`
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const section = 'border-t-2 border-dashed border-line py-4'
+const label = 'font-hand mb-2 text-teal'
 /** A tiny day for the card style preview: a short drive, a long hike, lunch, an afternoon walk. */
 const PREVIEW = [5, 16, 4, 11]
+const segment = 'grid gap-1 rounded-xl bg-paper p-1'
+const seg = (on: boolean) => `press min-h-10 rounded-lg px-1 text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'text-muted'}`
+const tick = <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
+const bang = <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
+
+type Client = { name: string; built: string; at: string }
+const isOld = (c: Client) => !!c.built && c.built < __BUILT__
 
 /** Which version each traveller's phone last ran, so one stuck on an old copy is easy to spot. */
-function Phones() {
-  const [list, setList] = useState<{ name: string; built: string; at: string }[]>([])
+function useClients() {
+  const [list, setList] = useState<Client[]>([])
   useEffect(() => {
     void fetch('/api/clients', { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then(setList)
       .catch(() => {})
   }, [])
-  if (!list.length) return null
+  return list
+}
+
+/** A slim row that opens its details underneath (docs/DESIGN.md, "Lists are slim rows that open"). */
+function Opener({ title, sub, icon, warn, children }: { title: string; sub: string; icon: string; warn?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
   return (
-    <section aria-label="Phones" className={section}>
-      <h3 className={label}>Phones</h3>
-      <ul className="grid gap-1.5 text-sm">
-        {list.map((p) => {
-          const old = !!p.built && p.built < __BUILT__
-          return (
-            <li key={p.name} className="flex items-center justify-between gap-3">
-              <span className="font-semibold">{p.name}</span>
-              <span className={`text-right text-[13px] font-semibold ${old ? 'text-hot' : 'text-muted'}`}>
-                {p.built ? `${old ? 'Old version, ' : ''}built ${p.built}${p.at ? `, seen ${agoLabel(p.at, Date.now()).replace(/^Synced /, '')}` : ''}` : 'Not seen yet'}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+    <div className="rounded-xl bg-paper">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="press flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left">
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-teal"><Icon name={icon} size={17} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold leading-snug">{title}</span>
+          <span className={`block truncate text-[13px] font-medium leading-snug ${warn ? 'text-hot' : 'text-muted'}`}>{sub}</span>
+        </span>
+        <span className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={16} /></span>
+      </button>
+      {open && <div className="enter px-3 pb-3">{children}</div>}
+    </div>
   )
 }
-const label = 'font-hand mb-2 text-teal'
-const link = 'press flex min-h-11 items-center justify-between rounded-xl bg-paper px-3 font-semibold'
+
+/** One setting on one line: a short name on the left, its control on the right. */
+function Setting({ name, info, children }: { name: string; info?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <span className="flex min-h-12 min-w-0 flex-1 items-center text-[15px] font-semibold">
+        {name}
+        {info && <span className="ml-1 inline-flex"><Info label={`About ${name.toLowerCase()}`}>{info}</Info></span>}
+      </span>
+      {children}
+    </div>
+  )
+}
 
 function PromptButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true) }} className="press flex w-full items-start gap-2 rounded-xl bg-paper px-3 py-2 text-left text-sm leading-snug font-semibold">
+    <button onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true) }} className="press flex min-h-11 w-full items-start gap-2 rounded-xl bg-card px-3 py-2 text-left text-sm leading-snug font-semibold">
       <span className="min-w-0 flex-1">{text}</span><span className="shrink-0 text-xs font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   )
 }
 
-/** The details Claude and the booking screens use: rental company, discount codes, memberships. */
 /** How clothing suggestions are worded for this traveller: men's or women's cuts, and a style. */
 function Clothes({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
   const [error, setError] = useState('')
@@ -73,27 +94,27 @@ function Clothes({ person, onSave }: { person: Person; onSave: (p: Person) => Pr
   const save = async (next: Partial<Person['wear']>) => setError((await onSave({ ...person, wear: { ...wear, ...next } })) ?? '')
   const pill = (on: boolean) => `press min-h-10 rounded-lg text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'text-muted'}`
   return (
-    <section aria-label="Clothes" className={section}>
-      <h3 className={label}>Clothes</h3>
-      <div role="radiogroup" aria-label="Cut" className="grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
+    <div>
+      <div role="radiogroup" aria-label="Cut" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
         {(['mens', 'womens'] as const).map((c) => <button key={c} role="radio" aria-checked={wear.cut === c} onClick={() => void save({ cut: c })} className={pill(wear.cut === c)}>{c === 'mens' ? "Men's" : "Women's"}</button>)}
       </div>
-      <div role="radiogroup" aria-label="Style" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
-        {(['casual', 'smart', 'dressy'] as const).map((s) => <button key={s} role="radio" aria-checked={wear.style === s} onClick={() => void save({ style: s })} className={pill(wear.style === s)}>{s === 'casual' ? 'Casual' : s === 'smart' ? 'Smart casual' : 'Dressy'}</button>)}
+      <div role="radiogroup" aria-label="Style" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-card p-1">
+        {(['casual', 'smart', 'dressy'] as const).map((s) => <button key={s} role="radio" aria-checked={wear.style === s} onClick={() => void save({ style: s })} className={pill(wear.style === s)}>{STYLE[s]}</button>)}
       </div>
       {error && <p className="mt-2 text-sm font-semibold text-hot">{error}</p>}
-    </section>
+    </div>
   )
 }
+const STYLE = { casual: 'Casual', smart: 'Smart casual', dressy: 'Dressy' } as const
 
+/** The details Claude and the booking screens use: rental company, discount codes, memberships. */
 function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person) => Promise<string | null> }) {
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
   const save = async (next: Person) => setError((await onSave(next)) ?? '')
-  const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
+  const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
   return (
-    <section aria-label="Travel details" className={section}>
-      <h3 className={label}>Travel details</h3>
+    <div>
       <label className="block text-sm text-muted">
         Rental car company
         <input key={person.rentalCar} defaultValue={person.rentalCar} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== person.rentalCar && void save({ ...person, rentalCar: e.target.value.trim() })} className={`mt-1 ${field}`} />
@@ -101,14 +122,14 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
       <p className="mt-3 text-sm text-muted">Discount codes and memberships</p>
       <ul className="mt-1 grid gap-2">
         {person.codes.map((c) => (
-          <li key={c.id} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2">
+          <li key={c.id} className="flex items-center gap-2 rounded-xl bg-card px-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-semibold text-muted">{c.label}</p>
               <p className="font-mono font-medium select-text">{c.code}</p>
               {c.notes && <p className="text-[13px] text-muted">{c.notes}</p>}
             </div>
             <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-11 px-1 text-sm font-bold text-teal">{copied === c.id ? 'Copied' : 'Copy'}</button>
-            <button onClick={() => void save({ ...person, codes: person.codes.filter((x) => x.id !== c.id) })} aria-label={`Remove ${c.label}`} className="press flex size-10 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
+            <button onClick={() => void save({ ...person, codes: person.codes.filter((x) => x.id !== c.id) })} aria-label={`Remove ${c.label}`} className="press flex size-11 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
           </li>
         ))}
       </ul>
@@ -121,7 +142,7 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
           void save({ ...person, codes: [...person.codes, { id: `code-${Date.now().toString(36)}`, label: String(d.get('label')).trim(), code: String(d.get('code')).trim(), notes: String(d.get('notes')).trim() }] }).then(() => form.reset())
         }}
       >
-        <input name="label" required aria-label="What the code is for" placeholder="What it's for, like Avis Worldwide Discount (AWD)" autoComplete="off" className={field} />
+        <input name="label" required aria-label="What the code is for" placeholder="What it's for, like Avis AWD" autoComplete="off" className={field} />
         <div className="flex gap-2">
           <input name="code" required aria-label="Code" placeholder="Code" autoComplete="off" className={`${field} min-w-0 flex-1 font-mono`} />
           <button className="press min-h-11 shrink-0 rounded-xl bg-hot px-4 text-sm font-bold text-white">Add</button>
@@ -129,8 +150,8 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
         <input name="notes" aria-label="Notes" placeholder="Notes (optional)" autoComplete="off" className={field} />
       </form>
       {error && <p role="alert" className="mt-1 text-sm font-semibold text-hot">{error}</p>}
-      <p className="mt-2 text-xs text-muted">Shared with Claude for bookings. Don't add passport, licence or card numbers.</p>
-    </section>
+      <p className="mt-2 text-xs font-semibold text-muted">Shared with Claude for bookings. Don't add passport, licence or card numbers.</p>
+    </div>
   )
 }
 
@@ -146,13 +167,15 @@ function Calendar({ trip }: { trip: Trip }) {
     setSaved(`Saved ${n} event${n === 1 ? '' : 's'}. Open the file to add them.`)
   }
   return (
-    <section aria-label="Calendar" className={section}>
-      <h3 className={label}>Calendar</h3>
-      <button onClick={save} className="press flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
-        <Icon name="calendar" size={18} />Add to calendar
-      </button>
-      <p role="status" className="mt-2 text-sm text-muted">{saved || 'Booked flights, stays and plans. No codes or costs.'}</p>
-    </section>
+    <div className="mt-2">
+      <div className="flex items-center gap-1">
+        <button onClick={save} className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+          <Icon name="calendar" size={18} />Add to calendar
+        </button>
+        <Info label="About the calendar file">Booked flights, stays and plans go in. No codes or costs.</Info>
+      </div>
+      {saved && <p role="status" className="mt-2 text-sm text-muted">{saved}</p>}
+    </div>
   )
 }
 
@@ -198,6 +221,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const [online, setOnline] = useState(navigator.onLine)
   const [others, setOthers] = useState<Record<string, ReadinessSummary> | null>(null)
   const files = useSavedFiles(trip)
+  const clients = useClients()
   useEffect(() => {
     const on = () => setOnline(navigator.onLine)
     window.addEventListener('online', on)
@@ -220,12 +244,17 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const ready = map !== null && push !== null && files.saved !== null
   const rows = ready ? phoneReadiness({ standalone: isStandalone(), synced, now, map, push, queued, files: files.total, filesSaved: files.saved ?? 0 }) : []
   const allReady = rows.every((r) => r.status === 'ok')
+  // What needs doing comes first; done checks follow as one quiet line each.
+  const sorted = [...rows.filter((r) => r.status !== 'ok'), ...rows.filter((r) => r.status === 'ok')]
   const summaryKey = ready ? JSON.stringify(rows.map(({ key, status, label: rowLabel, detail }) => ({ key, status, label: rowLabel, detail }))) : ''
   useEffect(() => {
     if (!summaryKey || !online) return
     void postReadiness(who, JSON.parse(summaryKey) as ReadinessRowSummary[])
   }, [who, summaryKey, online])
   const otherTravellers = trip.travellers.filter((n) => n !== who)
+  const me = people.find((p) => p.name === who) ?? blankPerson(who)
+  const wear = me.wear ?? DEFAULT_WEAR
+  const oldPhones = clients.filter(isOld)
   return (
     <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] mx-auto w-full max-w-xl rounded-t-sheet bg-card px-4 pt-2.5 md:m-3 md:px-5 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
@@ -243,35 +272,39 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
             <div className="shimmer h-11 rounded-xl" />
           ) : allReady ? (
             <p className="flex min-h-11 items-center gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
+              {tick}
               Ready for no signal on this phone
             </p>
           ) : (
             <ul className="grid gap-1.5">
-              {rows.map((r) => (
-                <li key={r.key} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2">
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    {r.status === 'ok' ? (
-                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
-                    ) : (
-                      <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold leading-snug">{r.label}</p>
-                      <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
+              {sorted.map((r) =>
+                r.status === 'ok' ? (
+                  <li key={r.key} className="flex min-h-9 items-center gap-2.5 px-3 text-sm">
+                    {tick}
+                    <span className="min-w-0 flex-1 truncate font-semibold">{r.label}</span>
+                    <span className="shrink-0 text-xs font-medium text-muted">{r.detail}</span>
+                  </li>
+                ) : (
+                  <li key={r.key} className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      {bang}
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold leading-snug">{r.label}</p>
+                        <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
+                      </div>
                     </div>
-                  </div>
-                  {r.action === 'files' ? (
-                    <button data-edit onClick={() => void files.save()} disabled={!online || files.busy} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal disabled:opacity-50">
-                      {r.actionLabel}
-                    </button>
-                  ) : r.action && (
-                    <button onClick={() => (r.action === 'map' ? go('Map') : onAlerts())} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
-                      {r.actionLabel}
-                    </button>
-                  )}
-                </li>
-              ))}
+                    {r.action === 'files' ? (
+                      <button data-edit onClick={() => void files.save()} disabled={!online || files.busy} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal disabled:opacity-50">
+                        {r.actionLabel}
+                      </button>
+                    ) : r.action && (
+                      <button onClick={() => (r.action === 'map' ? go('Map') : onAlerts())} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+                        {r.actionLabel}
+                      </button>
+                    )}
+                  </li>
+                ),
+              )}
             </ul>
           )}
           {files.total > 0 && (files.note || (!online && (files.saved ?? 0) < files.total)) && (
@@ -282,10 +315,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
             if (other.state === 'ready') {
               return (
                 <div key={name} className="mt-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-ok/15 px-3 py-2 text-sm font-bold text-ok">
-                  <span className="flex items-center gap-2">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
-                    {other.line}
-                  </span>
+                  <span className="flex items-center gap-2">{tick}{other.line}</span>
                   <span className="shrink-0 text-xs font-semibold opacity-80">{other.checked}</span>
                 </div>
               )
@@ -300,7 +330,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                   <ul className="mt-1.5 grid gap-1.5">
                     {other.fixes.map((r) => (
                       <li key={r.key} className="flex items-start gap-2.5 py-0.5">
-                        <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
+                        {bang}
                         <div className="min-w-0">
                           <p className="text-sm font-bold leading-snug">{r.label}</p>
                           <p className="text-xs font-medium text-muted leading-snug">{r.detail}</p>
@@ -319,8 +349,11 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
           })}
         </section>
 
-        <section aria-label="Trips" className={section}>
-          <h3 className={label}>Trips</h3>
+        <section aria-label="Trip" className={section}>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="font-hand text-teal">{trips.length > 1 ? 'Trips' : 'Trip'}</h3>
+            <Info label="About new trips">To start a new trip, ask Claude to plan it in Tandem.</Info>
+          </div>
           <ul className="grid gap-2">
             {trips.map((t) => (
               <li key={t.id}>
@@ -331,93 +364,93 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-sm text-muted">To start a new trip, ask Claude to plan it in Tandem.</p>
+          <Calendar trip={trip} />
         </section>
 
-        <Calendar trip={trip} />
-
-        <TravelDetails person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
-        <Clothes person={people.find((p) => p.name === who) ?? blankPerson(who)} onSave={savePerson} />
-
-        <section aria-label="Reminders" className={section}>
-          <h3 className={label}>Reminders</h3>
-          <button onClick={onAlerts} className={link}>Alerts and notifications<Icon name="bell" size={18} /></button>
+        <section aria-label="You" className={section}>
+          <h3 className={label}>You</h3>
+          <div className="grid gap-2">
+            <Opener title="Travel details" icon="car" sub={[me.rentalCar || 'No rental company', me.codes.length ? `${me.codes.length} code${me.codes.length === 1 ? '' : 's'}` : 'No codes'].join(' · ')}>
+              <TravelDetails person={me} onSave={savePerson} />
+            </Opener>
+            <Opener title="Clothes" icon="shirt" sub={`${wear.cut === 'womens' ? "Women's" : "Men's"} · ${STYLE[wear.style] ?? 'Casual'}`}>
+              <Clothes person={me} onSave={savePerson} />
+            </Opener>
+            <Opener title="Plan with Claude" icon="spark" sub="Connect Claude, then ask">
+              <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug text-muted">
+                <li>In Claude: Settings, Connectors, Add custom connector.</li>
+                <li>Paste this address. Sign in with the Tandem passphrase{otherTravellers[0] ? ` (${otherTravellers[0]} has it)` : ''}.</li>
+                <li>Say you're {who} in the chat.</li>
+              </ol>
+              <button
+                onClick={() => {
+                  void navigator.clipboard?.writeText(connectorUrl())
+                  setCopied(true)
+                }}
+                className="press mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-card px-3 text-left text-sm font-semibold"
+              >
+                <span className="min-w-0 truncate">{connectorUrl()}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+              <p className="mt-3 text-sm text-muted">Things to ask</p>
+              <ul className="mt-1 grid gap-1.5">
+                {PROMPTS.map((p) => <li key={p}><PromptButton text={p} /></li>)}
+              </ul>
+            </Opener>
+          </div>
         </section>
 
-        <section aria-label="Map" className={section}>
-          <h3 className={label}>Map</h3>
-          <label className="flex min-h-11 items-center justify-between gap-3 font-semibold">
+        <section aria-label="Settings" className={section}>
+          <h3 className={label}>Settings</h3>
+          <Setting name="Theme" info="Auto follows this device.">
+            <div className={`${segment} w-full grid-cols-3 min-[360px]:w-56`}>
+              {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={seg(value === getTheme())}>{name}</button>)}
+            </div>
+          </Setting>
+          <Setting name="Plan cards" info="Expanded spaces plans by how long they take.">
+            {/* Each choice shows a tiny day. Expanded's rows stretch to their lengths on hover or once chosen. */}
+            <div className={`${segment} w-full grid-cols-2 min-[360px]:w-56`}>
+              {(['compact', 'expanded'] as const).map((s) => (
+                <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`card-preview ${s} ${seg(s === cards)} flex items-center justify-center gap-1.5`}>
+                  <span aria-hidden="true" className="flex w-3.5 shrink-0 flex-col gap-[2px]">
+                    {PREVIEW.map((h, i) => <span key={i} className="bar block rounded-full bg-current" style={{ '--h': `${Math.round(h * 0.7)}px` } as React.CSSProperties} />)}
+                  </span>
+                  {s === 'expanded' ? 'Expanded' : 'Compact'}
+                </button>
+              ))}
+            </div>
+          </Setting>
+          <Setting name="Temperature">
+            <div className={`${segment} w-full grid-cols-2 min-[360px]:w-56`}>
+              {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={seg(u === unit)}>°{u}</button>)}
+            </div>
+          </Setting>
+          <label className="flex min-h-12 items-center justify-between gap-3 text-[15px] font-semibold">
             Open the map where I left it
             <input type="checkbox" checked={remember} onChange={(e) => { setRememberMap(e.target.checked); setRemember(e.target.checked) }} className="size-6 accent-[var(--teal)]" />
           </label>
-        </section>
-
-        <section aria-label="Appearance" className={section}>
-          <h3 className={label}>Appearance</h3>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
-            {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={`press min-h-11 rounded-lg text-sm font-bold ${value === getTheme() ? 'bg-teal text-on-teal' : 'text-muted'}`}>{name}</button>)}
-          </div>
-          <p className="mt-2 text-sm text-muted">Auto follows this device.</p>
-          <p className="mt-3 text-sm text-muted">Plan cards</p>
-          {/* Each choice shows a tiny day. Expanded's rows stretch to their lengths on hover or once chosen. */}
-          <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
-            {(['compact', 'expanded'] as const).map((s) => (
-              <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`card-preview ${s} press flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-bold ${s === cards ? 'bg-teal text-on-teal' : 'text-muted'}`}>
-                <span aria-hidden="true" className="flex w-5 shrink-0 flex-col gap-[3px]">
-                  {PREVIEW.map((h, i) => <span key={i} className="bar block rounded-full bg-current" style={{ '--h': `${h}px` } as React.CSSProperties} />)}
-                </span>
-                {s === 'expanded' ? 'Expanded' : 'Compact'}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-sm text-muted">Expanded spaces plans by how long they take.</p>
-          <p className="mt-3 text-sm text-muted">Temperature</p>
-          <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
-            {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={`press min-h-11 rounded-lg text-sm font-bold ${u === unit ? 'bg-teal text-on-teal' : 'text-muted'}`}>°{u}</button>)}
-          </div>
-        </section>
-
-        <section aria-label="This trip" className={section}>
-          <h3 className={label}>This trip</h3>
-          <div className="grid gap-2">
-            <button onClick={() => go('Lists/Checklist')} className={link}>Checklist</button>
-            <button onClick={() => go('Lists/Bookings')} className={link}>To book</button>
-            <button onClick={() => go('Lists/Ideas')} className={link}>Ideas</button>
-          </div>
-        </section>
-
-        <section aria-label="Offline map" className={section}>
-          <h3 className={label}>Offline map</h3>
-          <p className="text-[15px] font-medium">{map?.saved ? `Saved on this device, ${Math.round(map.bytes / 1_000_000)} MB.` : 'Not saved on this device. You still get towns and main roads with no signal.'}</p>
-          {map && !map.saved && <button onClick={() => go('Map')} className="press mt-1 min-h-11 text-sm font-bold text-teal">Go to the map to save it</button>}
-        </section>
-
-        <section aria-label="Claude" className={section}>
-          <h3 className={label}>Plan with Claude</h3>
-          <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug text-muted">
-            <li>In Claude, open Settings, then Connectors, then Add custom connector.</li>
-            <li>Paste this address and sign in with the Tandem passphrase {trip.travellers.length > 1 ? `(${trip.travellers.filter((n) => n !== who)[0] ?? 'your partner'} has it)` : ''}.</li>
-            <li>Start a chat and say you're {who}, so Claude knows who it's helping.</li>
-          </ol>
-          <button
-            onClick={() => {
-              void navigator.clipboard?.writeText(connectorUrl())
-              setCopied(true)
-            }}
-            className="press mt-1 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-paper px-3 text-left text-sm font-semibold"
-          >
-            <span className="min-w-0 truncate">{connectorUrl()}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+          <button onClick={onAlerts} className="press flex min-h-12 w-full items-center justify-between gap-3 text-left text-[15px] font-semibold">
+            Alerts and notifications
+            <span className="text-teal"><Icon name="bell" size={20} /></span>
           </button>
-          <p className="mt-3 text-sm text-muted">Things to ask</p>
-          <ul className="mt-1 grid gap-1.5">
-            {PROMPTS.map((p) => <li key={p}><PromptButton text={p} /></li>)}
-          </ul>
         </section>
 
-        <Phones />
-        {/* Ends the password sign-in on this browser; the site comes back view-only. */}
-        <a href={SIGN_OUT} className="press mb-3 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-line text-sm font-bold text-ink">Sign out</a>
-        <p className="border-t-2 border-dashed border-line py-4 text-center text-xs font-semibold text-muted">{agoLabel(synced, Date.now())}. Tandem, built {__BUILT__}</p>
+        <div className={`${section} grid gap-3`}>
+          <Opener title="Phones and version" icon="info" warn={oldPhones.length > 0} sub={oldPhones.length ? `${oldPhones.map((c) => c.name).join(', ')}: old version` : `${agoLabel(synced, now)}`}>
+            <ul aria-label="Phones" className="grid gap-1.5 text-sm">
+              {clients.map((p) => (
+                <li key={p.name} className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{p.name}</span>
+                  <span className={`text-right text-[13px] font-semibold ${isOld(p) ? 'text-hot' : 'text-muted'}`}>
+                    {p.built ? `${isOld(p) ? 'Old version, ' : ''}built ${p.built}${p.at ? `, seen ${agoLabel(p.at, now).replace(/^Synced /, '')}` : ''}` : 'Not seen yet'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs font-semibold text-muted">{agoLabel(synced, now)}. Tandem, built {__BUILT__}</p>
+          </Opener>
+          {/* Ends the password sign-in on this browser; the site comes back view-only. */}
+          <a href={SIGN_OUT} className="press mb-3 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-line text-sm font-bold text-ink">Sign out</a>
+        </div>
       </div>
     </div>
   )
