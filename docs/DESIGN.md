@@ -92,6 +92,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-17: The profile sheet had 13 sections and repeated itself (offline map, alerts and phones twice,
+  links the tab bar already has). It now has four groups (Ready for no signal, Trip, You, Settings);
+  long parts are slim rows that open, and settings sit on one line each with help behind an ⓘ.
 - 2026-12-16: Day photos varied in light and subject, so days didn't read as a set; Parth asked for
   one drawing style for every day, a place + short title header, the legend out of the top, and a
   simpler signed-out site.
