@@ -2,10 +2,20 @@
 // https://claude.ai/artifact/1tJuMXDAL1CKnk6TNtn4Uh). Flat shapes with no outlines, a sun with rays,
 // a printed grain, and a dark foreground along the bottom, where the app prints the day's place in
 // poster capitals. Every scene shares one palette, so they read as a set.
-// Run: node scripts/drawings.mjs  (writes web/drawings/*.svg). A day can also point at its own image
-// (the Days "Drawing" column), so a picture made elsewhere can replace any of these.
+// Run: node scripts/drawings.mjs  (writes web/drawings/<name>.<VERSION>.svg and a still copy,
+// <name>.<VERSION>.still.svg, for days out of view and for people who ask for less motion). A day can
+// also point at its own image (the Days "Drawing" column), so a picture made elsewhere can replace any
+// of these.
+//
+// Kept cheap for phones (17 Dec 2026): a moving part makes the browser repaint the whole picture every
+// frame, so the paper grain is a small baked tile instead of a live feTurbulence filter, the sun's rays
+// stand still, and things that twinkle together move as one group. Change VERSION whenever the
+// pictures change: phones keep old images cached by name.
 import fs from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
+
+const VERSION = 'v2'
 
 const W = 600, H = 240
 const C = {
@@ -17,6 +27,71 @@ const C = {
 }
 const cos = Math.cos, sin = Math.sin
 
+// ---- the grain, baked -----------------------------------------------------------------------------
+// The feTurbulence reference code from the SVG 1.1 spec (section 15.22), stitched so the tile repeats
+// without a seam. Returns the alpha channel (0 to 1) of fractal noise for a T by T tile, sampled at
+// pixel centres in user units.
+function turbulenceTile(T, freq, octaves, seed) {
+  const BSize = 0x100, BM = 0xff, PerlinN = 0x1000, RAND_m = 2147483647, RAND_a = 16807, RAND_q = 127773, RAND_r = 2836
+  const lattice = new Int32Array(BSize + BSize + 2)
+  const grad = Array.from({ length: 4 }, () => Array.from({ length: BSize + BSize + 2 }, () => [0, 0]))
+  const random = (l) => { let r = RAND_a * (l % RAND_q) - RAND_r * Math.trunc(l / RAND_q); if (r <= 0) r += RAND_m; return r }
+  let l = seed <= 0 ? -(seed % (RAND_m - 1)) + 1 : Math.min(seed, RAND_m - 1)
+  let i, j, k
+  for (k = 0; k < 4; k++) {
+    for (i = 0; i < BSize; i++) {
+      lattice[i] = i
+      for (j = 0; j < 2; j++) grad[k][i][j] = (((l = random(l)) % (BSize + BSize)) - BSize) / BSize
+      const s = Math.hypot(grad[k][i][0], grad[k][i][1])
+      grad[k][i][0] /= s; grad[k][i][1] /= s
+    }
+  }
+  while (--i) { k = lattice[i]; lattice[i] = lattice[(j = (l = random(l)) % BSize)]; lattice[j] = k }
+  for (i = 0; i < BSize + 2; i++) {
+    lattice[BSize + i] = lattice[i]
+    for (k = 0; k < 4; k++) for (j = 0; j < 2; j++) grad[k][BSize + i][j] = grad[k][i][j]
+  }
+  const sCurve = (t) => t * t * (3 - 2 * t), lerp = (t, a, b) => a + t * (b - a)
+  const noise2 = (ch, vx, vy, st) => {
+    let t = vx + PerlinN, bx0 = Math.trunc(t) & BM, bx1 = (bx0 + 1) & BM; const rx0 = t - Math.trunc(t), rx1 = rx0 - 1
+    t = vy + PerlinN; let by0 = Math.trunc(t) & BM, by1 = (by0 + 1) & BM; const ry0 = t - Math.trunc(t), ry1 = ry0 - 1
+    if (bx0 >= st.wrapX) bx0 -= st.w
+    if (bx1 >= st.wrapX) bx1 -= st.w
+    if (by0 >= st.wrapY) by0 -= st.h
+    if (by1 >= st.wrapY) by1 -= st.h
+    bx0 &= BM; bx1 &= BM; by0 &= BM; by1 &= BM
+    const a0 = lattice[bx0], a1 = lattice[bx1]
+    const b00 = lattice[a0 + by0], b10 = lattice[a1 + by0], b01 = lattice[a0 + by1], b11 = lattice[a1 + by1]
+    const sx = sCurve(rx0), sy = sCurve(ry0), g = grad[ch]
+    const a = lerp(sx, rx0 * g[b00][0] + ry0 * g[b00][1], rx1 * g[b10][0] + ry0 * g[b10][1])
+    const b = lerp(sx, rx0 * g[b01][0] + ry1 * g[b01][1], rx1 * g[b11][0] + ry1 * g[b11][1])
+    return lerp(sy, a, b)
+  }
+  // Stitching nudges the frequency so a whole number of lattice cells fits the tile.
+  const lo = Math.floor(T * freq) / T, hi = Math.ceil(T * freq) / T
+  const f = freq / lo < hi / freq ? lo : hi
+  const out = new Float64Array(T * T)
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const st = { w: Math.trunc(T * f + 0.5), h: Math.trunc(T * f + 0.5) }
+    st.wrapX = PerlinN + st.w; st.wrapY = PerlinN + st.h
+    let vx = (x + 0.5) * f, vy = (y + 0.5) * f, ratio = 1, sum = 0
+    for (let o = 0; o < octaves; o++) {
+      sum += noise2(3, vx, vy, st) / ratio
+      vx *= 2; vy *= 2; ratio *= 2
+      st.w *= 2; st.wrapX = 2 * st.wrapX - PerlinN; st.h *= 2; st.wrapY = 2 * st.wrapY - PerlinN
+    }
+    out[y * T + x] = Math.min(1, Math.max(0, (sum + 1) / 2))
+  }
+  return out
+}
+const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
+function chunk(type, data) {
+  const len = Buffer.alloc(4), crc = Buffer.alloc(4), td = Buffer.concat([Buffer.from(type, 'ascii'), data])
+  len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(td))
+  return Buffer.concat([len, td, crc])
+}
+
 // ---- parts ----------------------------------------------------------------------------------------
 let uid = 0
 const sky = (kind = 'day') => {
@@ -24,8 +99,9 @@ const sky = (kind = 'day') => {
   const [a, b] = kind === 'night' ? [C.night, C.night2] : kind === 'dusk' ? ['#e07a5a', C.sand] : kind === 'pale' ? ['#f3c98a', C.cream] : ['#f0a35e', C.sand]
   return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".85" stop-color="${b}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>`
 }
-const rays = (x, y, n = 26, o = 0.13) => `<g class="rays" style="transform-origin:${x}px ${y}px"><g opacity="${o}" fill="#fff">` +
-  Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return `<path d="M${x},${y} L${(x + 900 * cos(a)).toFixed(1)},${(y + 900 * sin(a)).toFixed(1)} L${(x + 900 * cos(a + 0.1)).toFixed(1)},${(y + 900 * sin(a + 0.1)).toFixed(1)}Z"/>` }).join('') + `</g></g>`
+// The rays stand still: turning them, however slowly, repaints the whole picture every frame.
+const rays = (x, y, n = 26, o = 0.13) => `<path opacity="${o}" fill="#fff" d="` +
+  Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return `M${x},${y} L${(x + 900 * cos(a)).toFixed(1)},${(y + 900 * sin(a)).toFixed(1)} L${(x + 900 * cos(a + 0.1)).toFixed(1)},${(y + 900 * sin(a + 0.1)).toFixed(1)}Z` }).join('') + `"/>`
 const sun = (x, y, r = 34, c = C.cream) => rays(x, y) + `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
 const moon = (x, y) => `<circle cx="${x}" cy="${y}" r="20" fill="${C.star}"/><circle cx="${x + 9}" cy="${y - 6}" r="17" fill="${C.night}"/>`
 const p = (d, fill, extra = '') => `<path d="${d}" fill="${fill}"${extra}/>`
@@ -48,10 +124,34 @@ const kayak = (x, y, two = true) => `<g class="bob">` + (two ? figure(x - 14, y 
   `<path d="M${x - 34},${y - 18} L${x + 34},${y - 2}" stroke="${C.navy}" stroke-width="3" stroke-linecap="round"/>` + p(`M${x - 44},${y - 2} q44,14 88,0 q-8,-4 -16,-4 h-56 q-8,0 -16,4z`, C.coral) + `</g>`
 const dolphin = (x, y, s = 1, c = C.coral, cls = 'leap') => `<g class="${cls}"><g transform="translate(${x},${y}) scale(${s})">` +
   p('M-70,30 C-40,-34 70,-46 112,12 C80,-6 38,-8 6,12 C-10,24 -40,32 -70,30Z', c) + p('M10,-18 L26,-46 L38,-14Z', c) + p('M-66,26 L-96,12 L-84,34 L-102,50Z', c) + `</g></g>`
+// Lights that twinkle in step (every third one shares a beat) move as one group per beat, so a sky
+// of them is three moving parts, not dozens.
+const together = (list, draw) => [0, 1, 2].map((t) => `<g class="twinkle t${t}">` + list.map((v, i) => (i % 3 === t ? draw(v, i) : '')).join('') + `</g>`).join('')
 const birds = (pts, c = C.navy) => pts.map(([x, y]) => `<path d="M${x - 8},${y} q4,-6 8,0 q4,-6 8,0" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`).join('')
 // The dark band along the bottom that carries the place name.
 const ground = (c = C.navy, d = `M0,206 Q150,196 300,204 T600,200 V240 H0Z`) => p(d, c)
-const grain = (() => `<defs><filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .6 0"/></filter></defs><rect width="${W}" height="${H}" filter="url(#grain)" opacity=".26"/>`)()
+// The printed grain: the same noise the old live filter made (feTurbulence fractalNoise, base
+// frequency .85, 2 octaves, seed 3, its alpha at 60%, laid on at 26%), worked out here once by the
+// SVG spec's own algorithm on a seamless 60-unit tile and baked into a tiny PNG the picture repeats.
+const grain = (() => {
+  const T = 60, LEVELS = 16
+  const alpha = turbulenceTile(T, 0.85, 2, 3)
+  const px = Buffer.alloc(T * (T / 2 + 1))
+  for (let y = 0; y < T; y++) {
+    px[y * (T / 2 + 1)] = 0
+    for (let x = 0; x < T; x += 2) {
+      const q = (v) => Math.min(LEVELS - 1, Math.round(v * 0.6 * (LEVELS - 1)))
+      px[y * (T / 2 + 1) + 1 + x / 2] = (q(alpha[y * T + x]) << 4) | q(alpha[y * T + x + 1])
+    }
+  }
+  // A 4-bit palette PNG: 16 shades of ink, from clear to 60% black.
+  const plte = Buffer.alloc(LEVELS * 3), trns = Buffer.from(Array.from({ length: LEVELS }, (_, i) => Math.round((i / (LEVELS - 1)) * 255)))
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(T, 0); ihdr.writeUInt32BE(T, 4); ihdr[8] = 4; ihdr[9] = 3
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('PLTE', plte), chunk('tRNS', trns),
+    chunk('IDAT', zlib.deflateSync(px, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
+  return `<defs><pattern id="grain" width="${T}" height="${T}" patternUnits="userSpaceOnUse"><image width="${T}" height="${T}" href="data:image/png;base64,${png.toString('base64')}"/></pattern></defs>` +
+    `<rect width="${W}" height="${H}" fill="url(#grain)" opacity=".26"/>`
+})()
 
 // ---- scenes ---------------------------------------------------------------------------------------
 const scenes = {
@@ -84,7 +184,7 @@ const scenes = {
 
   // Day 3: Tekapo hot pools, the stone church, then the stars.
   'tekapo-stars': () => sky('night') +
-    `<g fill="${C.star}">` + [[60, 30], [120, 64], [180, 24], [250, 50], [330, 22], [390, 58], [450, 30], [560, 46], [90, 100], [300, 90], [520, 96]].map(([x, y], i) => `<circle class="twinkle t${i % 3}" cx="${x}" cy="${y}" r="${i % 3 ? 1.6 : 2.4}"/>`).join('') + `</g>` +
+    `<g fill="${C.star}">` + together([[60, 30], [120, 64], [180, 24], [250, 50], [330, 22], [390, 58], [450, 30], [560, 46], [90, 100], [300, 90], [520, 96]], ([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.6 : 2.4}"/>`) + `</g>` +
     moon(500, 52) + `<path d="M0,120 Q300,10 600,110" fill="none" stroke="${C.star}" stroke-width="40" opacity=".06"/>` +
     peak(-40, 260, 110, 92, '#4b5a80', C.blue3) + peak(170, 470, 320, 76, '#4b5a80', C.blue3) + peak(380, 680, 530, 104, '#4b5a80', C.blue3) +
     p(`M0,170 H${W} V${H} H0Z`, C.sea2) + streaks([[60, 186, 60], [280, 200, 80], [470, 184, 60]], C.star, .35) +
@@ -194,7 +294,7 @@ const scenes = {
 
   // Day 14: Waitomo Black Abyss: abseil and float under the glowworms.
   glowworms: () => `<rect width="${W}" height="${H}" fill="#14222b"/>` +
-    `<g>` + Array.from({ length: 56 }, (_, i) => { const x = 10 + ((i * 137) % 580), y = 34 + ((i * 59) % 110), r = 1.4 + (i % 3) * .8; return `<g class="twinkle t${i % 3}"><circle cx="${x}" cy="${y}" r="${r * 3.2}" fill="#8fe3c4" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="#d4fbe8"/></g>` }).join('') + `</g>` +
+    `<g>` + together(Array.from({ length: 56 }, (_, i) => i), (i) => { const x = 10 + ((i * 137) % 580), y = 34 + ((i * 59) % 110), r = 1.4 + (i % 3) * .8; return `<g><circle cx="${x}" cy="${y}" r="${r * 3.2}" fill="#8fe3c4" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="#d4fbe8"/></g>` }) + `</g>` +
     p('M0,0 H600 V30 q-60,26 -120,10 q-60,26 -130,8 q-70,26 -140,4 q-60,22 -120,6 q-50,18 -90,6Z', '#0d171e') +
     p('M0,240 V150 q60,-20 120,10 q40,20 80,40 V240Z', '#0d171e') + p('M600,240 V140 q-60,-10 -110,20 q-30,20 -70,40 V240Z', '#0d171e') +
     p('M140,240 q160,-60 320,0z', '#1f4f5c') + streaks([[250, 222, 40], [320, 230, 30]], '#8fe3c4', .4) +
@@ -227,33 +327,53 @@ const scenes = {
     figure(300, 194, C.navy, .85) + figure(318, 190, C.coral2, .8) + pines([[40, 214, 1], [74, 218, .8], [560, 204, 1]], C.green3) + ground(),
 }
 
-const CSS = `
-.rays{animation:spin 160s linear infinite}
-.flow path{animation:flow 1.1s linear infinite}
-.twinkle{animation:tw 3.2s ease-in-out infinite}.t1{animation-delay:-1s}.t2{animation-delay:-2.1s}
-.bob{animation:bob 3.4s ease-in-out infinite}
-.leap{animation:leap 3.8s ease-in-out infinite}.l2{animation-delay:-1.9s}
-.lap{animation:lap 4.6s ease-in-out infinite}
-.fly{animation:fly 6s ease-in-out infinite}
-.steam{animation:steam 3s ease-in-out infinite}
-.cable{animation:cable 9s ease-in-out infinite alternate}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes flow{to{stroke-dashoffset:-48}}
-@keyframes tw{50%{opacity:.25}}
-@keyframes bob{50%{transform:translateY(-3px)}}
-@keyframes leap{50%{transform:translate(4px,-7px)}}
-@keyframes lap{50%{transform:translateX(8px)}}
-@keyframes fly{50%{transform:translate(6px,-5px)}}
-@keyframes steam{50%{opacity:.25;transform:translateY(-4px)}}
-@keyframes cable{to{transform:translate(-60px,11px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
-`.replace(/\n/g, '')
+// The motion. Every moving part changes in steps on one shared beat, ten a second, instead of on
+// every screen frame: the parts are small and slow, so the steps don't show, but the browser repaints
+// the picture ten times a second rather than sixty. Easing is kept by giving each swing eight
+// keyframes along a sine, with the steps inside each one. Delays are whole beats so all parts change
+// on the same beat.
+const FPS = 10
+const r2 = (v) => +v.toFixed(2)
+// A swing out and back (v goes 0, 1, 0 along a sine), or one way (half: 0 to 1, for alternate).
+const swing = (name, seconds, frame, half = false) => {
+  const segs = half ? 4 : 8, steps = (seconds * FPS) / segs
+  if (!Number.isInteger(steps)) throw new Error(`${name}: ${seconds}s doesn't fit the beat`)
+  const keys = Array.from({ length: segs + 1 }, (_, k) => {
+    const v = half ? (1 - cos((Math.PI * k) / segs)) / 2 : (1 - cos((2 * Math.PI * k) / segs)) / 2
+    return `${r2((k / segs) * 100)}%{${frame(r2(Math.abs(v) < 1e-9 ? 0 : v))}}`
+  }).join('')
+  return { keys: `@keyframes ${name}{${keys}}`, timing: `${seconds}s steps(${steps})` }
+}
+const motion = {
+  tw: swing('tw', 3.2, (v) => `opacity:${r2(1 - 0.75 * v)}`),
+  bob: swing('bob', 3.2, (v) => `transform:translateY(${r2(-3 * v)}px)`),
+  leap: swing('leap', 4, (v) => `transform:translate(${r2(4 * v)}px,${r2(-7 * v)}px)`),
+  lap: swing('lap', 4.8, (v) => `transform:translateX(${r2(8 * v)}px)`),
+  fly: swing('fly', 6.4, (v) => `transform:translate(${r2(6 * v)}px,${r2(-5 * v)}px)`),
+  steam: swing('steam', 3.2, (v) => `opacity:${r2(1 - 0.75 * v)};transform:translateY(${r2(-4 * v)}px)`),
+  cable: swing('cable', 8.8, (v) => `transform:translate(${r2(-60 * v)}px,${r2(11 * v)}px)`, true),
+}
+// Only the rules a picture uses, so each file stays small.
+const css = (body) => {
+  const has = (c) => new RegExp(`class="[^"]*\\b${c}\\b`).test(body)
+  const rules = []
+  if (has('flow')) rules.push(`.flow path{animation:flow 1.1s steps(11) infinite}@keyframes flow{to{stroke-dashoffset:-48}}`)
+  if (has('twinkle')) rules.push(`.twinkle{animation:tw ${motion.tw.timing} infinite}.t1{animation-delay:-1s}.t2{animation-delay:-2.1s}`, motion.tw.keys)
+  for (const c of ['bob', 'lap', 'fly', 'steam']) if (has(c)) rules.push(`.${c}{animation:${c} ${motion[c].timing} infinite}`, motion[c].keys)
+  if (has('leap')) rules.push(`.leap{animation:leap ${motion.leap.timing} infinite}.l2{animation-delay:-1.9s}`, motion.leap.keys)
+  if (has('cable')) rules.push(`.cable{animation:cable ${motion.cable.timing} infinite alternate}`, motion.cable.keys)
+  return rules.join('') + `@media (prefers-reduced-motion:reduce){*{animation:none!important}}`
+}
 
 const out = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'web', 'drawings')
 fs.mkdirSync(out, { recursive: true })
+for (const f of fs.readdirSync(out)) if (f.endsWith('.svg')) fs.rmSync(path.join(out, f))
+const svg = (body, css) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${css ? `<style>${css}</style>` : ''}${body}${grain}</svg>\n`
 for (const [name, draw] of Object.entries(scenes)) {
   uid = 0
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><style>${CSS}</style>${draw()}${grain}</svg>\n`
-  fs.writeFileSync(path.join(out, `${name}.svg`), svg)
+  const body = draw()
+  fs.writeFileSync(path.join(out, `${name}.${VERSION}.svg`), svg(body, css(body)))
+  // The still copy: the same picture with nothing moving.
+  fs.writeFileSync(path.join(out, `${name}.${VERSION}.still.svg`), svg(body, ''))
 }
-console.log(`drew ${Object.keys(scenes).length} scenes to ${out}`)
+console.log(`drew ${Object.keys(scenes).length} scenes (moving and still) to ${out}`)

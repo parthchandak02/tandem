@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -13,7 +14,20 @@ const inlineTouchIcon = {
     html.replace('/apple-touch-icon.png', `data:image/png;base64,${fs.readFileSync('public/apple-touch-icon.png').toString('base64')}`),
 }
 
+// web/styles.css imports the font packages by name; these lines swap in trimmed copies in web/fonts:
+// Latin and Latin Extended only, woff2 only, and a small italic for the trip's name. The phone then
+// stores about 0.6 MB less, and the Plan's title font is about 45 kB instead of 150 kB.
+const fonts = (file: string) => fileURLToPath(new URL(`web/fonts/${file}`, import.meta.url))
+const fontAlias = [
+  { find: /^@fontsource-variable\/fraunces$/, replacement: fonts('fraunces.css') },
+  { find: /^@fontsource-variable\/fraunces\/full-italic\.css$/, replacement: fonts('fraunces-title.css') },
+  { find: /^@fontsource-variable\/inter\/opsz\.css$/, replacement: fonts('inter.css') },
+  { find: /^@fontsource\/dm-mono\/500\.css$/, replacement: fonts('dm-mono.css') },
+  { find: /^@fontsource\/bebas-neue$/, replacement: fonts('bebas-neue.css') },
+]
+
 export default defineConfig({
+  resolve: { alias: fontAlias },
   define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     inlineTouchIcon,
@@ -69,8 +83,8 @@ export default defineConfig({
     port: Number(process.env.VITE_PORT ?? 5173),
     proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 8793}` },
   },
-  // maplibre-gl is already its own chunk at about 1.1 MB, and the app shell is about 660 kB.
-  // Both are expected, so the limit sits above them instead of the 500 kB default.
+  // maplibre-gl is its own chunk at about 1.1 MB and loads only when a map opens; the app shell is
+  // about 380 kB. Both are expected, so the limit sits above them instead of the 500 kB default.
   // The PWA closeBundle and map worker load often take a few seconds; that is expected, so
   // Rolldown's PLUGIN_TIMINGS check stays off rather than printing on every CI build.
   build: {

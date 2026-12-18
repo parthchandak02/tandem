@@ -1,6 +1,6 @@
 import { SIGN_IN, VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { choosePick, type CellEdit } from '../shared/decide'
 import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
@@ -14,32 +14,55 @@ import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice, reportAs } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
-import { AddSheet, type Kind as AddKind } from './components/AddSheet'
+import type { Kind as AddKind } from './components/AddSheet'
 import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
-import { Search } from './components/Search'
 import { UpdatePrompt } from './components/UpdatePrompt'
-import { WearSheet } from './components/Wear'
-import { WearScreen } from './screens/WearScreen'
 import { reveal } from './lib/reveal'
-import { Profile } from './components/Profile'
-import { MapHome, type MapActions } from './screens/MapHome'
-import { Today } from './screens/Today'
-import { Lists, SEGMENTS, type ListActions, type Segment } from './screens/Lists'
-import { Money } from './screens/Money'
+import type { MapActions } from './screens/MapHome'
+import type { ListActions } from './screens/Lists'
+import { SEGMENTS, type Segment } from './lib/segments'
 import { Trip } from './screens/Trip'
-import { Wallet } from './screens/Wallet'
 import type { Booking, TripDocument } from '../shared/trip'
 import { AlertsSheet, alertCount, alertOptions } from './components/Alerts'
-import { BookFlow, type BookActions } from './components/BookFlow'
+import type { BookActions } from './components/BookFlow'
 import { AddDoc, DocViewer, type NewDoc } from './components/Documents'
-import { Intro } from './components/Intro'
 import { usePeople } from './lib/people'
 import { refreshSubscription } from './lib/push'
 import { seenIntro, setSeenIntro, setTempUnit, tempUnit } from './lib/prefs'
 import { useWeather, WeatherContext } from './lib/weather'
 
-// Each mode shows its own tabs. All stay mounted, so a link or a mode flip never loses your place.
+// Only the Plan and the shared parts load with the page. Every other screen and sheet loads the
+// first time it opens, so a phone has less to download and run before the Plan shows.
+// Once its code is in, a screen draws at once rather than waiting a moment as React.lazy does.
+function onDemand<P extends object>(load: () => Promise<React.ComponentType<P>>) {
+  let Loaded: React.ComponentType<P> | null = null
+  const get = () => load().then((c) => (Loaded = c))
+  const Lazy = lazy(() => get().then((c) => ({ default: c })))
+  const Screen = (props: P) => {
+    // Chosen once, so a screen that mounted while loading isn't mounted again when the code comes in.
+    const [Use] = useState<React.ComponentType<P>>(() => Loaded ?? Lazy)
+    return <Use {...props} />
+  }
+  return Object.assign(Screen, { load: get })
+}
+const MapHome = onDemand(() => import('./screens/MapHome').then((m) => m.MapHome))
+const Today = onDemand(() => import('./screens/Today').then((m) => m.Today))
+const Lists = onDemand(() => import('./screens/Lists').then((m) => m.Lists))
+const Money = onDemand(() => import('./screens/Money').then((m) => m.Money))
+const WearScreen = onDemand(() => import('./screens/WearScreen').then((m) => m.WearScreen))
+const Wallet = onDemand(() => import('./screens/Wallet').then((m) => m.Wallet))
+const Profile = onDemand(() => import('./components/Profile').then((m) => m.Profile))
+const Search = onDemand(() => import('./components/Search').then((m) => m.Search))
+const AddSheet = onDemand(() => import('./components/AddSheet').then((m) => m.AddSheet))
+const BookFlow = onDemand(() => import('./components/BookFlow').then((m) => m.BookFlow))
+const WearSheet = onDemand(() => import('./components/Wear').then((m) => m.WearSheet))
+const Intro = onDemand(() => import('./components/Intro').then((m) => m.Intro))
+const ON_DEMAND = [MapHome, Lists, Money, WearScreen, Wallet, Profile, Search, AddSheet, BookFlow, WearSheet]
+/** What a screen shows for the moment it takes to load the first time. */
+const Loading = () => <div aria-hidden className="shimmer h-full w-full opacity-40" />
+
+// Each mode shows its own tabs. Each stays mounted once opened, so a link or a mode flip never loses your place.
 const TABS = ['Map', 'Plan', 'Lists', 'Wear', 'Money', 'Today', 'Wallet']
 // On the trip, Today leads: it's what you open the app for.
 // One set of tabs (Parth dropped Plan and Trip modes, 25 Nov 2026). The Map tab is now the Trip tab:
@@ -151,77 +174,16 @@ function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => 
   )
 }
 
-export function App() {
-  const [focus, setFocus] = useState<string | null>(null)
-  const update = useUpdate()
-  const [tripId, setTripId] = useState<string | null>(null)
-  const [who, setWho] = useState<string | null | undefined>(undefined)
-  const { trip, doc, queued } = useTrip(tripId)
-  const now = useNow()
-  const conflicts = useLiveQuery(() => db.conflicts.toArray(), [])
-  const [tab, setTab] = useState(tabFromHash)
-  const [segment, setSegment] = useState(segmentFromHash)
-  const [profile, setProfile] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const [jumpDay, setJumpDay] = useState<number | null>(null)
-  const [adding, setAdding] = useState<false | AddKind>(false)
-  const [openItem, setOpenItem] = useState<Item | null>(null)
-  const [dropFor, setDropFor] = useState<Item | null>(null)
-  const [spot, setSpot] = useState<Spot | null>(null)
-  const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
-  const [trips, setTrips] = useState<TripChoice[]>([])
-  const [alertsOpen, setAlertsOpen] = useState(false)
-  const [walletOpen, setWalletOpen] = useState(false)
-  const [wearDay, setWearDay] = useState<number | null>(null)
-  const [later, setLater] = useState(false)
-  const [bookFlow, setBookFlow] = useState<{ start?: string } | null>(null)
-  const [docOpen, setDocOpen] = useState<TripDocument | null>(null)
-  const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
-  const [intro, setIntro] = useState(false)
-  const [unit, setUnit] = useState(tempUnit)
+/** A tab out of sight keeps what it last drew and skips updates until it shows again, so an edit
+ * or the clock only draws the screen you are looking at. It still keeps its place and state. */
+const Kept = memo(function Kept({ children }: { visible: boolean; children: ReactNode }) {
+  return <>{children}</>
+}, (before, after) => !before.visible && !after.visible)
+
+/** The round add button. It keeps its own hidden or shown state, so hiding it while you scroll
+ * draws only the button, not the whole app. */
+function AddButton({ tab, show, onAdd }: { tab: string; show: boolean; onAdd: () => void }) {
   const [fabAway, setFabAway] = useState(false)
-  const { weather, loading: weatherLoading } = useWeather(tripId ?? '')
-  const [people, savePerson] = usePeople()
-
-  useEffect(() => {
-    const onHash = () => {
-      setTab(tabFromHash())
-      setSegment(segmentFromHash())
-    }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // On a keyboard, / or Cmd+K (Ctrl+K) opens search from anywhere except a text box.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null
-      const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName))
-      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
-        e.preventDefault()
-        setSearching(true)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  useEffect(() => {
-    // Viewers aren't one of the travellers, so they skip choosing a name.
-    if (VIEW) setWho(VIEWER)
-    else void getPref('who').then(setWho)
-    void pickTrip().then(setTripId)
-    void listTrips().then(setTrips)
-  }, [])
-
-  useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
-
-  // On the trip, opening the app lands on Today unless a link said otherwise.
-  useEffect(() => {
-    if (!trip || location.hash) return
-    if (todayView(trip, now).day) setTab('Map')
-  }, [trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
   // The add button hides while you scroll down any list and returns when you scroll back up, so it
   // never sits on top of what you're reading. Scroll events don't bubble, so this listens early.
   useEffect(() => {
@@ -252,6 +214,85 @@ export function App() {
       document.removeEventListener('focusout', typing)
     }
   }, [])
+  if (!show) return null
+  return <button data-edit onClick={onAdd} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
+}
+
+export function App() {
+  const [focus, setFocus] = useState<string | null>(null)
+  const update = useUpdate()
+  const [tripId, setTripId] = useState<string | null>(null)
+  const [who, setWho] = useState<string | null | undefined>(undefined)
+  const { trip, doc, queued } = useTrip(tripId)
+  const now = useNow()
+  const conflicts = useLiveQuery(() => db.conflicts.toArray(), [])
+  const [tab, setTab] = useState(tabFromHash)
+  const [opened, setOpened] = useState(() => new Set<string>())
+  useEffect(() => setOpened((s) => (s.has(tab) ? s : new Set(s).add(tab))), [tab])
+  const [segment, setSegment] = useState(segmentFromHash)
+  const [profile, setProfile] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [jumpDay, setJumpDay] = useState<number | null>(null)
+  const [adding, setAdding] = useState<false | AddKind>(false)
+  const [openItem, setOpenItem] = useState<Item | null>(null)
+  const [dropFor, setDropFor] = useState<Item | null>(null)
+  const [spot, setSpot] = useState<Spot | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo?: () => void; at: number } | null>(null)
+  const [trips, setTrips] = useState<TripChoice[]>([])
+  const [alertsOpen, setAlertsOpen] = useState(false)
+  const [walletOpen, setWalletOpen] = useState(false)
+  const [wearDay, setWearDay] = useState<number | null>(null)
+  const [later, setLater] = useState(false)
+  const [bookFlow, setBookFlow] = useState<{ start?: string } | null>(null)
+  const [docOpen, setDocOpen] = useState<TripDocument | null>(null)
+  const [addDoc, setAddDoc] = useState<{ linkTo?: string } | null>(null)
+  const [intro, setIntro] = useState(false)
+  const [unit, setUnit] = useState(tempUnit)
+  const { weather, loading: weatherLoading } = useWeather(tripId ?? '')
+  const [people, savePerson] = usePeople()
+
+  useEffect(() => {
+    const onHash = () => {
+      setTab(tabFromHash())
+      setSegment(segmentFromHash())
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // On a keyboard, / or Cmd+K (Ctrl+K) opens search from anywhere except a text box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA'].includes(el.tagName))
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        e.preventDefault()
+        setSearching(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    // Viewers aren't one of the travellers, so they skip choosing a name.
+    if (VIEW) setWho(VIEWER)
+    else void getPref('who').then(setWho)
+    // The trip saved on this phone shows straight away; the server's list can only confirm or
+    // change it, so weak signal at a trailhead never holds up opening the app.
+    void getPref('trip').then((saved) => saved && setTripId((id) => id ?? saved))
+    void pickTrip().then(setTripId)
+    void listTrips().then(setTrips)
+  }, [])
+
+  useEffect(() => (tripId ? startSync(tripId) : undefined), [tripId])
+
+  // On the trip, opening the app lands on Today unless a link said otherwise.
+  useEffect(() => {
+    if (!trip || location.hash) return
+    if (todayView(trip, now).day) setTab('Map')
+  }, [trip?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
 
   // A phone abroad re-sends its time zone, so 9 AM reminders follow the local clock.
   useEffect(() => {
@@ -279,6 +320,17 @@ export function App() {
     const timer = setTimeout(() => setToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [toast])
+
+  // Once the trip is on screen, the first time the phone is idle, fetch the other screens' code, so
+  // each opens at once later, also with no signal on a phone that hasn't saved this version yet.
+  const shown = !!trip && !!who
+  useEffect(() => {
+    if (!shown) return
+    const warm = () => { for (const c of ON_DEMAND) void c.load().catch(() => {}) }
+    if (!window.requestIdleCallback) return void setTimeout(warm, 500)
+    const id = requestIdleCallback(warm, { timeout: 2000 })
+    return () => cancelIdleCallback(id)
+  }, [shown])
 
   // Warm the photo cache so every day has its picture offline.
   useEffect(() => {
@@ -489,24 +541,22 @@ export function App() {
     <div className="relative flex h-full flex-col md:flex-row">
       <StatusBar queued={queued} onSearch={() => setSearching(true)} alerts={alertCount(trip, me, alertOpts)} onAlerts={() => setAlertsOpen(true)} />
       {alertsOpen && <AlertsSheet trip={trip} who={who} people={people} onSave={savePerson} opts={alertOpts} onClose={() => setAlertsOpen(false)} />}
-      {bookFlow && <BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} />}
+      {bookFlow && <Suspense fallback={null}><BookFlow trip={trip} who={who} now={now} startId={bookFlow.start} actions={book} onClose={() => setBookFlow(null)} /></Suspense>}
       {addDoc && <AddDoc trip={trip} linkTo={addDoc.linkTo} onSave={saveDoc} onClose={() => setAddDoc(null)} />}
       {docOpen && <DocViewer doc={docOpen} onClose={() => setDocOpen(null)} onDelete={(d) => remove('Documents', d.id, d.title)} />}
-      {intro && <Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} />}
+      {intro && <Suspense fallback={null}><Intro who={who} onClose={() => { setSeenIntro(); setIntro(false) }} onAlerts={() => { setSeenIntro(); setIntro(false); setAlertsOpen(true) }} /></Suspense>}
       {update && !later && <UpdatePrompt onUpdate={update} onLater={() => setLater(true)} />}
       {walletOpen && (
         <div role="dialog" aria-modal="true" aria-label="Wallet" className="enter fixed inset-0 z-30 flex flex-col bg-paper">
           <button onClick={() => setWalletOpen(false)} className="press glass shadow-card fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-40 flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full px-5 font-bold"><Icon name="map" size={18} />Back to trip</button>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-24"><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto pb-24"><Suspense fallback={<Loading />}><Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} /></Suspense></div>
         </div>
       )}
-      {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} />}
-      {searching && <Search trip={trip} onClose={() => setSearching(false)} onPick={pick} />}
-      {adding && <AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} />}
+      {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <Suspense fallback={null}><WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} /></Suspense>}
+      {searching && <Suspense fallback={null}><Search trip={trip} onClose={() => setSearching(false)} onPick={pick} /></Suspense>}
+      {adding && <Suspense fallback={null}><AddSheet start={adding} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} /></Suspense>}
       {openItem && !VIEW && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} />}
-      {tab !== 'Map' && tab !== 'Wear' && (
-        <button data-edit onClick={() => setAdding('Activity')} aria-label="Add something" className={`fab ${fabAway ? 'away' : ''} press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-[9] flex size-14 items-center justify-center rounded-full bg-teal text-on-teal shadow-lg md:right-6 md:bottom-6`}><Icon name="plus" size={26} /></button>
-      )}
+      <AddButton tab={tab} show={tab !== 'Map' && tab !== 'Wear'} onAdd={() => setAdding('Activity')} />
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full px-4 py-2 md:bottom-6">
           <p className="min-w-0 truncate text-sm font-semibold">{toast.text}</p>
@@ -514,6 +564,7 @@ export function App() {
         </div>
       )}
       {profile && (
+        <Suspense fallback={null}>
         <Profile
           trip={trip}
           trips={trips}
@@ -527,15 +578,19 @@ export function App() {
           onUnit={(u) => { setTempUnit(u); setUnit(u) }}
           onAlerts={() => { setProfile(false); setAlertsOpen(true) }}
         />
+        </Suspense>
       )}
       {conflicts?.length ? (
         <div className="pt-safe absolute inset-x-0 top-0 z-40 pt-10">
           {conflicts.map((c) => <ConflictBanner key={c.id} conflict={c} doc={doc} who={who} />)}
         </div>
       ) : null}
-      {/* Tabs stay mounted, so each keeps its scroll position like a native app. */}
-      {TABS.map((t) => (
+      {/* A tab mounts the first time it opens, then stays mounted, so each keeps its scroll
+          position like a native app. */}
+      {TABS.filter((t) => t === tab || opened.has(t)).map((t) => (
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
+          <Kept visible={t === tab}>
+          <Suspense fallback={<Loading />}>
           {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
           {t === 'Today' && <Today trip={trip} now={now} actions={actions} />}
           {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={add} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
@@ -544,6 +599,8 @@ export function App() {
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
           {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={false} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
+          </Suspense>
+          </Kept>
         </div>
       ))}
       {/* A bottom bar on a phone, a rail down the side on a wide screen. */}

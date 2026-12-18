@@ -30,10 +30,8 @@ import { docsFor, hasOfflineDoc, bookingLinks } from '../../shared/documents'
 import type { TripDocument } from '../../shared/trip'
 import { DocLinks, DocList } from '../components/Documents'
 
-// To book is one tab with a chip per category; All is the Bookings page. Docs, Checks and Deleted are
-// still pages of their own, reached from links, the bell and search rather than tabs.
-export const SEGMENTS = ['Bookings', 'Flights', 'Stays', 'Car', 'Activities', 'Dining', 'Visas', 'Checklist', 'Ideas', 'Docs', 'Checks', 'Deleted'] as const
-export type Segment = (typeof SEGMENTS)[number]
+import { SEGMENTS, type Segment } from '../lib/segments'
+export { SEGMENTS, type Segment }
 
 export interface ListActions {
   onLike: (stay: Stay) => void
