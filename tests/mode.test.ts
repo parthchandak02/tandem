@@ -16,6 +16,9 @@ async function load({ path = '/', stored = null, viewMeta = false }: Setup = {})
   const reload = vi.fn()
   const assign = vi.fn()
   vi.stubGlobal('location', { pathname: path, reload, assign })
+  // Each load is a new page: its own session store, so the once-a-minute reload guard starts clear.
+  const session = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => session.set(k, v) })
   vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } })
   const classes = new Set<string>()
   vi.stubGlobal('document', {
