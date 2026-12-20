@@ -6,6 +6,7 @@ import type { DataTab } from '../../shared/format'
 import type { Lines } from '../../shared/map'
 import type { ReadinessRowSummary, ReadinessSummary } from '../../shared/readiness'
 import { db, getPref, setPref, type StoredDoc } from './db'
+import { bootProblem } from './boot'
 
 export type NetState = 'online' | 'offline'
 
@@ -28,12 +29,18 @@ let reportName = ''
 /** Who is on this phone, sent with each request so the server knows which version each phone runs. */
 export const reportAs = (name: string) => { reportName = name }
 
+/** How long a request may take. Weak signal can leave a request open for minutes, and the app
+ * would wait with it; past this it counts as no signal and the saved copy carries on. */
+const WAIT_MS = 20_000
+
 async function call(path: string, init?: RequestInit): Promise<Response | null> {
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), WAIT_MS)
   try {
     const headers = new Headers(init?.headers)
     headers.set('X-Tandem-Built', __BUILT__)
     if (reportName) headers.set('X-Tandem-Who', reportName)
-    const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin' })
+    const res = await fetch(api(path), { ...init, headers, cache: 'no-store', credentials: 'same-origin', signal: stop.signal })
     // Signed out or in since the page opened: it reloads into the right mode (web/lib/view.ts).
     if (noteAnswer(res) === 'switching') return null
     setState('online')
@@ -41,6 +48,8 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
   } catch {
     setState('offline')
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -48,7 +57,11 @@ async function call(path: string, init?: RequestInit): Promise<Response | null> 
 let tripList: Promise<TripChoice[] | null> | null = null
 function fetchTrips() {
   if (!tripList) {
-    const list = call('/api/trips').then((res) => (res?.ok ? (res.json() as Promise<TripChoice[]>) : null))
+    const list = call('/api/trips').then((res) => {
+      if (!res) bootProblem(navigator.onLine ? 'server' : 'offline')
+      else if (!res.ok) bootProblem('server')
+      return res?.ok ? (res.json() as Promise<TripChoice[]>) : null
+    })
     tripList = list
     // Later calls, like switching trips in Profile, ask again.
     void list.catch(() => null).then(() => setTimeout(() => { if (tripList === list) tripList = null }, 2000))
@@ -86,7 +99,11 @@ export async function refresh(tripId: string): Promise<boolean> {
   const res = await call(`/api/trips/${tripId}`, {
     headers: stored ? { 'If-None-Match': `"${stored.version}"` } : {},
   })
-  if (!res) return false
+  if (!res) {
+    bootProblem(navigator.onLine ? 'server' : 'offline')
+    return false
+  }
+  if (!res.ok && res.status !== 304) bootProblem('server')
   const at = new Date().toISOString()
   if (res.status === 304 && stored) await db.docs.put({ ...stored, fetchedAt: at })
   else if (res.ok) await db.docs.put((await res.json()) as StoredDoc)

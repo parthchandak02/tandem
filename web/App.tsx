@@ -11,6 +11,7 @@ import { dayPhoto } from '../shared/dayPhoto'
 import { confirmEdits, type Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
+import { bootProblem, bootState, bootStep, onBoot, reloadFresh, within } from './lib/boot'
 import { addRow, listTrips, pickTrip, setCell, startSync, type TripChoice, reportAs } from './lib/sync'
 import { useNet, useNow, useTrip } from './lib/useTrip'
 import { useUpdate } from './lib/useUpdate'
@@ -160,6 +161,43 @@ function ConflictBanner({ conflict, doc, who }: { conflict: Conflict; doc: Store
   )
 }
 
+const PROBLEM = {
+  offline: { title: 'No signal', hint: 'This phone has no saved copy yet. Find signal, then try again.' },
+  server: { title: 'Can\'t reach Tandem', hint: 'Check your signal, or try again in a minute.' },
+  storage: { title: 'Phone storage is stuck', hint: 'Closing and reopening the app usually fixes it.' },
+} as const
+
+/** The opening screen says what it's waiting on, and offers a way out when something goes wrong
+ * or takes too long, so it never just sits there (Parth, 20 Dec 2026). */
+function Opening() {
+  const [{ step, problem }, setBoot] = useState(bootState)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => onBoot(() => setBoot(bootState())), [])
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 10_000)
+    return () => clearTimeout(t)
+  }, [])
+  const issue = problem ? PROBLEM[problem] : slow ? { title: 'Taking a while', hint: 'Still trying. Weak signal can slow the first open.' } : null
+  return (
+    <main className="flex h-full flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b p-8 pb-24 text-white">
+      <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
+      <p role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-lg font-semibold">
+        {!problem && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+        {issue ? issue.title : `${step}...`}
+      </p>
+      {issue && (
+        <div className="enter mt-3 flex max-w-sm flex-col gap-3">
+          <p className="font-medium text-white/80">{issue.hint}</p>
+          <div className="flex gap-2">
+            <button onClick={() => location.reload()} className="press min-h-11 rounded-xl bg-white px-5 font-bold text-[#1f1913]">Try again</button>
+            {(problem === 'server' || slow) && <button onClick={() => void reloadFresh()} className="press min-h-11 rounded-xl border-2 border-white/70 px-4 font-bold">Reload app</button>}
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
+
 function WhoPicker({ names, onPick }: { names: string[]; onPick: (n: string) => void }) {
   return (
     <main className="mx-auto flex h-full w-full max-w-md flex-col justify-center gap-3 px-6">
@@ -278,10 +316,19 @@ export function App() {
     // Viewers aren't one of the travellers, so they skip choosing a name.
     if (VIEW) setWho(VIEWER)
     else void getPref('who').then(setWho)
+    // The phone's own store can stall on iPhone after the app sat in the background; say so
+    // rather than wait on it forever.
+    void within(getPref('trip'), 6000).catch(() => bootProblem('storage'))
     // The trip saved on this phone shows straight away; the server's list can only confirm or
     // change it, so weak signal at a trailhead never holds up opening the app.
-    void getPref('trip').then((saved) => saved && setTripId((id) => id ?? saved))
-    void pickTrip().then(setTripId)
+    void getPref('trip').then((saved) => {
+      if (saved) setTripId((id) => id ?? saved)
+      else bootStep('Getting your trip')
+    })
+    void pickTrip().then((id) => {
+      setTripId(id)
+      if (!id && !bootState().problem) bootProblem(navigator.onLine ? 'server' : 'offline')
+    })
     void listTrips().then(setTrips)
   }, [])
 
@@ -337,14 +384,7 @@ export function App() {
     for (const d of trip?.days ?? []) { const p = dayPhoto(trip!, d).photo; if (p) new Image().src = p }
   }, [trip?.days])
 
-  if (!trip || !doc || who === undefined) {
-    return (
-      <main className="flex h-full flex-col justify-end bg-gradient-to-br from-photo-a to-photo-b p-8 pb-24 text-white">
-        <p className="text-5xl font-extrabold tracking-tight">Tandem</p>
-        <p className="font-hand mt-1 text-3xl">packing your trip...</p>
-      </main>
-    )
-  }
+  if (!trip || !doc || who === undefined) return <Opening />
   if (!who || (!VIEW && !trip.travellers.includes(who))) {
     return (
       <WhoPicker
