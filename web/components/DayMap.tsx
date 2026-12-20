@@ -2,19 +2,23 @@
 // 25 Nov 2026). It is the same live map as the Map tab, so it works with no signal from the saved
 // map, shows only that day's route and pins, and a pin opens its plan.
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { dayStops, driveTime, tripLegs, type Lines, type Pin } from '../../shared/map'
 import type { Day, Trip } from '../../shared/trip'
 import { db } from '../lib/db'
 import { basemap, linzKey } from '../lib/prefs'
 import { Icon } from './Icon'
-import { MapView } from './MapView'
 
 const NO_LINES: Lines = {}
+// The map code loads only when a day's map comes near the screen, not with the Plan.
+const MapView = lazy(() => import('./MapView').then((m) => ({ default: m.MapView })))
 
 /** Ask the Map tab to show a day; MapHome listens for this. */
 export const MAP_DAY_EVENT = 'tandem:map-day'
+/** The day last asked for, so the Map tab can still show it when it only mounts after the ask. */
+export const askedMapDay: { day: number | null } = { day: null }
 export function openOnMap(day: number) {
+  askedMapDay.day = day
   window.dispatchEvent(new CustomEvent(MAP_DAY_EVENT, { detail: day }))
   location.hash = 'Map'
 }
@@ -48,7 +52,7 @@ export function DayMap({ trip, day, onPin }: { trip: Trip; day: Day; onPin: (pin
   }, [])
   return (
     <div ref={box} data-day-map={day.day} className="relative mb-2 h-56 overflow-hidden rounded-card bg-paper">
-      {near && <MapView mini trip={trip} lines={lines} activeDay={day.day} fit={fit} padding={{ top: 28, bottom: 52, left: 36 }} visible onPin={onPin} onLeg={() => {}} basemap={basemap()} linzKey={linzKey()} />}
+      {near && <Suspense fallback={null}><MapView mini trip={trip} lines={lines} activeDay={day.day} fit={fit} padding={{ top: 28, bottom: 52, left: 36 }} visible onPin={onPin} onLeg={() => {}} basemap={basemap()} linzKey={linzKey()} /></Suspense>}
       <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
         {minutes > 0 ? <span className="glass flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-bold text-ink"><Icon name="car" size={14} />{driveTime(minutes)}</span> : <span />}
         <button onClick={() => openOnMap(day.day)} className="press tap-44 glass pointer-events-auto flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-ink"><Icon name="map" size={14} />Big map</button>

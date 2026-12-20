@@ -52,6 +52,13 @@ export function noteAnswer(res: Response): Answer {
   const want: Mode = viewer ? 'view' : 'edit'
   if (stored() !== want) browserStorage()?.setItem(KEY, want)
   if (VIEW === viewer) return 'ok'
+  // If the mode can't be saved (storage blocked), reloading would land in the same mode again and
+  // loop on the opening screen; one reload a minute at most, then carry on in this mode.
+  try {
+    const last = Number(sessionStorage.getItem('tandemSwitchAt') ?? 0)
+    if (Date.now() - last < 60_000) return 'ok'
+    sessionStorage.setItem('tandemSwitchAt', String(Date.now()))
+  } catch { /* no session store: reload as before */ }
   location.reload()
   return 'switching'
 }

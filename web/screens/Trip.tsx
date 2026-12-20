@@ -1,5 +1,5 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { dateParts, dayItems, dayLabel, daysUntil, localDate, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
@@ -15,7 +15,10 @@ import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance } from '../../shared/balance'
-import { dayDrawing } from '../lib/drawings'
+import { dayDrawing, dayDrawingStill } from '../lib/drawings'
+
+/** Asked for less motion: every drawing stays still. */
+const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 import { VIEW } from '../lib/view'
 
 
@@ -60,27 +63,33 @@ const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | nu
 
 /** The top of a day, the same on a phone and in each wide column (Parth, 16 Dec 2026): its drawing,
  * then where it is and what you do, so a glance says what the day is about. */
-function DayHeader({ day, active, pulse }: { day: Day; active: boolean; pulse: number }) {
+const DayHeader = memo(function DayHeader({ day, active, pulse }: { day: Day; active: boolean; pulse: number }) {
   const parts = dateParts(day.date)
+  // The date shows once, in the pill; the area and title sit on the drawing, so nothing repeats
+  // (Parth, 17 Dec 2026). Only the day in view moves: the still copy sits under it.
+  const when = [day.day, `${parts.weekday} ${parts.date} ${parts.month}`.toUpperCase()].filter((x) => x !== '').join(' · ')
   return (
     <header data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
-      <div className="relative h-[clamp(112px,34cqw,150px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(104px,13cqw,140px)]">
-        <img src={dayDrawing(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />
-        <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{[day.day, parts.weekday.toUpperCase()].filter((x) => x !== '').join(' · ')}</span>
-        {day.area && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-linear-to-t from-[#1f3a4d]/85 via-[#1f3a4d]/45 to-transparent" />}
-        {day.area && <span className="poster-label absolute bottom-1.5 left-3 right-3 truncate text-[clamp(22px,6.4cqw,30px)] uppercase @min-[600px]:text-[clamp(20px,2.4cqw,28px)]">{day.area}</span>}
+      <div className="relative h-[clamp(132px,40cqw,176px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(120px,15cqw,160px)]">
+        <img src={dayDrawingStill(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />
+        {active && !STILL && <img src={dayDrawing(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />}
+        <span aria-hidden className="drawing-dim absolute inset-0" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[70%] bg-linear-to-t from-[#1f3a4d]/90 via-[#1f3a4d]/50 to-transparent" />
+        <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{when}</span>
         <span className="absolute top-2 right-2"><span className="glass-crisp block rounded-full px-2 text-[12px] leading-[22px] font-semibold whitespace-nowrap text-ink empty:hidden"><DayWeather date={day.date} note={day.weather} /></span></span>
-      </div>
-      <div className="px-3 pt-2 pb-2.5">
-        <p className="truncate text-[12px] font-bold tracking-wide text-muted uppercase">{parts.date} {parts.month}</p>
-        <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold">{day.title}</h1>
+        <div className="absolute inset-x-3 bottom-2 text-[#fbf3e4]">
+          {day.area && <p className="poster-label truncate text-[clamp(15px,4.4cqw,19px)] uppercase @min-[600px]:text-[clamp(14px,1.7cqw,18px)]">{day.area}</p>}
+          <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold [text-shadow:0_1px_3px_rgb(0_0_0/.45)]">{day.title}</h1>
+        </div>
       </div>
       {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
     </header>
   )
-}
+})
 
-function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+/** Swiping changes which day is active, so only the two days whose active state changed render
+ * again; the rest keep what they drew. Every callback it gets is stable for that reason. */
+const DayPage = memo(function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
   /** The day you're on: its card lifts and its photo slowly zooms. */
   active: boolean
   /** Goes up each time you jump to this day, which plays the gold ring once. */
@@ -95,11 +104,13 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
   onPlanIn: (item: Item) => void
   onWear: (day: number) => void
 }) {
-  const items = dayItems(trip, day.day)
-  const done = items.filter((i) => i.done)
-  const left = items.filter((i) => !i.done)
+  const items = useMemo(() => dayItems(trip, day.day), [trip, day.day])
+  const done = useMemo(() => items.filter((i) => i.done), [items])
+  const left = useMemo(() => items.filter((i) => !i.done), [items])
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
+  const balance = useMemo(() => dayBalance(trip, day), [trip, day])
+  const optional = useMemo(() => optionalItems(trip, day.day), [trip, day.day])
   const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
   const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
   const toggleMap = (open: boolean) => {
@@ -107,9 +118,9 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
     setDayMapOpen(day.id, open)
   }
   return (
-    <section className="scroller h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
+    <section className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       <DayHeader day={day} active={active} pulse={pulse} />
-      <DayBalanceBar b={dayBalance(trip, day)}>
+      <DayBalanceBar b={balance}>
         {canMap && (
           <button data-full onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
             <span className={`flex h-6 items-center rounded-full border-2 px-1.5 ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} /></span>
@@ -136,14 +147,14 @@ function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrd
           {(stay || day.nightAt === 'Transit') && <ul className="shadow-card mt-2 rounded-card bg-card"><NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} /></ul>}
         </>
       )}
-      <OptionalList items={optionalItems(trip, day.day)} onOpen={(i) => onOpen(i.id, day.day)} onPlanIn={onPlanIn} />
+      <OptionalList items={optional} onOpen={(i) => onOpen(i.id, day.day)} onPlanIn={onPlanIn} />
       <AddItem day={day} onAdd={onAdd} />
     </section>
   )
-}
+})
 
 /** The trip's name, centred in a storybook face, with its dates and how long until it starts. */
-function TripTitle({ trip, now }: { trip: TripData; now: number }) {
+const TripTitle = memo(function TripTitle({ trip, now }: { trip: TripData; now: number }) {
   const first = trip.days[0], last = trip.days[trip.days.length - 1]
   const until = first ? daysUntil(first.date, localDate(now, trip.timeZone)) : 0
   const today = todayView(trip, now).day
@@ -158,7 +169,7 @@ function TripTitle({ trip, now }: { trip: TripData; now: number }) {
       {(span || when) && <p className="text-[13px] font-semibold text-muted">{span}{span && when && ' · '}{when && <span className="text-ink">{when}</span>}</p>}
     </div>
   )
-}
+})
 
 export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlanIn, onWear, places, onDoc, onBookFlow, visible, jump = null, onJumped }: {
   onOrder: (items: Item[]) => void
@@ -178,8 +189,10 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   jump?: number | null
   onJumped?: () => void
 }) {
-  const startIndex = Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0)
-  const [index, setIndex] = useState(startIndex)
+  // Worked out once: it goes through every plan of the trip.
+  const [index, setIndex] = useState(() => Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0))
+  const indexNow = useRef(index)
+  indexNow.current = index
   const [pulse, setPulse] = useState({ i: -1, n: 0 })
   const ring = (i: number) => setPulse((p) => ({ i, n: p.n + 1 }))
   const [style, setStyle] = useState<CardStyle>(cardStyle)
@@ -189,6 +202,20 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const [open, setOpenRaw] = useState<{ id: string; day: number } | null>(null)
   // Signed out, plans don't open (Parth, 16 Dec 2026: the guest view stays simple).
   const setOpen = (o: { id: string; day: number } | null) => { if (!VIEW) setOpenRaw(o) }
+  // The days get callbacks that never change, which call whatever the latest ones are, so a swipe
+  // draws only the days whose look it changes.
+  const latest = useRef({ onTick, onAdd, onOrder, onPlanIn, onWear })
+  latest.current = { onTick, onAdd, onOrder, onPlanIn, onWear }
+  const dayActions = useMemo(() => ({
+    onOpen: (id: string, d: number) => { if (!VIEW) setOpenRaw({ id, day: d }) },
+    onTick: (item: Item) => latest.current.onTick(item),
+    onAdd: ((d, plan, optional) => latest.current.onAdd(d, plan, optional)) as Add,
+    onOrder: (items: Item[]) => latest.current.onOrder(items),
+    onPlanIn: (item: Item) => latest.current.onPlanIn(item),
+    onWear: (d: number) => latest.current.onWear(d),
+  }), [])
+  // The date bar's labels only change with the days.
+  const dateBar = useMemo(() => trip.days.map((d) => ({ d, parts: dateParts(d.date), label: `Day ${d.day}, ${dayLabel(d.date)}${d.title ? `: ${d.title}` : ''}` })), [trip.days])
   // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
   const pager = useRef<HTMLDivElement>(null)
@@ -254,15 +281,14 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
       <div className="shrink-0 px-3 pb-2 @min-[600px]:px-5">
         <div className="flex items-center">
           <div ref={strip} className="pager flex min-w-0 gap-1 overflow-x-auto pt-1.5 pb-0.5">
-            {trip.days.map((d, i) => {
-              const parts = dateParts(d.date)
+            {dateBar.map(({ d, parts, label }, i) => {
               const inView = i >= index && i < index + cols
               return (
                 <button
                   key={d.id}
                   onClick={() => go(i)}
                   aria-current={i === index ? 'true' : undefined}
-                  aria-label={`Day ${d.day}, ${dayLabel(d.date)}${d.title ? `: ${d.title}` : ''}`}
+                  aria-label={label}
                   className={`press grid h-11 min-w-11 shrink-0 content-center justify-items-center rounded-card px-1 text-[12px] leading-tight font-bold ${inView ? 'bg-sun/25 text-ink' : 'bg-card text-muted'}`}
                   style={{ boxShadow: i === index ? 'inset 0 0 0 var(--ring-w) var(--teal)' : undefined }}
                 >
@@ -282,12 +308,18 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         data-day-pager
         onScroll={(e) => {
           const el = e.currentTarget
-          if (placed.current && el.clientWidth) setIndex(Math.round(el.scrollLeft / pageWidth(el)))
+          if (!placed.current || !el.clientWidth) return
+          // Scroll fires every frame of a swipe; only a new day is worth a render.
+          const i = Math.round(el.scrollLeft / pageWidth(el))
+          if (i !== indexNow.current) {
+            indexNow.current = i
+            setIndex(i)
+          }
         }}
         className="pager relative flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d, i) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} active={i === index} pulse={pulse.i === i ? pulse.n : 0} onOpen={(id, day) => setOpen({ id, day })} onTick={onTick} onAdd={onAdd} onOrder={onOrder} onPlanIn={onPlanIn} onWear={onWear} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} active={i === index} pulse={pulse.i === i ? pulse.n : 0} {...dayActions} />
         ))}
         <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>

@@ -22,7 +22,8 @@ export function createApp(store: Store, dataDir: string, distDir = 'dist', lines
     await next()
     // A route may ask for a short private cache, like site logos; never a public one.
     if (c.res.headers.get('Cache-Control')?.startsWith('private, max-age')) return
-    c.header('Cache-Control', c.res.ok && /^\/(photos|files)\//.test(c.req.path) ? 'private, max-age=31536000, immutable' : 'private, no-store')
+    // Built files in /assets have their content's hash in the name, so the phone may keep them.
+    c.header('Cache-Control', c.res.ok && /^\/(photos|files|assets)\//.test(c.req.path) ? 'private, max-age=31536000, immutable' : 'private, no-store')
   })
   const data = path.relative(process.cwd(), dataDir)
   for (const prefix of ['/photos/*', '/maps/*', '/files/*']) {

@@ -154,6 +154,8 @@ check('removed booking is gone from Book next and its count', await flow.getByTe
 await flow.getByRole('button', { name: 'Close' }).click()
 await page.getByRole('link', { name: /^Deleted/ }).click()
 const deletedRow = page.locator('[data-row="bk-0005"]')
+// The list changes on the hash change, a moment after the tap.
+await deletedRow.waitFor({ timeout: 3000 }).catch(() => {})
 check('removed booking appears under Lists, Deleted', await deletedRow.isVisible())
 await deletedRow.getByRole('button', { name: 'Restore' }).click()
 let restoredRow = await row('Bookings', 'bk-0005')
@@ -162,6 +164,7 @@ for (let i = 0; i < 20 && restoredRow.Deleted === 'TRUE'; i++) {
   restoredRow = await row('Bookings', 'bk-0005')
 }
 await page.getByRole('link', { name: /^To book/ }).click()
+await page.locator('[data-row-slim="bk-0005"]').waitFor({ timeout: 3000 }).catch(() => {})
 check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await page.locator('[data-row-slim="bk-0005"]').isVisible() && await page.getByRole('group', { name: '1 of 5 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
 
 // Stays say whether they're booked, and book from right there.
