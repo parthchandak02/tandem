@@ -79,6 +79,15 @@ function ConfirmChip({ code }: { code: string }) {
   )
 }
 
+/** The IDs whose linked documents belong to a hero plan: the item itself and its booking(s). */
+function heroDocIds(trip: Trip, item: Item): string[] {
+  return [
+    item.id,
+    ...(item.bookingId ? [item.bookingId] : []),
+    ...trip.bookings.filter((b) => b.itemIds.includes(item.id)).map((b) => b.id),
+  ]
+}
+
 /** What the collapsed sheet shows: the day, and the one thing to do next. */
 export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day: Day; now: number; actions: TripSheetActions; onDay: (day: number) => void }) {
   const view = todayView(trip, now)
@@ -91,6 +100,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
   const hero = isToday ? (view.now ?? view.next) : items.find((i) => !i.done) ?? null
   const heroDay = hero && hero.day === day.day
   const code = isToday && hero && heroDay ? confirmation(trip, hero) : ''
+  const docs = isToday && hero && heroDay ? docsFor(trip, ...heroDocIds(trip, hero)) : []
   const label = !hero ? '' : isToday ? (view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`) : 'First up'
   return (
     <div className="px-4">
@@ -114,6 +124,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
           </button>
           {code && <ConfirmChip code={code} />}
+          {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} surface="card" /></div>}
           <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
             <a data-full href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
             {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
