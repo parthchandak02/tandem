@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packGroups, packingList, runs, splitShared, suggestWear, wearing } from '../shared/wear'
+import { packingList, splitShared, suggestWear, wearing } from '../shared/wear'
 import type { WeatherReading } from '../shared/weather'
 import { setCell, trip } from './helpers'
 
@@ -11,10 +11,10 @@ describe('what to wear', () => {
   const day2 = t.days.find((d) => d.day === 2)!
 
   it('a hiking day gets boots and hiking layers, and rain adds a rain jacket', () => {
-    const dry = suggestWear(t, day2, { cut: 'mens', style: 'casual' }, reading({}))
+    const dry = suggestWear(t, day2, { cut: 'mens', style: 'casual' }, [reading({})])
     expect(pieces(dry)).toEqual(expect.arrayContaining(['Hiking pants', 'Hiking boots']))
     expect(dry.hint).toBe('Hike')
-    const wet = suggestWear(t, day2, { cut: 'womens', style: 'casual' }, reading({ rainChance: 80 }))
+    const wet = suggestWear(t, day2, { cut: 'womens', style: 'casual' }, [reading({ rainChance: 80 })])
     expect(wet.hint).toBe('Rain')
     expect(pieces(wet)).toEqual(expect.arrayContaining(['Rain jacket', 'Waterproof hiking boots', 'Hiking leggings or pants']))
   })
@@ -22,7 +22,7 @@ describe('what to wear', () => {
   it('hot pools mean swimwear and a towel', () => {
     const t3 = trip()
     const day3 = t3.days.find((d) => d.day === 3)!
-    expect(pieces(suggestWear(t3, day3, { cut: '', style: 'casual' }, reading({ high: 20 })))).toEqual(expect.arrayContaining(['Swimwear', 'Quick-dry towel']))
+    expect(pieces(suggestWear(t3, day3, { cut: '', style: 'casual' }, [reading({ high: 20 })]))).toEqual(expect.arrayContaining(['Swimwear', 'Quick-dry towel']))
   })
 
   it('a dinner out follows the cut and the style', () => {
@@ -32,14 +32,28 @@ describe('what to wear', () => {
       setCell(r, 'Itinerary', 'it-0006', 'Plan', 'Kaiseki dinner')
     })
     const d = t2.days.find((x) => x.day === 2)!
-    expect(pieces(suggestWear(t2, d, { cut: 'mens', style: 'dressy' }, reading({})))).toContain('Blazer, collared shirt and chinos')
-    expect(pieces(suggestWear(t2, d, { cut: 'womens', style: 'casual' }, reading({})))).toContain('Dress or nice top and trousers')
+    expect(pieces(suggestWear(t2, d, { cut: 'mens', style: 'dressy' }, [reading({})]))).toContain('Blazer, collared shirt and chinos')
+    expect(pieces(suggestWear(t2, d, { cut: 'womens', style: 'casual' }, [reading({})]))).toContain('Dress or nice top and trousers')
   })
 
   it('a cold day adds warm layers; typical weather is flagged', () => {
-    const s = suggestWear(t, day2, { cut: '', style: 'casual' }, reading({ high: 9, low: 2, kind: 'typical' }))
+    const s = suggestWear(t, day2, { cut: '', style: 'casual' }, [reading({ high: 9, low: 2, kind: 'typical' })])
     expect(pieces(s)).toEqual(expect.arrayContaining(['Fleece or merino layer', 'Down jacket']))
     expect(s.typical).toBe(true)
+  })
+
+  it('a cold mountain counts even when the night is somewhere warm', () => {
+    const s = suggestWear(t, day2, { cut: '', style: 'casual' }, [reading({ high: 20, low: 12 }), reading({ name: 'Ski field', high: 13, low: 3, kind: 'typical', rainChance: 50 })])
+    expect(pieces(s)).toEqual(expect.arrayContaining(['Down jacket', 'Warm hat and gloves', 'Rain jacket']))
+    expect(s.pieces.find((p) => p.piece === 'Down jacket')!.why).toBe('Ski field, 13° / 3°')
+    expect(s.pieces.find((p) => p.piece === 'Rain jacket')!.why).toBe('Rain 5 in 10 days')
+  })
+
+  it('a day on the water never suggests jeans', () => {
+    const t3 = trip()
+    const s = suggestWear(t3, t3.days.find((d) => d.day === 3)!, { cut: '', style: 'casual' }, [reading({ high: 20 })])
+    expect(pieces(s)).toContain('Dry clothes for after')
+    expect(pieces(s).join()).not.toMatch(/jeans/)
   })
 
   it('a traveller\'s own picks win over the suggestions', () => {
@@ -62,7 +76,7 @@ describe('clothing kinds for the mini icons', () => {
   })
   it('shows the few that set the day apart, everyday clothes only when nothing else', async () => {
     const { chipKinds } = await import('../shared/wear')
-    expect(chipKinds(['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece'])).toEqual(['jacket', 'shoe', 'layer'])
+    expect(chipKinds(['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece'])).toEqual(['jacket', 'layer', 'hat'])
     expect(chipKinds(['Linen shirt and shorts'])).toEqual(['top'])
   })
 })
@@ -75,16 +89,5 @@ describe('Wear tab helpers', () => {
     ])
     expect(r.shared).toEqual(['Rain jacket', 'Hiking boots'])
     expect(r.own).toEqual([{ who: 'A', pieces: ['Chinos'] }, { who: 'B', pieces: ['Dress'] }])
-  })
-
-  it('groups the packing list like a suitcase, skipping empty groups', () => {
-    const g = packGroups([{ piece: 'Swimwear' }, { piece: 'Hiking boots' }, { piece: 'Rain jacket' }, { piece: 'Joggers and a soft tee' }])
-    expect(g.map((x) => x.label)).toEqual(['Clothes', 'Jackets', 'Shoes', 'Swim'])
-  })
-
-  it('merges back-to-back days with the same clothes, and only those', () => {
-    const d = (day: number, hint: string, p: string) => ({ day: { day }, hint, rows: [{ who: 'A', pieces: [p] }] })
-    const out = runs([d(1, 'Swim', 'x'), d(2, 'Swim', 'x'), d(3, 'Rain', 'x'), d(5, 'Rain', 'x')])
-    expect(out.map((r) => r.map((x) => x.day.day))).toEqual([[1, 2], [3], [5]])
   })
 })

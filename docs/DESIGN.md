@@ -18,7 +18,7 @@ A thing that can be booked or done shows the timeline's status circle (`StateCir
 | State | Look |
 |---|---|
 | Booked | green tick badge in the corner |
-| To book | orange ring and an orange "!" badge |
+| To book | orange ring and an orange "!" badge (an orange outline on a packing row means it is still to buy) |
 | Optional | dashed grey ring |
 | Done | solid blue circle with a tick |
 
@@ -52,7 +52,7 @@ photo cards only appear when a row is opened or when choosing between options si
 ### A day opens with its drawing
 Every width shows the same thing (Parth, 16 Dec 2026): a date bar on top, then each day starts
 with one header card: the day's drawing with its "4 · TUE 12 JAN" pill (the only place the card
-shows the date) and weather on top, and the area (where) in small caps over a short title (what,
+shows the date) on top, and the area (where) in small caps over a short title (what,
 2 to 5 words) at its foot. Nothing repeats below the drawing (Parth, 17 Dec 2026). Drawings are cartoons
 in one hand, made by `scripts/drawings.mjs` into `web/drawings/` (one palette, one ink line, one
 paper grain, a little gentle motion, only on the day in view; other days show the still copy); a day names one in its Drawing column, or links its own image
@@ -60,6 +60,18 @@ there, which wins. New drawings join the same generator so the set stays cohesiv
 places and options, not on day headers. The trip's name sits centred above in Fraunces' soft
 italic (`.trip-title`), with its dates and days to go; the key to the circles sits behind the i at
 the end of the date bar.
+
+### Weather and clothes sit together
+Under the drawing is one slim card (`DayKit`): a line per place (sky, high and low, rain, name), then
+the kinds of clothes the day calls for, an icon and a word each. One tap opens the reasons and each
+person's clothes. Typical weather always says so. Rain odds from past years read "4 in 10 days";
+only a forecast gets a percentage. Notes write temperatures as 8°C and the app shows them in the
+reader's unit (`tempsIn`).
+
+### Packing is one bag at a time
+The packing list lives on Wear, not To do: a bag per traveller and one Shared, grouped like a
+suitcase (`shared/packing.ts`). Rows are slim (tick, how many, what, why) and open to change. Ticks
+are saved to the trip, so both phones agree. Everything counts things, so five tees are five.
 
 ### Signed out is simple
 Without the password the site shows only Trip and Plan, plans open nothing, and search, the day
@@ -93,6 +105,10 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-22: Weather was a small chip on the drawing for one place, clothes were icons without words,
+  and packing was split between To do and a list ticked on one phone only. Parth: "some of it is not
+  easily visible". Each day now has one weather and clothes card, and there is one packing list.
+  Typical weather averages the two weeks around a date; a single calendar date over ten years is luck.
 - 2026-12-17: The phone app had become slow and the day card said the date three times. Dates are now
   formatted once and kept, days out of view are not drawn, tabs load when first opened, drawings use a
   baked grain and move only on the day in view, and the day card is just the drawing with one date pill

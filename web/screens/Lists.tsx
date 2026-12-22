@@ -3,7 +3,8 @@ import { VIEW } from '../lib/view'
 import { useEffect, useState } from 'react'
 import { stayCost } from '../../shared/budget'
 import { stayChoices, type StayChoice } from '../../shared/decide'
-import { dueLabel } from '../../shared/checklist'
+import { checklistCategories, dueLabel } from '../../shared/checklist'
+import { PACKING, packItems } from '../../shared/packing'
 import { dayLabel, localDate } from '../../shared/time'
 import { type Booking, type ChecklistItem, type DeletedRow, type Stay, type Trip, type Wish } from '../../shared/trip'
 import { validate, type Problem } from '../../shared/validate'
@@ -345,8 +346,12 @@ function Bookings({ trip, who, now, only, actions }: { trip: Trip; who: string; 
 }
 
 function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
-  const categories = [...new Set(trip.checklist.map((c) => c.category))]
-  const left = trip.checklist.filter((c) => !c.done).length
+  // Packing has its own list on the Wear tab, so this one keeps to things to do.
+  const tasks = trip.checklist.filter((c) => c.category !== PACKING)
+  const categories = [...new Set(tasks.map((c) => c.category))]
+  const options = checklistCategories(categories).filter((c) => c !== PACKING)
+  const left = tasks.filter((c) => !c.done).length
+  const packing = packItems(trip)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
       <form
@@ -361,15 +366,21 @@ function Checklist({ trip, actions }: { trip: Trip; actions: ListActions }) {
         }}
       >
         <input name="task" required aria-label="New checklist item" placeholder="Add to the list" autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-line bg-card px-3 font-medium text-ink" />
-        <div className="w-36 shrink-0 sm:w-44"><Choice label="Category" hideLabel name="category" variant="list" defaultValue={categories[0]} options={categories.map((c) => ({ value: c, label: c }))} /></div>
+        <div className="w-36 shrink-0 sm:w-44"><Choice label="Category" hideLabel name="category" variant="list" defaultValue={categories[0] ?? options[0]} options={options.map((c) => ({ value: c, label: c }))} /></div>
         <button aria-label="Add to the list" className="press flex size-11 shrink-0 items-center justify-center rounded-xl bg-hot text-white"><Icon name="plus" size={20} /></button>
       </form>
-      <div className="lg:col-span-2"><Progress done={trip.checklist.length - left} total={trip.checklist.length} label={left ? `${trip.checklist.length - left} of ${trip.checklist.length} done` : 'All done'} /></div>
+      <div className="lg:col-span-2"><Progress done={tasks.length - left} total={tasks.length} label={left ? `${tasks.length - left} of ${tasks.length} done` : 'All done'} /></div>
+      <a href="#Wear/Packing" className={`press flex min-h-12 items-center gap-2 px-4 lg:col-span-2 ${card}`}>
+        <span className="text-teal"><Icon name="bag" size={19} /></span>
+        <span className="font-semibold">Packing list</span>
+        <span className="ml-auto text-sm font-semibold text-muted tabular-nums">{packing.length ? `${packing.filter((c) => c.done).length} of ${packing.length} packed` : 'Not started'}</span>
+        <span className="-rotate-90 text-muted"><Icon name="chevron" size={16} /></span>
+      </a>
       {categories.map((category) => (
         <section key={category} aria-label={category}>
           <h2 className={heading}>{category}</h2>
           <ul className={card}>
-            {trip.checklist.filter((c) => c.category === category).map((c) => {
+            {tasks.filter((c) => c.category === category).map((c) => {
               const due = dueLabel(c.due)
               return (
               <li key={c.id} data-row={c.id} className={`flex items-stretch ${row}`}>
@@ -480,7 +491,7 @@ export function Lists({ trip, who, now, segment, actions }: { trip: Trip; who: s
   const chips = CATEGORIES.filter((c) => c === 'Stays' ? stayChoices(trip).length > 0 : trip.bookings.some((b) => bookingGroup(trip, b) === groupOfChip(c)))
   const tabs: { label: string; href: Segment; count: number; on: boolean }[] = [
     { label: 'To book', href: 'Bookings', count: leftIn(), on: BOOK.has(segment) },
-    { label: 'Checklist', href: 'Checklist', count: trip.checklist.filter((c) => !c.done).length, on: segment === 'Checklist' },
+    { label: 'Checklist', href: 'Checklist', count: trip.checklist.filter((c) => !c.done && c.category !== PACKING).length, on: segment === 'Checklist' },
     { label: 'Ideas', href: 'Ideas', count: trip.wishlist.filter((w) => w.inPlan !== 'In plan').length, on: segment === 'Ideas' },
   ]
   const extra = { Docs: 'Documents', Checks: 'Plan checks', Deleted: 'Deleted' } as const

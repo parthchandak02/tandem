@@ -96,7 +96,9 @@ export function redactDoc(doc: TripDoc, extraSecrets: string[] = []): TripDoc {
     // Documents are not shown at all: the view-only site is a showcase (Parth, 7 Dec 2026).
     Documents: [],
     Places: t.Places.map((r) => (sleepPlaces.has(r.ID) ? { ...r, Lat: round(r.Lat ?? ''), Lng: round(r.Lng ?? '') } : r)),
-    Checklist: t.Checklist.map((r) => ({ ...r, Link: bareLink(r.Link ?? '') })),
+    // What goes in each suitcase and what each of them wears is theirs alone; guests see no Wear tab.
+    Checklist: t.Checklist.filter((r) => r.Category !== 'Packing').map((r) => ({ ...r, Link: bareLink(r.Link ?? '') })),
+    Outfits: [],
   }
   const settings = Object.fromEntries(Object.entries(doc.settings).filter(([k]) => !k.startsWith('planned ')).map(([k, v]) => [k, hideSecrets(v)]))
   return {

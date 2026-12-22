@@ -1,18 +1,18 @@
-// The whole trip's clothes: each day once, with what both travellers wear shown once and only
-// the differences called out per person, then a packing list grouped like a suitcase.
-// Own picks are filled; suggestions are light, the same as in the day's sheet.
-import { useState } from 'react'
+// The whole trip's clothes. Days: each day's weather, what to wear in it and why, with what both
+// travellers wear shown once. Packing: each bag, grouped like a suitcase. A phone shows one at a
+// time; a wide screen shows them side by side.
+import { useEffect, useState } from 'react'
 import { dayLabel, localDate } from '../../shared/time'
 import type { Day, Trip } from '../../shared/trip'
-import { kindOf, packGroups, packingList, runs, splitShared, wearing, type WearKind } from '../../shared/wear'
+import { tempsIn } from '../../shared/weather'
+import { kindOf, splitShared, wearing, type WearKind } from '../../shared/wear'
 import { Choice } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { Info } from '../components/Info'
-import { PackTick } from '../components/ItemRow'
-import { Progress } from '../components/Progress'
-import { Sheet } from '../components/Sheet'
-import { HintTag, KIND_ICON, useTripWear } from '../components/Wear'
-import { usePacked } from '../lib/packed'
+import { Packing, type PackActions } from '../components/Packing'
+import { KIND_ICON, useTripWear } from '../components/Wear'
+import { WeatherRows } from '../components/Weather'
+import { useTripWeather } from '../lib/weather'
 
 type Row = { who: string; pieces: string[]; picked: boolean }
 
@@ -20,172 +20,97 @@ type Row = { who: string; pieces: string[]; picked: boolean }
 const STANDOUT: WearKind[] = ['jacket', 'swim', 'smart', 'layer', 'hat']
 const byStandout = (pieces: string[]) => [...pieces].sort((a, b) => Number(!STANDOUT.includes(kindOf(a))) - Number(!STANDOUT.includes(kindOf(b))))
 
-function Chip({ piece, picked }: { piece: string; picked: boolean }) {
+function Piece({ piece }: { piece: string }) {
   const kind = kindOf(piece)
   const standout = STANDOUT.includes(kind)
   return (
-    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] leading-tight font-semibold ${picked ? 'bg-teal text-on-teal' : standout ? 'bg-paper text-ink' : 'bg-paper text-ink/75'}`}>
-      <span className={`shrink-0 ${picked ? '' : standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
+    <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-[13px] leading-tight font-semibold ${standout ? 'text-ink' : 'text-ink/75'}`}>
+      <span className={`shrink-0 ${standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
       {piece}
     </li>
   )
 }
 
-/** Who a line is for, in a word: Both, or a name. */
-function Who({ names }: { names: string[] }) {
-  return <span className="flex min-h-8 items-center truncate text-[13px] font-bold">{names.length > 1 ? 'Both' : names[0]}</span>
-}
-
-function Line({ names, pieces, picked }: { names: string[]; pieces: string[]; picked: boolean }) {
+function Line({ name, pieces }: { name: string; pieces: string[] }) {
   return (
     <span className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-1.5">
-      <Who names={names} />
-      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Chip key={p} piece={p} picked={picked} />)}</ul>
+      <span className="flex min-h-8 items-center truncate text-[13px] font-bold">{name}</span>
+      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Piece key={p} piece={p} />)}</ul>
     </span>
   )
 }
 
-type DayWear = { day: Day; hint: string; rows: Row[] }
+type DayWear = { day: Day; rows: Row[]; why: string[] }
 
-function DayCard({ run, today, onOpen }: { run: DayWear[]; today: boolean; onOpen: (day: number) => void }) {
-  const [pick, setPick] = useState(false)
-  const { day, hint, rows } = run[0]
-  const end = run[run.length - 1].day
-  const many = run.length > 1
+function DayCard({ day, rows, why, today, onOpen }: DayWear & { today: boolean; onOpen: (day: number) => void }) {
   const { shared, own } = splitShared(rows)
-  const everyone = rows.map((r) => r.who)
-  const empty = rows.every((r) => !r.pieces.length)
+  const { unit } = useTripWeather()
+  const suggested = rows.every((r) => !r.picked)
   return (
     <li data-day={day.day}>
-      <button onClick={() => many ? setPick(true) : onOpen(day.day)} aria-label={many ? `Days ${day.day} to ${end.day}: what to wear` : `Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-3 rounded-card bg-card p-4 text-left ${today ? 'border-2 border-teal' : 'card-edge'}`}>
+      <button onClick={() => onOpen(day.day)} aria-label={`Day ${day.day}, ${day.title}: what to wear`} className={`press shadow-card grid w-full gap-2.5 rounded-card bg-card p-4 text-left ${today ? 'border-2 border-teal' : 'card-edge'}`}>
         <span className="flex items-center gap-3">
-          <span className="font-display flex min-w-9 shrink-0 items-baseline justify-center gap-1 leading-none font-bold tabular-nums">
-            <span className="text-[30px]">{day.day}</span>
-            {many && <span className="text-[18px] text-muted">to {end.day}</span>}
-          </span>
+          <span className="font-display min-w-9 shrink-0 text-center text-[30px] leading-none font-bold tabular-nums">{day.day}</span>
           <span className="min-w-0 flex-1">
-            <span className={`block truncate leading-snug font-bold ${today ? 'text-[18px]' : 'text-[16px]'}`}>{many ? run.map((d) => d.day.title).join(', ') : day.title}</span>
-            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-              {many ? `${dayLabel(day.date)} to ${dayLabel(end.date)}` : dayLabel(day.date)}
-            </span>
+            <span className={`block truncate leading-snug font-bold ${today ? 'text-[18px]' : 'text-[16px]'}`}>{day.title}</span>
+            <span className="block text-[13px] font-semibold text-muted">{dayLabel(day.date)}{suggested && ' · Suggested'}</span>
           </span>
-          <HintTag hint={hint} />
+          <span className="shrink-0 -rotate-90 text-muted"><Icon name="chevron" size={16} /></span>
         </span>
-        {empty ? (
+        <WeatherRows date={day.date} />
+        {why.map((w) => <span key={w} className="block text-[14px] leading-snug font-medium">{tempsIn(w, unit)}</span>)}
+        {rows.every((r) => !r.pieces.length) ? (
           <span className="text-sm font-semibold text-muted">Nothing yet</span>
         ) : (
-          <span className="grid gap-2.5">
-            {shared.length > 0 && <Line names={everyone} pieces={shared} picked={rows.every((r) => r.picked)} />}
-            {own.filter((o) => o.pieces.length).map((o) => <Line key={o.who} names={[o.who]} pieces={o.pieces} picked={rows.find((r) => r.who === o.who)!.picked} />)}
+          <span className="grid gap-2">
+            {shared.length > 0 && <Line name="Both" pieces={shared} />}
+            {own.filter((o) => o.pieces.length).map((o) => <Line key={o.who} name={o.who} pieces={o.pieces} />)}
           </span>
         )}
       </button>
-      {pick && (
-        <Sheet title="Which day?" onClose={() => setPick(false)}>
-          <ul className="grid gap-1">
-            {run.map((d) => (
-              <li key={d.day.id}>
-                <button type="button" onClick={() => { setPick(false); onOpen(d.day.day) }} className="press flex min-h-11 w-full items-center gap-3 rounded-2xl px-2 text-left">
-                  <span className="font-display w-8 shrink-0 text-center text-[22px] leading-none font-bold tabular-nums">{d.day.day}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-bold">{d.day.title}</span>
-                    <span className="block text-[13px] font-semibold text-muted">{dayLabel(d.day.date)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Sheet>
-      )}
     </li>
   )
 }
 
-type Pack = { packFor: string; setPackFor: (who: string) => void; packed: string[]; toggle: (piece: string) => void; list: { piece: string; days: number }[]; done: number }
+const PACK_HASH = 'Wear/Packing'
+type Part = 'Days' | 'Packing'
+const partFromHash = (): Part => (location.hash.slice(1) === PACK_HASH ? 'Packing' : 'Days')
 
-function usePacking(trip: Trip, all: { rows: Row[] }[]): Pack {
-  const [packFor, setPackFor] = useState(trip.travellers[0] ?? '')
-  const [packed, toggle] = usePacked(trip.id, packFor)
-  const list = packingList(all.map((d) => ({ pieces: d.rows.find((r) => r.who === packFor)?.pieces ?? [] })))
-  return { packFor, setPackFor, packed, toggle, list, done: list.filter((p) => packed.includes(p.piece)).length }
-}
-
-function Packing({ trip, all, pack }: { trip: Trip; all: unknown[]; pack: Pack }) {
-  const { packFor, setPackFor, packed, toggle, list, done } = pack
-  return (
-    <section id="packing" aria-label="Packing list" className="scroll-mt-4 shadow-card grid gap-3 rounded-card bg-card p-4 md:sticky md:top-3">
-      <h2 className="flex items-center gap-2 text-lg font-bold">
-        <Icon name="shirt" size={19} />Packing list
-        <Info label="About the packing list">Everything each of you wears on the trip, from the days above. Ticks stay on this phone.</Info>
-      </h2>
-      {trip.travellers.length > 1 && <Choice label="Whose list" hideLabel value={packFor} onChange={setPackFor} options={trip.travellers.map((t) => ({ value: t, label: t }))} />}
-      <Progress done={done} total={list.length} label={done === list.length && list.length ? 'All packed' : `${done} of ${list.length} packed`} />
-      {packGroups(list).map((g) => (
-        <div key={g.label} className="grid gap-0.5">
-          <h3 className="font-hand flex items-center gap-1.5 text-muted">
-            <Icon name={KIND_ICON[g.kind]} size={15} />{g.label}<span className="tabular-nums">{g.items.length}</span>
-          </h3>
-          <ul>
-            {g.items.map((p) => {
-              const on = packed.includes(p.piece)
-              return (
-                <li key={p.piece} className="-ml-3 flex min-h-11 items-stretch">
-                  <PackTick packed={on} label={p.piece} onTick={() => toggle(p.piece)} />
-                  <span className={`min-w-0 flex-1 self-center text-[15px] leading-snug font-semibold ${on ? 'text-muted line-through decoration-2' : ''}`}>{p.piece}</span>
-                  <span className="shrink-0 self-center pl-2 text-[13px] font-semibold text-muted tabular-nums">{p.days === all.length ? 'All days' : `${p.days} day${p.days > 1 ? 's' : ''}`}</span>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  )
-}
-
-export function WearScreen({ trip, now, onOpen, mapLink = false }: { trip: Trip; now: number; onOpen: (day: number) => void; mapLink?: boolean }) {
-  const all = useTripWear(trip).map(({ day, wear }) => ({
+export function WearScreen({ trip, who, now, onOpen, pack }: { trip: Trip; who: string; now: number; onOpen: (day: number) => void; pack: PackActions }) {
+  const [part, setPart] = useState<Part>(partFromHash)
+  // The part lives in the address, so a link from To do or search opens the packing list.
+  useEffect(() => {
+    const go = () => { if (location.hash.slice(1).split('/')[0] === 'Wear') setPart(partFromHash()) }
+    addEventListener('hashchange', go)
+    return () => removeEventListener('hashchange', go)
+  }, [])
+  const all = useTripWear(trip).map(({ day, wear }): DayWear => ({
     day,
-    hint: wear[0]?.s.hint ?? '',
-    rows: wear.map(({ who, s }): Row => ({ who, ...wearing(trip.outfits, day.day, who, s.pieces) })),
+    rows: wear.map(({ who: name, s }): Row => ({ who: name, ...wearing(trip.outfits, day.day, name, s.pieces) })),
+    why: [...new Set(trip.outfits.filter((o) => o.day === day.day && o.pieces.length && o.notes).map((o) => o.notes))],
   }))
   const todayDate = localDate(now, trip.timeZone)
   const today = all.find((d) => d.day.date === todayDate)
-  const pack = usePacking(trip, all)
-  const card = (run: DayWear[], isToday = false) => <DayCard key={run[0].day.id} run={run} today={isToday} onOpen={onOpen} />
   return (
     <main className="pt-safe scroller h-full">
-      <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-(--gutter) pb-36 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:pb-8">
+      <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 px-(--gutter) pb-36 md:grid-cols-[minmax(0,1fr)_24rem] md:items-start md:pb-8">
         <header className="grid gap-3 pt-3 md:col-span-2">
           <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Wear</h1>
-          {/* Nothing floats over the days here: the way back to the map sits in the header. */}
-          {(pack.list.length > 0 || mapLink) && (
-            <div className="flex gap-2 md:hidden">
-              {pack.list.length > 0 && (
-                <button onClick={() => document.getElementById('packing')?.scrollIntoView({ behavior: 'smooth' })} className="press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-line bg-card px-4 text-sm font-bold">
-                  <Icon name="shirt" size={17} />Packing list
-                  <span className="ml-auto truncate font-semibold text-muted tabular-nums">{pack.done} of {pack.list.length} packed</span>
-                  <Icon name="chevron" size={16} />
-                </button>
-              )}
-              {mapLink && <a href="#Map" aria-label="Back to map" className="press flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-line bg-card"><Icon name="map" size={18} /></a>}
-            </div>
-          )}
-          {mapLink && <a href="#Map" className="press hidden min-h-11 items-center gap-1.5 self-start rounded-full border-2 border-line bg-card px-4 text-sm font-bold md:flex"><Icon name="map" size={17} />Back to map</a>}
+          <div className="md:hidden"><Choice label="Show" hideLabel value={part} onChange={(p) => { location.hash = p === 'Packing' ? PACK_HASH : 'Wear' }} options={[{ value: 'Days', label: 'Day by day' }, { value: 'Packing', label: 'Packing' }]} /></div>
         </header>
-        <div className="grid gap-4">
+        <div className={`gap-4 md:grid ${part === 'Days' ? 'grid' : 'hidden'}`}>
           {today && (
             <section aria-label="Today" className="grid gap-1.5">
               <h2 className="font-hand px-1 text-teal">Today</h2>
-              <ul>{card([today], true)}</ul>
+              <ul><DayCard {...today} today onOpen={onOpen} /></ul>
             </section>
           )}
           <section aria-label="Days" className="grid gap-1.5">
-            <h2 className="font-hand flex items-center gap-1 px-1 text-teal">{today ? 'Other days' : 'Days'}<Info label="About the days">Suggestions come from each day's plans and weather. Light chips are suggestions, filled chips are your own picks. Tap a day to change it.</Info></h2>
-            <ul className="grid gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>li]:mb-3 xl:[&>li]:break-inside-avoid">{runs(all.filter((d) => d !== today)).map((r) => card(r))}</ul>
+            <h2 className="font-hand flex items-center gap-1 px-1 text-teal">{today ? 'Other days' : 'Days'}<Info label="About the days">Days marked Suggested are worked out from the plans and the weather. The rest are your own picks. Tap a day to change it.</Info></h2>
+            <ul className="grid gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>li]:mb-3 xl:[&>li]:break-inside-avoid">{all.filter((d) => d !== today).map((d) => <DayCard key={d.day.id} {...d} today={false} onOpen={onOpen} />)}</ul>
           </section>
         </div>
-        <Packing trip={trip} all={all} pack={pack} />
+        <div className={`md:block ${part === 'Packing' ? '' : 'hidden'}`}><Packing trip={trip} who={who} days={all.map((d) => d.rows)} actions={pack} /></div>
       </div>
     </main>
   )

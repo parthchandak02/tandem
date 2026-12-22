@@ -4,11 +4,10 @@ import { dateParts, dayItems, dayLabel, daysUntil, localDate, optionalItems, she
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
 import { ItemSheet, type DocActions, type Edit, type PlaceActions } from '../components/ItemSheet'
-import { DayWeather } from '../components/Weather'
 import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
 import { NightThreads } from '../components/NightThreads'
-import { WearChip } from '../components/Wear'
+import { DayKit } from '../components/Wear'
 import { DayMap, hasDayMap } from '../components/DayMap'
 import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
@@ -76,7 +75,6 @@ const DayHeader = memo(function DayHeader({ day, active, pulse }: { day: Day; ac
         <span aria-hidden className="drawing-dim absolute inset-0" />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-[70%] bg-linear-to-t from-[#1f3a4d]/90 via-[#1f3a4d]/50 to-transparent" />
         <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{when}</span>
-        <span className="absolute top-2 right-2"><span className="glass-crisp block rounded-full px-2 text-[12px] leading-[22px] font-semibold whitespace-nowrap text-ink empty:hidden"><DayWeather date={day.date} note={day.weather} /></span></span>
         <div className="absolute inset-x-3 bottom-2 text-[#fbf3e4]">
           {day.area && <p className="poster-label truncate text-[clamp(15px,4.4cqw,19px)] uppercase @min-[600px]:text-[clamp(14px,1.7cqw,18px)]">{day.area}</p>}
           <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold [text-shadow:0_1px_3px_rgb(0_0_0/.45)]">{day.title}</h1>
@@ -120,13 +118,13 @@ const DayPage = memo(function DayPage({ trip, day, style, active, pulse, onOpen,
   return (
     <section className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       <DayHeader day={day} active={active} pulse={pulse} />
+      <DayKit trip={trip} day={day} onOpen={onWear} />
       <DayBalanceBar b={balance}>
         {canMap && (
           <button data-full onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
             <span className={`flex h-6 items-center rounded-full border-2 px-1.5 ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} /></span>
           </button>
         )}
-        <WearChip trip={trip} day={day} onOpen={onWear} />
       </DayBalanceBar>
       {canMap && mapOpen && !VIEW && (
         <DayMap

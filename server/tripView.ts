@@ -132,7 +132,7 @@ export function tripOverview(t: Trip, x: Extras): string {
   }
   if (t.checklist.length) {
     out.push('', '## Checklist')
-    for (const c of t.checklist) out.push(join([c.id, c.task, c.category, c.due && `due ${c.due}`, c.done ? 'done' : 'not done', (c.notes || c.link) && '+notes']))
+    for (const c of t.checklist) out.push(join([c.id, c.count > 1 ? `${c.count} x ${c.task}` : c.task, c.category, c.category === 'Packing' && (c.forWho || 'shared'), c.group, c.toBuy && 'to buy', c.due && `due ${c.due}`, c.done ? 'done' : 'not done', (c.notes || c.link) && '+notes']))
   }
   if (t.wishlist.length) {
     out.push('', '## Ideas')

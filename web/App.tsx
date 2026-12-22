@@ -20,6 +20,8 @@ import { Icon } from './components/Icon'
 import { ItemSheet, type PlaceActions } from './components/ItemSheet'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { reveal } from './lib/reveal'
+import { PACKING, packRow, SHARED } from '../shared/packing'
+import type { PackActions } from './components/Packing'
 import type { MapActions } from './screens/MapHome'
 import type { ListActions } from './screens/Lists'
 import { SEGMENTS, type Segment } from './lib/segments'
@@ -427,7 +429,17 @@ export function App() {
     else addRow(doc.tripId, 'Outfits', { Day: `Day ${day}`, Who: who, Pieces: pieces.join(' | ') })
   }
   const planIn = (item: Item) => change(`${item.plan} added to Day ${item.day}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Status', value: plannedStatus(trip, item) }])
-  const addCheck = (task: string, category: string) => added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
+  const addCheck = (task: string, category: string) => category === PACKING ? added('Added to the packing list', 'Checklist', packRow(task, SHARED)) : added('Added to the checklist', 'Checklist', { Task: task, Category: category, Done: 'FALSE' })
+  const pack: PackActions = {
+    onPack: (c) => void setCell(doc, 'Checklist', c.id, 'Done', c.done ? 'FALSE' : 'TRUE'),
+    onCount: (c, count) => void setCell(doc, 'Checklist', c.id, 'Count', String(count)),
+    onToBuy: (c) => change(c.toBuy ? `Got ${c.task}` : `${c.task}: to buy`, [{ tab: 'Checklist', rowId: c.id, column: 'To buy', value: c.toBuy ? 'FALSE' : 'TRUE' }]),
+    onRemove: (c) => remove('Checklist', c.id, c.task),
+    onAdd: (tasks, forWho) => {
+      const ids = tasks.map((t) => addRow(doc.tripId, 'Checklist', packRow(t, forWho)))
+      say(tasks.length > 1 ? `${tasks.length} things added` : `Added ${tasks[0]}`, () => ids.forEach((id) => void setCell(doc, 'Checklist', id, 'Deleted', 'TRUE')))
+    },
+  }
   const addSpend = (e: Record<string, string>) => added('Spending logged', 'Expenses', e)
   const newPlace = (item: Item, lat: number, lng: number, name: string, source: string) => {
     const id = addRow(doc.tripId, 'Places', { Name: name, Lat: lat.toFixed(5), Lng: lng.toFixed(5), Kind: item.kind || 'Activity', Source: source, Checked: 'TRUE' })
@@ -637,7 +649,7 @@ export function App() {
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} segment={segment} actions={lists} />}
           {t === 'Money' && VIEW && <Private title="Money" />}
           {t === 'Money' && !VIEW && <Money trip={trip} now={now} onOpen={openRef} onLog={() => setAdding('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
-          {t === 'Wear' && <WearScreen trip={trip} now={now} onOpen={setWearDay} mapLink={false} />}
+          {t === 'Wear' && <WearScreen trip={trip} who={who} now={now} onOpen={setWearDay} pack={pack} />}
           {t === 'Wallet' && <Wallet trip={trip} onConfirm={confirm} onBooked={actions.onBooked} onDoc={setDocOpen} onAddDoc={() => setAddDoc({})} />}
           </Suspense>
           </Kept>

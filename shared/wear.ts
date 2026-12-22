@@ -4,7 +4,7 @@
 import type { Wear } from './people'
 import { dayItems, isActive } from './time'
 import type { Day, Item, Outfit, Trip } from './trip'
-import type { WeatherReading } from './weather'
+import { rainOdds, type WeatherReading } from './weather'
 
 export interface Piece {
   piece: string
@@ -23,21 +23,23 @@ export interface DaySuggestion {
 const has = (items: Item[], re: RegExp, kinds: string[] = []) => items.find((i) => kinds.includes(i.kind) || re.test(`${i.plan} ${i.where}`))
 
 const HIKE = /\b(hike|hiking|track|trail|walk|summit|tarns?|peak|ridge|via ferrata)\b/i
-const WATER = /\b(kayak|swim|dolphin|hot pools?|onsen|spa|raft|rafting|sledg|canyon|beach|paddle|snorkel)\b/i
+const WATER = /\b(kayak|swim|dolphin|hot pools?|onsen|spa\b|raft|sledg|canyon|beach|paddle|snorkel)/i
 const DINNER = /\b(dinner|tasting|degustation|restaurant|fine dining)\b/i
 const NIGHT_OUT = /\b(stargaz|dark sky|glow ?worm|night sky|sunset)\b/i
 const ICE = /\b(glacier|snow|ski|ice)\b/i
 
 /**
- * Suggestions for one traveller on one day. reading is the day's main weather (the night's place),
- * when there is one.
+ * Suggestions for one traveller on one day. readings are the day's weather, the night's place first
+ * and then anywhere far from it: a warm valley night doesn't help up a cold mountain that morning.
  */
-export function suggestWear(trip: Trip, day: Day, wear: Wear, reading?: WeatherReading): DaySuggestion {
+export function suggestWear(trip: Trip, day: Day, wear: Wear, readings: WeatherReading[] = []): DaySuggestion {
   const items = dayItems(trip, day.day).filter(isActive)
+  const reading = readings[0]
   const high = reading?.high ?? null
-  const low = reading?.low ?? null
-  const wet = (reading?.rainChance ?? 0) >= 50
-  const cold = (low !== null && low < 7) || (high !== null && high < 14)
+  const wettest = [...readings].sort((a, b) => (b.rainChance ?? 0) - (a.rainChance ?? 0))[0]
+  const wet = (wettest?.rainChance ?? 0) >= 50
+  const chilly = readings.find((r) => (r.low !== null && r.low < 7) || (r.high !== null && r.high < 14))
+  const cold = Boolean(chilly)
   const cool = !cold && high !== null && high < 20
   const warm = high !== null && high >= 24
   const mens = wear.cut === 'mens'
@@ -55,6 +57,7 @@ export function suggestWear(trip: Trip, day: Day, wear: Wear, reading?: WeatherR
     if (!out.some((p) => p.piece === piece)) out.push({ piece, why })
   }
   const temp = high !== null ? `${Math.round(high)}° high` : ''
+  const coldWhy = chilly && chilly.high !== null && chilly.low !== null ? `${chilly.name}, ${Math.round(chilly.high)}° / ${Math.round(chilly.low)}°` : 'Cold day'
 
   // The base layer for the day.
   if (flight) add(mens ? 'Joggers and a soft tee' : womens ? 'Soft leggings and a long top' : 'Comfy travel clothes', flight.plan)
@@ -63,6 +66,10 @@ export function suggestWear(trip: Trip, day: Day, wear: Wear, reading?: WeatherR
     add(warm ? 'Quick-dry tee' : 'Merino base layer', hike.plan)
     add(wet ? 'Waterproof hiking boots' : 'Hiking boots', hike.plan)
     if (!cold) add('Sun hat and sunglasses', 'Out in the open')
+  } else if (water && !flight) {
+    // Jeans and cotton stay wet and cold, so a water day never suggests them.
+    add('Quick-dry tee and shorts', water.plan)
+    add('Dry clothes for after', water.plan)
   } else if (!flight) {
     if (warm) add(mens ? 'Linen shirt and shorts' : womens ? 'Sundress or linen top and shorts' : 'Light shirt and shorts', temp)
     else add(mens ? 'Long-sleeve shirt and jeans' : womens ? 'Long-sleeve top and jeans' : 'Long sleeves and jeans', temp || 'Mild day')
@@ -71,11 +78,12 @@ export function suggestWear(trip: Trip, day: Day, wear: Wear, reading?: WeatherR
 
   // Layers for the weather.
   if (cold) {
-    add('Fleece or merino layer', temp || 'Cold day')
-    add('Down jacket', temp || 'Cold day')
+    add('Fleece or merino layer', coldWhy)
+    add('Down jacket', coldWhy)
+    add('Warm hat and gloves', coldWhy)
   } else if (cool) add('Light fleece or sweater', temp)
-  // Typical weather is how often it rained on this date in past years, not a forecast.
-  if (wet) add('Rain jacket', reading?.kind === 'typical' ? `Wet ${reading.rainChance}% of years` : `Rain likely, ${reading?.rainChance}%`)
+  // Typical weather is how often it rained around this date in past years, not a forecast.
+  if (wet) add('Rain jacket', wettest.kind === 'typical' ? `Rain ${rainOdds(wettest.rainChance ?? 0)}` : `Rain likely, ${wettest.rainChance}%`)
   else if (hike && !warm) add('Packable rain jacket', 'Mountain weather changes fast')
   if (ice) add('Warm hat and gloves', ice.plan)
 
@@ -83,7 +91,7 @@ export function suggestWear(trip: Trip, day: Day, wear: Wear, reading?: WeatherR
   if (water) {
     add('Swimwear', water.plan)
     add('Quick-dry towel', water.plan)
-    if (/\b(kayak|raft|sledg|canyon|paddle)\b/i.test(water.plan)) add('Quick-dry layers, no cotton', water.plan)
+    if (/\b(kayak|raft|sledg|canyon|paddle)/i.test(water.plan)) add('Shoes that can get wet', water.plan)
   }
   if (night) add(cold || cool ? 'Warm hat and an extra layer' : 'Light jacket for the evening', night.plan)
   if (dinner) {
@@ -115,11 +123,11 @@ export type WearKind = 'jacket' | 'layer' | 'shoe' | 'swim' | 'hat' | 'smart' | 
 
 const KINDS: [WearKind, RegExp][] = [
   ['swim', /\b(swim|bikini|trunks|towel)/i],
-  ['jacket', /\b(jacket|raincoat|coat|parka|poncho|shell)\b/i],
-  ['shoe', /\b(boots?|shoes?|sneakers|trainers|runners|sandals|flats|heels|loafers)\b/i],
-  ['hat', /\b(hat|cap|beanie|gloves|sunglasses|scarf)\b/i],
+  ['jacket', /\b(jacket|raincoat|coat|parka|poncho|shell|puffer)\b/i],
+  ['shoe', /\b(boots?|shoes?|socks|sneakers|trainers|runners|sandals|slip-ons?|flats|heels|loafers)\b/i],
+  ['hat', /\b(hat|cap|beanie|gloves|sunglasses|scarf|buff)\b/i],
   ['smart', /\b(blazer|dress|collared|chinos|smart|suit|heels)\b/i],
-  ['layer', /\b(fleece|sweater|jumper|merino|cardigan|hoodie|overshirt|layers?|thermal)\b/i],
+  ['layer', /\b(fleece|quarter-zip|vest|base top|sweater|jumper|merino|cardigan|hoodie|overshirt|layers?|thermal)\b/i],
   ['bottom', /\b(pants|trousers|leggings|jeans|shorts|joggers|skirt)\b/i],
 ]
 
@@ -127,7 +135,7 @@ export const kindOf = (piece: string): WearKind => KINDS.find(([, re]) => re.tes
 
 /** The few kinds worth showing on a day's chip, most telling first: what sets the day apart. */
 export function chipKinds(pieces: string[], max = 3): WearKind[] {
-  const order: WearKind[] = ['jacket', 'swim', 'shoe', 'layer', 'hat', 'smart', 'bottom', 'top']
+  const order: WearKind[] = ['jacket', 'swim', 'layer', 'hat', 'smart', 'shoe', 'bottom', 'top']
   const kinds = new Set(pieces.map(kindOf))
   // Everyday tops and bottoms only show when the day calls for nothing else.
   const shown = order.filter((k) => kinds.has(k) && k !== 'top' && k !== 'bottom').slice(0, max)
@@ -142,31 +150,4 @@ export function splitShared(rows: { who: string; pieces: string[] }[]): { shared
   if (rows.length < 2) return { shared: [], own: rows }
   const shared = rows[0].pieces.filter((p) => rows.every((r) => r.pieces.includes(p)))
   return { shared, own: rows.map((r) => ({ who: r.who, pieces: r.pieces.filter((p) => !shared.includes(p)) })) }
-}
-
-/** Packing list groups, the way people sort a suitcase. */
-export const PACK_GROUPS: { label: string; kinds: WearKind[] }[] = [
-  { label: 'Clothes', kinds: ['top', 'bottom'] },
-  { label: 'Layers', kinds: ['layer'] },
-  { label: 'Jackets', kinds: ['jacket'] },
-  { label: 'Shoes', kinds: ['shoe'] },
-  { label: 'Swim', kinds: ['swim'] },
-  { label: 'Going out', kinds: ['smart'] },
-  { label: 'Hats and extras', kinds: ['hat'] },
-]
-
-export function packGroups<T extends { piece: string }>(list: T[]): { label: string; kind: WearKind; items: T[] }[] {
-  return PACK_GROUPS.map((g) => ({ label: g.label, kind: g.kinds[0], items: list.filter((p) => g.kinds.includes(kindOf(p.piece))) })).filter((g) => g.items.length)
-}
-
-/** Back-to-back days that need exactly the same clothes, so the Wear tab shows them once. */
-export function runs<T extends { day: { day: number }; hint: string; rows: unknown }>(all: T[]): T[][] {
-  const same = (a: T, b: T) => a.hint === b.hint && a.day.day + 1 === b.day.day && JSON.stringify(a.rows) === JSON.stringify(b.rows)
-  const out: T[][] = []
-  for (const d of all) {
-    const last = out[out.length - 1]
-    if (last && same(last[last.length - 1], d)) last.push(d)
-    else out.push([d])
-  }
-  return out
 }

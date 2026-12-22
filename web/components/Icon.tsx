@@ -76,6 +76,9 @@ const PATHS: Record<string, string> = {
   fire: 'M12 22c4 0 7-2.7 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4.3 3 7 7 7Z',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
   calendar: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',
+  // A backpack, for gear on the packing list; a drop, for how often it rains.
+  bag: 'M6 10a6 6 0 0 1 12 0v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V10ZM9.5 4.5V3h5v1.5M9 21v-6h6v6M9.5 10h5',
+  drop: 'M12 3c3.5 4 6 7 6 10.5a6 6 0 0 1-12 0C6 10 8.5 7 12 3Z',
   // A t-shirt, for what to wear.
   shirt: 'M9 3 4 5.5 2.5 10l3 1.5L7 10v11h10V10l1.5 1.5 3-1.5L20 5.5 15 3c0 1.7-1.3 3-3 3S9 4.7 9 3Z',
   // Clothing kinds, for what to wear: coat, sweater, boot, swimwear, sun hat, bow tie.
