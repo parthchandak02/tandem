@@ -172,3 +172,11 @@ export function directionsUrl(trip: Trip, item: Item): string {
   if (place) return `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}`
   return `https://maps.apple.com/?q=${encodeURIComponent(item.where || item.plan)}`
 }
+
+/** With no signal, Directions stays on the saved map. A missing reading counts as online. */
+export const stayOnSavedMap = (online: boolean | undefined) => online === false
+
+/** The pin Directions should focus, or null so the day's map is shown instead. */
+export function pinForDirections(trip: Trip, placeId: string | undefined): string | null {
+  return placeId && trip.places.some((p) => p.id === placeId) ? placeId : null
+}

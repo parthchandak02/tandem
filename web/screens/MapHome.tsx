@@ -417,7 +417,13 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
   const current = open ? trip.items.find((i) => i.id === open.id) ?? open : null
   const days = current ? sheetItems(trip, current) : []
   const tripDayRow = trip.days.find((d) => d.day === tripDay) ?? trip.days[0]
-  const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onWallet: actions.onWallet, onSpend: actions.onSpend, onRate: actions.onRate, onWear: actions.onWear, onDoc: actions.onDoc, onBookFlow: actions.onBookFlow }
+  const showOnMap = (placeId: string | null, day: number) => {
+    setTripDay(day)
+    setSnap('peek')
+    const place = placeId ? trip.places.find((p) => p.id === placeId) : undefined
+    if (place) mapRef.current?.mark(place)
+  }
+  const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onWallet: actions.onWallet, onSpend: actions.onSpend, onRate: actions.onRate, onWear: actions.onWear, onDoc: actions.onDoc, onBookFlow: actions.onBookFlow, onShow: showOnMap }
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">

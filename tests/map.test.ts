@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
-import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, tripLegs, tripPins } from '../shared/map'
+import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, pinForDirections, stayOnSavedMap, tripLegs, tripPins } from '../shared/map'
 import { parseMapLink } from '../shared/maplink'
 import { flightSearch } from '../shared/links'
 import { parseTrip } from '../shared/trip'
@@ -43,6 +43,19 @@ describe('route', () => {
     const t = trip()
     const item = { ...t.items.find((i) => i.placeId === 'pl-gion')!, mapsUrl: '' }
     expect(directionsUrl(t, item)).toContain('ll=35.0037,135.7788')
+  })
+  it('opens the maps app when there is signal', () => {
+    expect(stayOnSavedMap(true)).toBe(false)
+    expect(stayOnSavedMap(undefined)).toBe(false)
+  })
+  it('stays on the saved map when there is no signal', () => {
+    expect(stayOnSavedMap(false)).toBe(true)
+  })
+  it('focuses the pin, or the day when the place has none', () => {
+    const t = trip()
+    expect(pinForDirections(t, 'pl-fushimi')).toBe('pl-fushimi')
+    expect(pinForDirections(t, undefined)).toBeNull()
+    expect(pinForDirections(t, 'missing')).toBeNull()
   })
 })
 
