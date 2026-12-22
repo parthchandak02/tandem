@@ -62,6 +62,9 @@ export const sampleRaw = (): RawValues => ({
   Checklist: table('Checklist', [
     { ID: 'ck-0001', Category: 'Documents', Due: '2027-03-01', Task: 'Passports valid', Done: 'TRUE', ...by },
     { ID: 'ck-0002', Category: 'Packing', Task: 'Slip-on shoes', Done: 'FALSE', Notes: 'Temples mean many stops.', ...by },
+    { ID: 'ck-0003', Category: 'Packing', Task: 'Rain jacket', For: 'Alex', Count: '1', Group: 'Cold and mountain', 'To buy': 'TRUE', Notes: 'Hakone showers', Done: 'FALSE', ...by },
+    { ID: 'ck-0004', Category: 'Packing', Task: 'Quick-dry tees', For: 'Alex', Count: '4', Group: 'Warm days', Notes: 'One wash on the way', Done: 'FALSE', ...by },
+    { ID: 'ck-0005', Category: 'Packing', Task: 'Type A adapter', Count: '2', Group: 'Gear', Done: 'FALSE', ...by },
   ]),
   Wishlist: table('Wishlist', [
     { ID: 'wi-0001', Wish: 'Tea ceremony', Priority: 'Must', 'In plan': 'In plan', 'Item IDs': 'it-0005', 'Where and why': 'Day 2', ...by },
@@ -74,7 +77,7 @@ export const sampleRaw = (): RawValues => ({
     { ID: 'pl-hakone', Name: 'Hakone', Lat: '35.2324', Lng: '139.1069', Kind: 'Town', Source: 'Sample', Checked: 'FALSE', ...by },
   ]),
   Outfits: table('Outfits', [
-    { ID: 'of-0001', Day: 'Day 2', Who: 'Alex', Pieces: 'Grey hoodie | Trail runners', Notes: '', ...by },
+    { ID: 'of-0001', Day: 'Day 2', Who: 'Alex', Pieces: 'Grey hoodie | Trail runners', Notes: 'Cool under the trees at 8 AM, about 10°C.', ...by },
   ]),
   Documents: table('Documents', [
     { ID: 'dc-0001', Title: 'Hotel Kyoto confirmation', Kind: 'Confirmation', Link: 'https://example.com/hotel-kyoto-confirmation', 'Linked to': 'bk-0003', ...by },

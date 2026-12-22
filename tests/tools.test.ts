@@ -280,6 +280,16 @@ describe('booking workflow and remaining tools', () => {
     const ckId = (await run('add_checklist_item', { trip_id: 'sample', task: 'Buy IC card', category: 'Transport', due: '2027-04-05' })).text
     expect(store.getDoc('sample', AT)!.tabs.Checklist.find((r) => r.ID === ckId)).toMatchObject({ Task: 'Buy IC card', Done: 'FALSE' })
 
+    const packed = JSON.parse((await run('add_packing_items', { trip_id: 'sample', items: [{ item: 'Quick-dry tee', traveller: 'Sam', count: 5, group: 'Warm days', notes: 'Every day' }, { item: 'Dry bag', to_buy: true }] })).text)
+    const packRows = () => store.getDoc('sample', AT)!.tabs.Checklist.filter((r) => packed.ids.includes(r.ID))
+    expect(packRows()).toMatchObject([
+      { Task: 'Quick-dry tee', Category: 'Packing', For: 'Sam', Count: '5', Group: 'Warm days', Notes: 'Every day', Done: 'FALSE' },
+      { Task: 'Dry bag', For: '', Count: '1', Group: 'Gear', 'To buy': 'TRUE' },
+    ])
+    await run('update_checklist_item', { trip_id: 'sample', checklist_id: packed.ids[1], to_buy: false, count: 2, done: true })
+    expect(packRows()[1]).toMatchObject({ 'To buy': 'FALSE', Count: '2', Done: 'TRUE', Task: 'Dry bag' })
+    expect((await run('add_packing_items', { trip_id: 'sample', items: [{ item: 'Hat', traveller: 'Nobody' }] })).text).toContain('Nobody is not on this trip')
+
     await run('update_item', { trip_id: 'sample', item_id: 'it-0005', done: true, rating: 5, review: 'Memorable tea', traveller: 'Alex' })
     expect(store.getDoc('sample', AT)!.tabs.Itinerary.find((r) => r.ID === 'it-0005')).toMatchObject({ Done: 'TRUE', Rating: '5', Review: 'Memorable tea' })
     await run('update_item', { trip_id: 'sample', item_id: 'it-0005', rating: 0 })

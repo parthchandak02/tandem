@@ -223,7 +223,7 @@ describe('reading a trip from the sheet', () => {
     // The Day cell already says "Day 2", and a removed plan prefixes "Day " again.
     expect(t.deleted).toEqual([
       { tab: 'Itinerary', id: 'it-0006', label: 'Riverside stroll', from: 'Day Day 2' },
-      { tab: 'Checklist', id: 'ck-0002', label: 'Slip-on shoes', from: 'Checklist' },
+      { tab: 'Checklist', id: 'ck-0002', label: 'Slip-on shoes', from: 'Packing list' },
       { tab: 'Expenses', id: 'ex-0001', label: 'Nishiki snacks', from: 'Spending' },
       { tab: 'Documents', id: 'dc-0001', label: 'Hotel Kyoto confirmation', from: 'Documents' },
       { tab: 'Outfits', id: 'of-0001', label: "Alex's clothes", from: 'Day 2' },

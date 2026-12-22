@@ -115,4 +115,10 @@ describe('view-only redaction keeps ordinary words', () => {
     expect(day.dinner).not.toContain('14A')
     expect(day.dinner).not.toContain('host@example.org')
   })
+
+  test('packing lists and outfits never reach a guest', () => {
+    const out = redactDoc(doc(sampleRaw()))
+    expect(out.tabs.Checklist.map((r) => r.Task)).toEqual(['Passports valid'])
+    expect(out.tabs.Outfits).toEqual([])
+  })
 })

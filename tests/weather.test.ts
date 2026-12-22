@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sampleRaw } from '../sample/sample-trip'
 import { buildDoc } from '../shared/doc'
-import { forecastReading, look, rough, typicalReading, weatherLine, weatherPoints, type DailySeries } from '../shared/weather'
+import { forecastReading, look, rough, tempsIn, typicalReading, weatherLine, weatherPoints, type DailySeries } from '../shared/weather'
 import { WeatherService, weatherSource } from '../server/weather'
 import { Store } from '../server/store'
 import { parseTrip } from '../shared/trip'
@@ -36,33 +36,24 @@ describe('readings', () => {
     expect(rough(r)).toBe('Rain likely (80%, 12 mm)')
   })
 
-  it('averages past years for a typical day and says it is typical', () => {
-    const years = [2016, 2017, 2018, 2019].map((y, i) =>
-      series([`${y}-04-11`, `${y}-04-12`], { temperature_2m_max: [0, 20 + i], temperature_2m_min: [0, 10], precipitation_sum: [0, i < 1 ? 5 : 0], sunrise: ['', `${y}-04-12T05:3${i}`] }),
-    )
+  /** Consecutive days of one year, each value the same except on the days named. */
+  const run = (from: string, n: number, high: number, rain: Record<string, number> = {}): DailySeries => {
+    const time = Array.from({ length: n }, (_, i) => new Date(Date.parse(from) + i * 86_400_000).toISOString().slice(0, 10))
+    return series(time, { temperature_2m_max: time.map(() => high), temperature_2m_min: time.map(() => high - 10), precipitation_sum: time.map((t) => rain[t] ?? 0), sunrise: time.map((t) => `${t}T05:${t.slice(8)}`) })
+  }
+
+  it('averages the two weeks around the date in past years and says it is typical', () => {
+    // 15 days a year, 3 of the 60 wet; the 8th day before the date is out of the window.
+    const years = [2016, 2017, 2018, 2019].map((y, i) => run(`${y}-04-04`, 20, 20 + i, i ? {} : { '2016-04-04': 50, '2016-04-05': 5, '2016-04-12': 5, '2016-04-19': 5 }))
     const r = typicalReading(years, '2027-04-12', 'Kyoto')!
-    expect(r).toMatchObject({ kind: 'typical', high: 21.5, low: 10, rainChance: 25, sunrise: '05:33', code: null })
-    expect(weatherLine(r, 'C')).toBe('Typically 22° / 10°, wet 3 in 10 years')
+    expect(r).toMatchObject({ kind: 'typical', high: 21.5, low: 11.5, rainChance: 5, rainMm: 0.3, sunrise: '05:12', code: null })
+    expect(weatherLine({ ...r, rainChance: 34 }, 'C')).toBe('Typically 22° / 12°, rain 3 in 10 days')
     expect(rough(r)).toBeNull()
   })
 
-  it('prefers 02-29 when present and falls back to 02-28 for 2028-02-29', () => {
-    const years: DailySeries[] = [
-      series(['2024-02-28', '2024-02-29', '2024-03-01'], {
-        temperature_2m_max: [99, 20, 15],
-        temperature_2m_min: [99, 10, 5],
-        precipitation_sum: [99, 2, 0],
-        sunrise: ['2024-02-28T06:10', '2024-02-29T06:09', '2024-03-01T06:08'],
-      }),
-      series(['2025-02-28', '2025-03-01'], {
-        temperature_2m_max: [14, 16],
-        temperature_2m_min: [6, 8],
-        precipitation_sum: [0, 0],
-        sunrise: ['2025-02-28T06:11', '2025-03-01T06:10'],
-      }),
-    ]
-    const r = typicalReading(years, '2028-02-29', 'Kyoto')!
-    expect(r).toMatchObject({ date: '2028-02-29', kind: 'typical', high: 17, low: 8, rainChance: 50, rainMm: 1, sunrise: '06:11' })
+  it('centres 02-29 on itself, or on 02-28 in a year without one', () => {
+    const years = [run('2024-02-20', 20, 20), run('2025-02-20', 20, 14)]
+    expect(typicalReading(years, '2028-02-29', 'Kyoto')).toMatchObject({ date: '2028-02-29', kind: 'typical', high: 17, low: 7, sunrise: '05:28' })
     expect(typicalReading([series(['2025-02-28'], { temperature_2m_max: [14] })], '2028-03-01', 'Kyoto')).toBeNull()
   })
 })
@@ -99,7 +90,7 @@ describe('the daily weather check', () => {
     expect(urls.some((u) => u.includes('archive'))).toBe(false)
 
     const far = (await service.refresh('sample', Date.parse('2026-11-08T01:00:00Z')))!
-    expect(far.days['2027-04-12'][0]).toMatchObject({ kind: 'typical', high: 20, rainChance: 100 })
+    expect(far.days['2027-04-12'][0]).toMatchObject({ kind: 'typical', high: 20, rainChance: 20 })
     expect(urls.filter((u) => u.includes('archive'))).toHaveLength(10)
     expect(far.typicalYears).toBe('2016 to 2025')
   })
@@ -161,15 +152,40 @@ describe('the daily weather check', () => {
       return { w, ranges }
     }
 
-    const startOnLeap = await runTrip(['2028-02-29', '2028-03-01', '2028-03-02'])
-    expect(startOnLeap.ranges).toContainEqual({ start: '2024-02-29', end: '2024-03-02' })
-    expect(startOnLeap.ranges).toContainEqual({ start: '2025-02-28', end: '2025-03-02' })
-    expect(startOnLeap.w.days['2028-02-29'][0]).toMatchObject({ kind: 'typical', high: 15, rainChance: 30 })
+    // The range reaches a week past each end of the trip, and either end can land on 29 February.
+    const startOnLeap = await runTrip(['2028-03-07', '2028-03-08', '2028-03-09'])
+    expect(startOnLeap.ranges).toContainEqual({ start: '2024-02-29', end: '2024-03-16' })
+    expect(startOnLeap.ranges).toContainEqual({ start: '2025-02-28', end: '2025-03-16' })
+    expect(startOnLeap.w.days['2028-03-07'][0]).toMatchObject({ kind: 'typical' })
 
-    const endOnLeap = await runTrip(['2028-02-27', '2028-02-28', '2028-02-29'])
-    expect(endOnLeap.ranges).toContainEqual({ start: '2024-02-27', end: '2024-02-29' })
-    expect(endOnLeap.ranges).toContainEqual({ start: '2025-02-27', end: '2025-02-28' })
-    expect(endOnLeap.w.days['2028-02-29'][0]).toMatchObject({ kind: 'typical', high: 15, rainChance: 30 })
+    const endOnLeap = await runTrip(['2028-02-20', '2028-02-21', '2028-02-22'])
+    expect(endOnLeap.ranges).toContainEqual({ start: '2024-02-13', end: '2024-02-29' })
+    expect(endOnLeap.ranges).toContainEqual({ start: '2025-02-13', end: '2025-02-28' })
+    expect(endOnLeap.w.days['2028-02-22'][0]).toMatchObject({ kind: 'typical' })
+  })
+
+  it('never asks the archive for days it does not have yet', async () => {
+    const { service, urls } = setup()
+    await service.refresh('sample', Date.parse('2027-03-01T01:00:00Z'))
+    const ends = urls.filter((u) => u.includes('archive')).map((u) => new URL(u).searchParams.get('end_date')!)
+    expect(ends).toHaveLength(10)
+    expect(ends.every((d) => d <= '2027-02-23')).toBe(true)
+  })
+
+  it('waits and asks again when Open-Meteo says it is busy', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    vi.stubGlobal('fetch', async () => (++calls === 1 ? { ok: false, status: 429, json: async () => ({}) } : { ok: false, status: 503, json: async () => ({}) }))
+    try {
+      const { store } = setup()
+      const done = expect(new WeatherService(store).refresh('sample', Date.parse('2027-04-05T01:00:00Z'))).rejects.toThrow('HTTP 503')
+      await vi.advanceTimersByTimeAsync(61_000)
+      await done
+      expect(calls).toBe(2)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('names the Open-Meteo call that failed', async () => {
@@ -202,5 +218,14 @@ describe('the daily weather check', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('temperatures in a written note', () => {
+  it("follow the reader's unit, and leave everything else alone", () => {
+    expect(tempsIn('About 8°C at 10 AM, and it has been below 0°C.', 'F')).toBe('About 46° at 10 AM, and it has been below 32°.')
+    expect(tempsIn('Cave water is 10 to 14°C.', 'F')).toBe('Cave water is 50 to 57°.')
+    expect(tempsIn('Cave water is 10 to 14°C.', 'C')).toBe('Cave water is 10 to 14°.')
+    expect(tempsIn('SPF 50, all 5 days', 'F')).toBe('SPF 50, all 5 days')
   })
 })

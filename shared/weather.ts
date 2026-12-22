@@ -6,6 +6,9 @@ import type { Place, Trip } from './trip'
 
 export const FORECAST_DAYS = 16
 export const TYPICAL_YEARS = 10
+/** Typical weather reads this many days either side of the date too. One date in ten years is only
+ * ten days, so neighbouring dates swung from 20% to 70% wet by luck; two weeks around it is 150. */
+export const TYPICAL_WINDOW = 7
 /** A place this far from the others on a day gets its own forecast, like Milford Sound from Te Anau. */
 const SEPARATE_KM = 40
 const MAX_POINTS = 3
@@ -25,7 +28,7 @@ export interface WeatherReading {
   /** Degrees Celsius. */
   high: number | null
   low: number | null
-  /** Forecast: chance of rain, %. Typical: share of past years with at least 1 mm that day, %. */
+  /** Forecast: chance of rain, %. Typical: share of past days around the date with at least 1 mm, %. */
   rainChance: number | null
   rainMm: number | null
   /** km/h */
@@ -114,14 +117,22 @@ export function look(r: WeatherReading): { label: string; look: WeatherLook } {
   return { label: 'Usually dry', look: 'sun' }
 }
 
+/** How often it rains, in words anyone can picture: "3 in 10 days". */
+export const rainOdds = (chance: number) => `${Math.round(chance / 10)} in 10 days`
+
 export type TempUnit = 'F' | 'C'
 export const temp = (c: number | null, unit: TempUnit) => (c === null ? '' : `${Math.round(unit === 'F' ? c * 1.8 + 32 : c)}°`)
 
-/** "18° / 9°, rain 70%" or "Typically 21° / 11°, wet 3 in 10 years". */
+/** A written note's temperatures in the reader's unit: "about 8°C" or "18 to 24°C" becomes "about 46°"
+ * or "64 to 75°" for someone reading in Fahrenheit. Notes are always written in °C. */
+export const tempsIn = (text: string, unit: TempUnit): string =>
+  text.replace(/(-?\d+)(?: to (-?\d+))? ?°C\b/g, (_, from: string, to?: string) => (to ? `${temp(+from, unit).slice(0, -1)} to ${temp(+to, unit)}` : temp(+from, unit)))
+
+/** "18° / 9°, rain 70%" or "Typically 21° / 11°, rain 3 in 10 days". */
 export function weatherLine(r: WeatherReading, unit: TempUnit): string {
   const temps = r.high !== null && r.low !== null ? `${temp(r.high, unit)} / ${temp(r.low, unit)}` : ''
   if (r.kind === 'typical') {
-    const wet = r.rainChance === null ? '' : `wet ${Math.round(r.rainChance / 10)} in 10 years`
+    const wet = r.rainChance === null ? '' : `rain ${rainOdds(r.rainChance)}`
     return [temps && `Typically ${temps}`, wet].filter(Boolean).join(', ')
   }
   const rain = r.rainChance !== null && r.rainChance >= 20 ? `rain ${r.rainChance}%` : ''
@@ -163,7 +174,7 @@ const mean = (xs: (number | null)[]) => {
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null
 }
 
-/** Averages the same calendar date across past years. Each series covers one year. */
+/** Averages the days around the same calendar date across past years. Each series covers one year. */
 export function typicalReading(years: DailySeries[], date: string, name: string): WeatherReading | null {
   const md = date.slice(5)
   const days = years.flatMap((y) => {
@@ -172,7 +183,7 @@ export function typicalReading(years: DailySeries[], date: string, name: string)
     return i < 0 ? [] : [{ y, i }]
   })
   if (!days.length) return null
-  const pick = (key: string) => days.map(({ y, i }) => num(y[key]?.[i]))
+  const pick = (key: string) => days.flatMap(({ y, i }) => (y[key] ?? []).slice(Math.max(0, i - TYPICAL_WINDOW), i + TYPICAL_WINDOW + 1).map(num))
   const rain = pick('precipitation_sum')
   const wet = rain.filter((x) => x !== null)
   const last = days[days.length - 1]

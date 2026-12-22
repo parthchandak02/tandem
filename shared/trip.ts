@@ -155,6 +155,14 @@ export interface ChecklistItem extends Audit {
   notes: string
   /** Where to do it: an official form, a shop, a booking page. */
   link: string
+  /** Packing only: whose bag it goes in, or blank for a shared thing. */
+  forWho: string
+  /** Packing only: how many to take. */
+  count: number
+  /** Packing only: its part of the suitcase, like Water or Shoes. */
+  group: string
+  /** Packing only: nobody owns it yet. */
+  toBuy: boolean
 }
 export interface Wish extends Audit {
   id: string
@@ -414,6 +422,10 @@ export function parseTrip(doc: TripDoc): Trip {
       done: toBool(r.Done),
       notes: r.Notes ?? '',
       link: r.Link ?? '',
+      forWho: r.For ?? '',
+      count: Math.max(1, Math.round(toNumber(r.Count) ?? 1)),
+      group: r.Group ?? '',
+      toBuy: toBool(r['To buy']),
     })),
     wishlist: t.Wishlist.filter(live).map((r) => ({
       ...audit(r),
@@ -453,7 +465,7 @@ export function parseTrip(doc: TripDoc): Trip {
     })),
     deleted: [
       ...t.Itinerary.filter(gone).map((r): DeletedRow => ({ tab: 'Itinerary', id: r.ID, label: r.Plan ?? '', from: `Day ${r.Day}` })),
-      ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: 'Checklist' })),
+      ...t.Checklist.filter(gone).map((r): DeletedRow => ({ tab: 'Checklist', id: r.ID, label: r.Task ?? '', from: r.Category === 'Packing' ? 'Packing list' : 'Checklist' })),
       ...t.Expenses.filter(gone).map((r): DeletedRow => ({ tab: 'Expenses', id: r.ID, label: r.Description ?? '', from: 'Spending' })),
       ...(t.Documents ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Documents', id: r.ID, label: r.Title ?? '', from: 'Documents' })),
       ...(t.Outfits ?? []).filter(gone).map((r): DeletedRow => ({ tab: 'Outfits', id: r.ID, label: `${r.Who ?? ''}'s clothes`, from: `Day ${dayNum(r.Day)}` })),

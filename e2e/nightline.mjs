@@ -27,7 +27,9 @@ const verify = async (label) => {
   const { rows, strokes } = await probe()
   const [r1, r2] = rows
   const s = strokes[0]
-  const ok = rows.length === 2 && strokes.length >= 1 && near(s.top, Math.min(r1.mid, r2.mid)) && near(s.bottom, Math.max(r1.mid, r2.mid))
+  // Nearly level rows get a small loop, which reaches a little past both ends (threadPoints).
+  const d = r1 && r2 && Math.abs(r1.mid - r2.mid) < 46 ? 12 : 4
+  const ok = rows.length === 2 && strokes.length >= 1 && near(s.top, Math.min(r1.mid, r2.mid), d) && near(s.bottom, Math.max(r1.mid, r2.mid), d)
     && near(s.left, Math.min(r1.right, r2.right), 12) && near(s.right, Math.max(r1.left, r2.left), 12)
   check(`${label}: the thread joins both night rows`, ok, JSON.stringify({ rows: rows.map((r) => Math.round(r.mid)), stroke: s && [Math.round(s.top), Math.round(s.bottom)] }))
 }

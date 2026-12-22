@@ -59,7 +59,9 @@ export const COLUMNS: Record<DataTab, string[]> = {
   Expenses: [
     'ID', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Item ID', 'Deleted', ...AUDIT,
   ],
-  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'Deleted', ...AUDIT],
+  // Category Packing is the packing list: For names whose bag it goes in (blank is shared), Count how
+  // many, Group its place in the suitcase, and To buy what nobody owns yet.
+  Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'For', 'Count', 'Group', 'To buy', 'Deleted', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', 'Deleted', ...AUDIT],
   // One place can serve many items, so moving a pin fixes all of them.
   Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Photo', 'Photo credit', 'Deleted', ...AUDIT],
@@ -92,11 +94,13 @@ export const COLUMN_TYPES: Record<string, 'date' | 'time' | 'number' | 'bool' | 
   Amount: 'number',
   Lat: 'number',
   'Review count': 'number',
+  Count: 'number',
   Lng: 'number',
   Checked: 'bool',
   Done: 'bool',
   Booked: 'bool',
   Refundable: 'bool',
+  'To buy': 'bool',
 }
 
 export const ENUMS = {

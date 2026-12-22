@@ -160,7 +160,7 @@ function rows(trip: Trip): Row[] {
     out.push({ key: p.id, group: 'Places', title: p.name, kind: p.kind, note: p.kind, more: [], target: { to: 'place', placeId: p.id } })
   }
   for (const c of trip.checklist) {
-    out.push({ key: c.id, group: 'Checklist', title: c.task, note: `${c.category}${c.done ? ', done' : ''}`, more: [c.category, c.notes], target: { to: 'row', hash: 'Lists/Checklist', rowId: c.id } })
+    out.push({ key: c.id, group: 'Checklist', title: c.task, note: `${c.category}${c.done ? ', done' : ''}`, more: [c.category, c.notes], target: { to: 'row', hash: c.category === 'Packing' ? 'Wear/Packing' : 'Lists/Checklist', rowId: c.id } })
   }
   for (const w of trip.wishlist) {
     out.push({ key: w.id, group: 'Ideas', title: w.wish, note: w.inPlan === 'In plan' ? 'In the plan' : 'Not in the plan', more: [w.whereWhy], target: { to: 'row', hash: 'Lists/Ideas', rowId: w.id } })

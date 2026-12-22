@@ -17,6 +17,7 @@ import { money } from '../../shared/money'
 import { BookingTag } from '../components/BookingTag'
 import { docsFor } from '../../shared/documents'
 import { mainReading, rough } from '../../shared/weather'
+import { PACKING } from '../../shared/packing'
 import type { Day, TripDocument } from '../../shared/trip'
 import { useTripWeather } from '../lib/weather'
 import { DocLinks } from '../components/Documents'
@@ -85,7 +86,7 @@ function Ticket({ trip, label, item, note, onOpen, now }: { trip: Trip; label: s
 export function ToDo({ trip, now, actions }: { trip: Trip; now: number; actions: Pick<TodayActions, 'onBooked' | 'onChecklist' | 'onBookFlow'> }) {
   const today = localDate(now, trip.timeZone)
   const next = bookingQueue(trip).slice(0, 6)
-  const prep = trip.checklist.filter((c) => !c.done).slice(0, 4)
+  const prep = trip.checklist.filter((c) => !c.done && c.category !== PACKING).slice(0, 4)
   return (
     <>
         <section>

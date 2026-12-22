@@ -1,8 +1,9 @@
 // Weather pieces: a sky icon, a gentle loading animation, a one-line chip and a fuller panel.
 // A typical reading always says "Typical", so it's never mistaken for a forecast.
 import { clock } from '../../shared/time'
-import { look, mainReading, temp, weatherLine, type TempUnit, type WeatherLook, type WeatherReading } from '../../shared/weather'
+import { look, mainReading, rainOdds, temp, weatherLine, type TempUnit, type WeatherLook, type WeatherReading } from '../../shared/weather'
 import { useTripWeather } from '../lib/weather'
+import { Icon } from './Icon'
 import { Info } from './Info'
 
 const SUN = <g className="text-sun"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /><path d="M12 3v2M12 19v2M5.6 5.6 7 7M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4" /></g>
@@ -48,6 +49,29 @@ export function WeatherChip({ reading, unit, light = false }: { reading: Weather
   )
 }
 
+/** A day's weather, one slim line per place: sky, high and low, how likely rain is, and where. A day
+ * that crosses the mountains has two climates, so both show. */
+export function WeatherRows({ date, note = '' }: { date: string; note?: string }) {
+  const { weather, loading, unit } = useTripWeather()
+  const readings = weather?.days[date] ?? []
+  if (!readings.length) return loading ? <span className="shimmer block h-7 w-full rounded-full opacity-60" /> : note ? <span className="block text-[13px] font-semibold text-muted">{note}</span> : null
+  return (
+    <span className="grid gap-0.5">
+      {readings.map((r) => (
+        <span key={r.name} className="flex min-h-7 items-center gap-2 text-[13px] font-semibold text-muted" title={weatherLine(r, unit)}>
+          <span className="text-ink"><SkyIcon kind={look(r).look} size={22} /></span>
+          <span className="text-[16px] font-bold whitespace-nowrap text-ink tabular-nums">{temp(r.high, unit)} <span className="font-semibold text-muted">/ {temp(r.low, unit)}</span></span>
+          {r.rainChance !== null && (
+            <span className={`inline-flex items-center gap-0.5 whitespace-nowrap ${r.rainChance >= 50 ? 'text-teal' : ''}`}><Icon name="drop" size={13} filled={r.rainChance >= 50} />{r.kind === 'typical' ? rainOdds(r.rainChance) : `${r.rainChance}%`}</span>
+          )}
+          <span className="ml-auto min-w-0 truncate">{r.name}</span>
+        </span>
+      ))}
+      {readings.some((r) => r.kind === 'typical') && <span className="text-[12px] leading-4 font-medium text-muted">Typical for these dates, not a forecast</span>}
+    </span>
+  )
+}
+
 /** Every reading for a day, with sunrise, sunset and the honest source line. */
 export function WeatherPanel({ readings, unit, typicalYears }: { readings: WeatherReading[]; unit: TempUnit; typicalYears: string }) {
   if (!readings.length) return null
@@ -66,7 +90,7 @@ export function WeatherPanel({ readings, unit, typicalYears }: { readings: Weath
       ))}
       <p className="flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-muted">
         {[first.sunrise && `Sunrise ${clock(first.sunrise)}`, first.sunset && `sunset ${clock(first.sunset)}`, first.uv !== null && first.uv >= 6 ? `UV ${Math.round(first.uv)}` : ''].filter(Boolean).join(' · ')}
-        <Info label="About this weather">{typical ? `Too far out for a forecast, so this is typical weather for the date, averaged over ${typicalYears}. A real forecast replaces it 16 days before.` : 'Forecast from Open-Meteo, checked once a day.'}</Info>
+        <Info label="About this weather">{typical ? `Too far out for a forecast, so this is typical weather: the two weeks around the date, averaged over ${typicalYears}. A real forecast replaces it 16 days before.` : 'Forecast from Open-Meteo, checked once a day.'}</Info>
       </p>
     </div>
   )

@@ -18,8 +18,9 @@ import { listingPhotos, savePhotos } from './photos'
 import { mixOf } from '../shared/balance'
 import { bookingContext, bookingQueue, claimedBy } from '../shared/booking'
 import { dueAlerts, upcomingAlerts } from '../shared/alerts'
-import { mainReading, weatherLine } from '../shared/weather'
+import { weatherLine } from '../shared/weather'
 import { suggestWear } from '../shared/wear'
+import { PACK_GROUPS, packRow, SHARED } from '../shared/packing'
 import { CUTS, STYLES } from '../shared/people'
 import { capped, dayDetail, firstOf, fitJson, rowsById, sectionRows, SECTIONS, tripOverview } from './tripView'
 
@@ -114,6 +115,9 @@ const stayCells = (a: StayInput) => ({
   ...researchCells(a),
 })
 
+const packCells = (a: { traveller?: string; count?: number; group?: string; to_buy?: boolean; link?: string }) =>
+  clean({ For: a.traveller, Count: a.count, Group: a.group, 'To buy': a.to_buy === undefined ? undefined : a.to_buy ? 'TRUE' : 'FALSE', Link: a.link })
+
 const INSTRUCTIONS = [
   'Tandem holds trips for two travellers, and either traveller may be talking to you. If you do not know which one, ask, then pass their name as traveller so the app shows who acted.',
   'Each traveller has standing details (get_travellers): book rental cars with their rental car company, Avis unless they say otherwise, and point out their discount codes where they apply.',
@@ -125,7 +129,7 @@ const INSTRUCTIONS = [
   'get_alerts lists what needs attention now and soon: bookings due, free cancellations ending, checklist dates and rough weather. get_weather has the forecast for the next 16 days and typical weather, from past years, after that: never present typical weather as a forecast.',
   'Optional plans: a day has a timeline and, under it, a list of optional plans: things the travellers may or may not do, with no fixed place in the day (status Optional). Optional plans stay off the timeline, reminders, routes and the budget until a traveller adds one. add_item needs optional set every time. When a traveller asks you to add something and has not said whether it goes on the timeline or in the optional list, ask them which before adding it. Suggestions you come up with yourself, like extra things to do nearby, go in as optional unless they ask for them on the timeline. update_item with optional moves a plan between the two.',
   'On the trip: when a traveller tells you how something went, save it with update_item rating (1 to 5) and review (one line in their words), and mark it done. Ratings and reviews are theirs: never invent one.',
-  'Clothes: each day suggests what each traveller wears from its plans, weather and their cut and style (get_wear). When asked to plan outfits, use set_outfit per traveller and day with short pieces; picks replace the suggestions. Use update_traveller wear_cut and wear_style for their settings. Never guess someone\'s cut: ask.',
+  'Clothes: each day suggests what each traveller wears from its plans, weather and their cut and style (get_wear). When asked to plan outfits, use set_outfit per traveller and day with short pieces; picks replace the suggestions. Use update_traveller wear_cut and wear_style for their settings. Never guess someone\'s cut: ask. The packing list is separate from the days: add_packing_items says whose bag, how many, which part of the suitcase, what it is for and whether it still has to be bought.',
   'Tandem is read on a phone, so write for a glance: plan titles of 2 to 5 words, booking names a few words, and every detail (durations, distances, tips, terms) in notes, which open on tap. Never put a sentence where a short label fits.',
   'Fixing things: every row can be changed. update_item with day moves a plan to another day. Flights have add_flight and update_flight. remove sets any row aside (it shows in the app\'s Deleted list) and restore brings it back; use remove for something that is wrong or replaced, and status Skip for a plan the travellers chose not to do. For any field the typed tools do not cover, use set_fields, which can change any column of any row. update_trip changes the trip name, currencies, exchange rate and time zone, and change_trip_dates changes its dates. Read the result of every write, and get_trip again after a large fix to check it.',
   'Fresh data: both travellers, their phones and other Claude chats change a trip at any time. Every answer ends with when it was read, the trip version and the last change. Before answering a question about the trip or changing it, read it again unless your last read in this chat has the same version; never answer from memory, earlier chats or project files, which go out of date. When the version has moved since your last read, say what changed before you act on it.',
@@ -540,7 +544,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'http://
       day: d.day,
       date: d.date,
       travellers: t.travellers.map((who) => {
-        const s = suggestWear(t, d, store.person(who).wear, mainReading(weather, d.date) ?? undefined)
+        const s = suggestWear(t, d, store.person(who).wear, weather?.days[d.date] ?? [])
         const own = t.outfits.find((o) => o.day === d.day && o.who === who)
         return { traveller: who, hint: s.hint, typical_weather: s.typical, suggested: s.pieces, picked: own?.pieces ?? [], notes: own?.notes ?? '', outfit_id: own?.id ?? null }
       }),
@@ -548,7 +552,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'http://
   })
 
   server.registerTool('set_outfit', {
-    description: "Set what one traveller plans to wear on one day. Pieces replace their picks for that day; an empty list clears them, so the suggestions show again. Keep each piece a few words, like 'Navy linen shirt'.",
+    description: "Set what one traveller plans to wear on one day. Pieces replace their picks for that day; an empty list clears them, so the suggestions show again. Keep each piece a few words, like 'Navy linen shirt', and use notes for one short line on why (the coldest moment, what an operator provides): it shows with the day. Write temperatures as 8°C or 18 to 24°C; the app shows them in the reader's unit.",
     inputSchema: {
       trip_id: tripId,
       day: z.number().int().min(0),
@@ -568,18 +572,39 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'http://
     return own ? changed(own.id, update(trip_id, 'Outfits', own.id, cells, asWho(who))) : text(add(trip_id, 'Outfits', { Day: `Day ${day}`, Who: who, ...cells }, asWho(who)))
   })
 
+  const packFields = {
+    traveller: z.string().optional().describe('Whose bag it goes in, by name; leave out for something the travellers share'),
+    count: z.number().int().min(1).max(99).optional(),
+    group: z.string().max(40).optional().describe(`Its part of the suitcase: ${PACK_GROUPS.join(', ')}`),
+    to_buy: z.boolean().optional().describe('true when nobody owns it yet'),
+    notes: z.string().max(200).optional().describe('A few words on what it is for'),
+    link: checkLink.optional(),
+  }
+  server.registerTool('add_packing_items', {
+    description: 'Add things to the packing list on the Wear tab, many at once. Read the checklist section with get_trip first so nothing is added twice. Change or tick one with update_checklist_item.',
+    inputSchema: { trip_id: tripId, items: z.array(z.object({ item: z.string().min(1).max(80).describe('A few words, like Rain jacket'), ...packFields })).min(1).max(100) },
+    annotations: writes,
+  }, ({ trip_id, items }) => {
+    const t = load(trip_id)
+    if (!t) return noTrip(trip_id)
+    const stranger = items.find((i) => i.traveller && !t.travellers.includes(i.traveller))
+    if (stranger) return fail(`${stranger.traveller} is not on this trip. Travellers: ${t.travellers.join(', ')}.`)
+    const ids = items.map((i) => add(trip_id, 'Checklist', { ...packRow(i.item, i.traveller ?? SHARED, i.notes), ...packCells(i) }))
+    return text({ added: ids.length, ids })
+  })
+
   server.registerTool('add_checklist_item', {
-    description: 'Add a preparation or packing task, with a link to where it gets done when there is one.',
+    description: 'Add a preparation task, with a link to where it gets done when there is one. For things to pack, use add_packing_items.',
     inputSchema: { trip_id: tripId, task: z.string().min(1), category: z.string().optional(), due: date.optional(), notes: z.string().optional(), link: checkLink.optional() },
     annotations: writes,
   }, ({ trip_id, ...a }) => (load(trip_id) ? text(add(trip_id, 'Checklist', clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Link: a.link, Done: 'FALSE' }))) : noTrip(trip_id)))
 
   server.registerTool('update_checklist_item', {
-    description: 'Change a checklist task: add its link or notes, move its due date, or tick it off. Send only the fields that change.',
-    inputSchema: { trip_id: tripId, checklist_id: z.string(), task: z.string().min(1).optional(), category: z.string().optional(), due: date.optional(), notes: z.string().optional(), link: checkLink.optional(), done: z.boolean().optional() },
+    description: 'Change a checklist task or a thing on the packing list: its link or notes, due date, whose bag, how many, whether to buy it, or tick it off (done means packed there). Send only the fields that change.',
+    inputSchema: { trip_id: tripId, checklist_id: z.string(), task: z.string().min(1).optional(), category: z.string().optional(), due: date.optional(), notes: z.string().optional(), link: checkLink.optional(), done: z.boolean().optional(), traveller: packFields.traveller, count: packFields.count, group: packFields.group, to_buy: packFields.to_buy },
     annotations: writes,
   }, ({ trip_id, checklist_id, ...a }) =>
-    changed(checklist_id, update(trip_id, 'Checklist', checklist_id, clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Link: a.link, Done: a.done === undefined ? undefined : a.done ? 'TRUE' : 'FALSE' }))))
+    changed(checklist_id, update(trip_id, 'Checklist', checklist_id, { ...clean({ Task: a.task, Category: a.category, Due: a.due, Notes: a.notes, Done: a.done === undefined ? undefined : a.done ? 'TRUE' : 'FALSE' }), ...packCells(a) })))
 
   const flightFields = {
     flight_number: z.string().min(2).describe('Such as CX660'),

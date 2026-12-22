@@ -12,7 +12,7 @@ import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { DoneFold, ItemRow, NightRow, nightHash } from './ItemRow'
 import { OptionalList } from './OptionalList'
-import { WearChip } from './Wear'
+import { DayKit } from './Wear'
 import { DayWeather } from './Weather'
 
 export interface TripSheetActions {
@@ -174,7 +174,7 @@ export function TripBody({ trip, day, actions }: { trip: Trip; day: Day; actions
   const left = items.filter((i) => !i.done)
   return (
     <div className="grid gap-3">
-      <div className="flex justify-end"><WearChip trip={trip} day={day} onOpen={actions.onWear} /></div>
+      <DayKit trip={trip} day={day} onOpen={actions.onWear} />
       <WeatherWarning trip={trip} day={day} />
       {items.length > 0 && (
         <ul aria-label={`Day ${day.day} plan`} className="shadow-card rounded-card bg-card">

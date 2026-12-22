@@ -5,7 +5,7 @@
 import { localDate } from '../shared/time'
 import { parseTrip, type Trip } from '../shared/trip'
 import {
-  FORECAST_DAYS, TYPICAL_YEARS, forecastReading, pointKey, typicalReading, weatherPoints,
+  FORECAST_DAYS, TYPICAL_WINDOW, TYPICAL_YEARS, forecastReading, pointKey, typicalReading, weatherPoints,
   type DailySeries, type TripWeather, type WeatherPoint, type WeatherReading,
 } from '../shared/weather'
 import type { Store } from './store'
@@ -20,8 +20,15 @@ const CHECK_FROM_HOUR = 4
 type Fetcher = (url: string) => Promise<unknown>
 /** Which Open-Meteo endpoint failed: forecast (near term) or archive (typical years). */
 export const weatherSource = (url: string) => (url.includes('archive') ? 'archive' : 'forecast')
+/** Open-Meteo counts calls by the minute, so a busy answer clears after one. */
+const BUSY_WAIT_MS = 61_000
+const BUSY_TRIES = 3
 const defaultFetch: Fetcher = async (url) => {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  let res = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  for (let i = 0; res.status === 429 && i < BUSY_TRIES; i++) {
+    await new Promise((done) => setTimeout(done, BUSY_WAIT_MS))
+    res = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  }
   if (!res.ok) throw new Error(`weather ${weatherSource(url)} HTTP ${res.status}`)
   return res.json()
 }
@@ -57,7 +64,8 @@ export class WeatherService {
   }
 
   private signature(trip: Trip) {
-    return JSON.stringify(Object.entries(weatherPoints(trip)).map(([d, ps]) => [d, ps.map(pointKey)]))
+    // The window is part of it, so a change to how typical weather is worked out reads it again.
+    return JSON.stringify([TYPICAL_WINDOW, ...Object.entries(weatherPoints(trip)).map(([d, ps]) => [d, ps.map(pointKey)])])
   }
 
   async refresh(tripId: string, now = Date.now()): Promise<TripWeather | null> {
@@ -109,9 +117,10 @@ export class WeatherService {
     if (!dates.length || !points.length) return out
     const first = dates.reduce((a, b) => (a < b ? a : b))
     const last = dates.reduce((a, b) => (a > b ? a : b))
+    const range = `${first.slice(5)}:${last.slice(5)}:${TYPICAL_WINDOW}`
     const missing = points.filter((p) => {
       const saved = this.store.getKv<{ range: string; years: DailySeries[] }>(`typical:${pointKey(p)}`)
-      if (saved && saved.range === `${first.slice(5)}:${last.slice(5)}`) out.set(pointKey(p), saved.years)
+      if (saved && saved.range === range) out.set(pointKey(p), saved.years)
       return !out.has(pointKey(p))
     })
     if (!missing.length) return out
@@ -120,8 +129,11 @@ export class WeatherService {
     for (let y = thisYear - TYPICAL_YEARS; y < thisYear; y++) {
       // A trip that crosses New Year reads across two calendar years, in the same order.
       const offset = y - Number(first.slice(0, 4))
-      const from = shiftYear(first, offset)
-      const to = shiftYear(last, offset)
+      const from = shiftYear(shift(first, -TYPICAL_WINDOW), offset)
+      const wanted = shiftYear(shift(last, TYPICAL_WINDOW), offset)
+      // The archive runs about five days behind, which a New Year trip's last week can run into.
+      const newest = shift(new Date(now).toISOString().slice(0, 10), -6)
+      const to = wanted > newest ? newest : wanted
       const q = new URLSearchParams({ latitude: missing.map((p) => p.lat.toFixed(3)).join(','), longitude: missing.map((p) => p.lng.toFixed(3)).join(','), start_date: from, end_date: to, daily: ARCHIVE_FIELDS, timezone: trip.timeZone })
       many(await this.get(`${ARCHIVE}?${q}`)).forEach((r, i) => {
         const key = pointKey(missing[i])
@@ -130,7 +142,7 @@ export class WeatherService {
     }
     for (const p of missing) {
       const series = years.get(pointKey(p)) ?? []
-      this.store.putKv(`typical:${pointKey(p)}`, { range: `${first.slice(5)}:${last.slice(5)}`, years: series })
+      this.store.putKv(`typical:${pointKey(p)}`, { range, years: series })
       out.set(pointKey(p), series)
     }
     return out
