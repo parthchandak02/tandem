@@ -101,6 +101,31 @@ const final = item(await doc(), 'it-0005')
 check('Use mine wins and is stamped', final.Start === '14:00' && final['Updated by'] === 'Sam')
 
 await ctx.close(); await b.ctx.close()
+
+const reorder = await open('Alex')
+const rDialog = reorder.page.getByRole('dialog')
+await openRow(reorder.page, 'Tea ceremony in Gion')
+await rDialog.waitFor()
+const rTea = rDialog.getByRole('article', { name: 'Tea ceremony in Gion' })
+await rTea.getByRole('button', { name: 'Edit' }).click()
+await rTea.getByLabel('Start').fill('07:00')
+await rTea.getByLabel('Notes').click()
+await reorder.page.waitForTimeout(500)
+await reorder.page.screenshot({ path: `${out}/sheet-edit-reordered.png` })
+const stayedOnStartEdit = await rDialog.getByRole('article', { name: 'Tea ceremony in Gion' }).getByRole('button', { name: 'Done editing' }).isVisible()
+check('editing Start time keeps the same activity open in edit mode', stayedOnStartEdit)
+if (stayedOnStartEdit) {
+  await rDialog.getByRole('button', { name: /^Day:/ }).click()
+  await reorder.page.getByRole('option', { name: /^Day 3,/ }).click()
+  await reorder.page.waitForTimeout(500)
+  check(
+    'moving to another day keeps the same activity open in edit mode',
+    await rDialog.getByRole('article', { name: 'Tea ceremony in Gion' }).getByRole('button', { name: 'Done editing' }).isVisible(),
+  )
+}
+await reorder.page.keyboard.press('Escape')
+await rDialog.waitFor({ state: 'hidden' })
+await reorder.ctx.close()
 const dark = await open('Sam', 'dark')
 await dark.page.waitForTimeout(400)
 await dark.page.screenshot({ path: `${out}/trip-dark.png` })

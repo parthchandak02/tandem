@@ -232,6 +232,13 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
   )
 }
 
+/** Keeps the active card selected when edits reorder the day or move the item to another list. */
+export function activeItemIndex(items: Item[], currentId: string, fallbackIndex: number): number {
+  if (!items.length) return -1
+  const found = items.findIndex((i) => i.id === currentId)
+  return found >= 0 ? found : Math.min(Math.max(fallbackIndex, 0), items.length - 1)
+}
+
 export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
   trip: Trip
   items: Item[]
@@ -250,15 +257,33 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
   const swiper = useRef<SwipeHandle>(null)
   const startY = useRef(0)
   const [closing, setClosing] = useState(false)
-  const [index, setIndex] = useState(() => Math.max(items.findIndex((i) => i.id === startId), 0))
+  const [pos, setPos] = useState(() => {
+    const at = activeItemIndex(items, startId, 0)
+    return { id: items[at]?.id ?? startId, at: Math.max(at, 0) }
+  })
   const [undo, setUndo] = useState<Item | null>(null)
+  const itemsRef = useRef(items)
+  itemsRef.current = items
   const last = items.length - 1
-  const item = items[Math.min(index, last)]
+  const index = activeItemIndex(items, pos.id, pos.at)
+  const item = index >= 0 ? items[index] : undefined
 
   const close = () => {
     setClosing(true)
     setTimeout(onClose, 200)
   }
+
+  const step = (delta: number) => setPos((p) => {
+    const list = itemsRef.current
+    if (!list.length) return p
+    const cur = activeItemIndex(list, p.id, p.at)
+    const next = Math.min(Math.max(cur + delta, 0), list.length - 1)
+    return { id: list[next].id, at: next }
+  })
+
+  useEffect(() => {
+    if (item && item.id !== pos.id) setPos({ id: item.id, at: index })
+  }, [item, index, pos.id])
 
   useEffect(() => {
     if (!undo) return
@@ -270,23 +295,23 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowRight') setIndex((i) => Math.min(i + 1, last))
-      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(i - 1, 0))
+      if (e.key === 'ArrowRight') step(1)
+      if (e.key === 'ArrowLeft') step(-1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [last])
+  }, [])
 
   const can = (dir: Dir) => completes || (dir === 'left' ? index < last : index > 0)
   const swiped = (dir: Dir) => {
-    if (!completes) return setIndex(index + (dir === 'left' ? 1 : -1))
-    if (dir === 'right' && !item.done) {
+    if (!completes) return step(dir === 'left' ? 1 : -1)
+    if (dir === 'right' && item && !item.done) {
       onTick(item)
       setUndo(item)
     }
     if (index === last) close()
-    else setIndex(index + 1)
+    else step(1)
   }
 
   const drag = (y: number) => {
@@ -305,6 +330,10 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
   const under = items[index + 1] ?? items[index - 1]
   // Dropping a pin happens on the map, so the sheet gets out of the way first.
   const pinning = places && { ...places, onDropPin: (i: Item) => { onClose(); places.onDropPin(i) } }
+  const handleEdit: Edit = (i, col, val) => {
+    onEdit(i, col, val)
+    if (col === 'Deleted') onClose()
+  }
   const hint = completes ? 'swipe right when done, left for later' : 'swipe for more'
 
   return (
@@ -357,7 +386,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
             leftLabel={completes ? 'Later' : undefined}
             className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
           >
-            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={onEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={handleEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
           </SwipeCard>
         </div>
       </div>
