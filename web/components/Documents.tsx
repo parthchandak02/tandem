@@ -52,16 +52,17 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
 }
 
 /** The documents on a card, as small tappable links. Pass cachedFiles in Wallet to show icon-only offline status. */
-export function DocLinks({ docs, onOpen, cachedFiles }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null }) {
+export function DocLinks({ docs, onOpen, cachedFiles, surface = 'paper' }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null; surface?: 'paper' | 'card' }) {
   if (!docs.length || VIEW) return null
   const showStatus = cachedFiles !== undefined
+  const pillBg = surface === 'card' ? 'border-2 border-line bg-card' : 'bg-paper'
   return (
     <div className="flex flex-wrap gap-1.5">
       {docs.map((d) => {
         const status = showStatus ? docOfflineStatus(d, cachedFiles) : 'none'
         const meta = status === 'cached' || status === 'uncached' || status === 'link-only' ? DOC_STATUS_META[status] : null
         return (
-          <button key={d.id} onClick={() => onOpen(d)} className={`press flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-paper ${meta ? 'pl-3 pr-2.5' : 'px-3'} text-sm font-bold text-teal`}>
+          <button key={d.id} onClick={() => onOpen(d)} className={`press flex min-h-11 max-w-full items-center gap-1.5 rounded-full ${pillBg} ${meta ? 'pl-3 pr-2.5' : 'px-3'} text-sm font-bold text-teal`}>
             <span className="shrink-0"><Icon name="doc" size={15} /></span>
             <span className="min-w-0 truncate">{d.title}</span>
             {meta && (

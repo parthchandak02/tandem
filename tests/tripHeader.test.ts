@@ -4,17 +4,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { zonedInstant } from '../shared/time'
 import { TripHeader } from '../web/components/TripSheet'
-import { setCell, trip } from './helpers'
+import { addRow, setCell, trip } from './helpers'
 
-const actions = { onOpen: () => {}, onTick: () => {}, onPlanIn: () => {}, onWallet: () => {}, onSpend: () => {}, onRate: () => {}, onWear: () => {} }
+const actions = { onOpen: () => {}, onTick: () => {}, onPlanIn: () => {}, onWallet: () => {}, onSpend: () => {}, onRate: () => {}, onWear: () => {}, onDoc: () => {} }
 const at = (minutes: number) => zonedInstant('2027-04-12', minutes, 'Asia/Tokyo')
 const booked = (code: string) => trip((raw) => {
   setCell(raw, 'Bookings', 'bk-0002', 'Booked', 'TRUE')
   setCell(raw, 'Bookings', 'bk-0002', 'Confirmation', code)
 })
-const render = (t: ReturnType<typeof trip>, minutes: number) => {
+const withDoc = (linkedTo = 'bk-0002', edit?: Parameters<typeof trip>[0]) => trip((raw) => {
+  addRow(raw, 'Documents', { ID: 'dc-0099', Title: 'Tea ticket', Kind: 'Ticket', Link: 'https://example.com/tea', 'Linked to': linkedTo })
+  edit?.(raw)
+})
+const render = (t: ReturnType<typeof trip>, minutes: number, overrides?: Partial<typeof actions>) => {
   const day = t.days.find((d) => d.day === 2)!
-  return renderToStaticMarkup(createElement(TripHeader, { trip: t, day, now: at(minutes), actions, onDay: () => {} }))
+  return renderToStaticMarkup(createElement(TripHeader, { trip: t, day, now: at(minutes), actions: { ...actions, ...overrides }, onDay: () => {} }))
 }
 
 describe('Trip header confirmation', () => {
@@ -59,3 +63,38 @@ describe('Trip header confirmation', () => {
     expect(html).not.toContain('Copy confirmation')
   })
 })
+
+describe('Trip header documents', () => {
+  it('shows linked booking documents on the Now hero', () => {
+    const html = render(withDoc('bk-0002'), 14 * 60)
+    expect(html).toContain('>Now<')
+    expect(html).toContain('Tea ceremony in Gion')
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*>Tea ticket<\/span><\/button>/)
+  })
+
+  it('shows linked documents on the Next hero', () => {
+    const html = render(withDoc('it-0005'), 12 * 60)
+    expect(html).toContain('>Next, in 1 h<')
+    expect(html).toContain('Tea ceremony in Gion')
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*>Tea ticket<\/span><\/button>/)
+  })
+
+  it('finds booking documents via itemIds even without a Booking ID on the item', () => {
+    const t = withDoc('bk-0002', (raw) => setCell(raw, 'Itinerary', 'it-0005', 'Booking ID', ''))
+    const html = render(t, 14 * 60)
+    expect(html).toContain('Tea ticket')
+  })
+
+  it('leaves documents off when a different plan is on now', () => {
+    const html = render(withDoc('bk-0002'), 9 * 60)
+    expect(html).toContain('Fushimi Inari')
+    expect(html).not.toContain('Tea ticket')
+  })
+
+  it('leaves out document links when no viewer is provided', () => {
+    const html = render(withDoc('bk-0002'), 14 * 60, { onDoc: undefined })
+    expect(html).toContain('Tea ceremony in Gion')
+    expect(html).not.toContain('Tea ticket')
+  })
+})
+
