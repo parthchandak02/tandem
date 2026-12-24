@@ -2,7 +2,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Page } from '../web/components/ItemSheet'
+import { activeItemIndex, Page } from '../web/components/ItemSheet'
 import { addRow, setCell, trip } from './helpers'
 
 const noop = () => {}
@@ -48,5 +48,24 @@ describe('ItemSheet page', () => {
     expect(html).not.toContain('Tea ticket')
     expect(html).not.toMatch(/>Book<\/button>/)
     expect(html).toContain('Not booked yet')
+  })
+})
+
+describe('activeItemIndex', () => {
+  it('follows the current item when edits reorder the day or move it to another list', () => {
+    const { t } = tea()
+    const [first, second] = t.items.filter((i) => i.day === 2 && i.status !== 'Optional')
+    expect(activeItemIndex([first, second], second.id, 1)).toBe(1)
+    expect(activeItemIndex([second, first], second.id, 1)).toBe(0)
+    const otherDay = t.items.filter((i) => i.day === 3)
+    expect(activeItemIndex([...otherDay, second], second.id, 0)).toBe(otherDay.length)
+  })
+
+  it('clamps to a nearby card if the current item leaves the list, and handles empty lists', () => {
+    const { t } = tea()
+    const items = t.items.slice(0, 2)
+    expect(activeItemIndex(items, 'missing', 5)).toBe(1)
+    expect(activeItemIndex(items, 'missing', -1)).toBe(0)
+    expect(activeItemIndex([], 'it-0005', 0)).toBe(-1)
   })
 })
