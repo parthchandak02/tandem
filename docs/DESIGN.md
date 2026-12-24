@@ -49,17 +49,27 @@ title, one muted line of facts (deadline tag, date, price, code), and a chevron.
 opens its full card underneath; an **Expand all / Collapse all** button sits at the top. Big
 photo cards only appear when a row is opened or when choosing between options side by side.
 
-### A day opens with its drawing
+### A day opens with its card
 Every width shows the same thing (Parth, 16 Dec 2026): a date bar on top, then each day starts
 with one header card: the day's drawing with its "4 · TUE 12 JAN" pill (the only place the card
 shows the date) on top, and the area (where) in small caps over a short title (what,
 2 to 5 words) at its foot. Nothing repeats below the drawing (Parth, 17 Dec 2026). Drawings are cartoons
 in one hand, made by `scripts/drawings.mjs` into `web/drawings/` (one palette, one ink line, one
 paper grain, a little gentle motion, only on the day in view; other days show the still copy); a day names one in its Drawing column, or links its own image
-there, which wins. New drawings join the same generator so the set stays cohesive. Photos stay on
-places and options, not on day headers. The trip's name sits centred above in Fraunces' soft
+there, which wins. New drawings join the same generator so the set stays cohesive. The trip's name sits centred above in Fraunces' soft
 italic (`.trip-title`), with its dates and days to go; the key to the circles sits behind the i at
 the end of the date bar.
+
+Each person picks their day card in the profile (Parth, 24 Dec 2026), kept on that device:
+- **Drawing** (the default): as above.
+- **Photos**: the main plan's place photo, with its credit. A small count at the top right says how many
+  places have photos; tapping the card opens a sheet with two or three photos of each place in the
+  day's order, the night last, swiped sideways (`PhotoStrip`, the same one options use). A day with no
+  photo keeps its drawing.
+- **Text**: the date and area on one muted line over the title, on the page itself, no box or picture.
+
+Nothing on a day card changes size as the day changes; the day you're on lifts on its shadow alone.
+Signed out always shows the drawings.
 
 ### Weather and clothes sit together
 Under the drawing is one slim card (`DayKit`): a line per place (sky, high and low, rain, name), then
@@ -105,6 +115,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-24: The day card flickered as the day changed. The card grew by 2.5% and its picture zoomed, so
+  the words were redrawn at every step, and the moving drawing popped in over the still one after the
+  slide had ended. Words over a picture stay still on a layer of their own, and a swapped picture fades in.
 - 2026-12-22: Weather was a small chip on the drawing for one place, clothes were icons without words,
   and packing was split between To do and a list ticked on one phone only. Parth: "some of it is not
   easily visible". Each day now has one weather and clothes card, and there is one packing list.

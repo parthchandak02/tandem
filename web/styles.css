@@ -373,16 +373,19 @@ ul.shadow-card,
 }
 @media (prefers-reduced-motion: reduce) { .found { animation: none; box-shadow: 0 0 0 var(--ring-w) var(--teal); } }
 
-/* The day you're on (Parth picked M3, 25 Nov 2026): its photo card lifts and the photo slowly
-   zooms; the other days' cards sit a little back. Only the photo card moves, so the timeline,
-   drag handles and night lines stay exactly where they are. */
-.day-card { contain: paint; transition: transform .45s cubic-bezier(.2, .7, .2, 1), box-shadow .45s ease; transform: scale(.975); }
-.day-card[data-active] { transform: none; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
-.day-photo { transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
-.day-card[data-active] .day-photo { transform: scale(1.06); }
+/* The day you're on: its card lifts on a deeper shadow. Nothing on the card changes size (24 Dec
+   2026): growing the card and zooming its picture redrew the words at every step, which showed as
+   a flicker each time the day changed. The words have a layer of their own for the same reason, so
+   a drawing that moves under them never redraws them. */
+.day-card { contain: paint; transition: box-shadow .45s ease; }
+.day-card[data-active] { box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+.day-words { transform: translateZ(0); pointer-events: none; }
+.drawing-moving { transition: opacity .5s ease .3s; }
 /* A day out of view is not laid out or painted, so its drawing's motion costs nothing while you
-   look at another. Each page has a set width and height, so skipping it never moves the others. */
+   look at another. Each page has a set width and height, so skipping it never moves the others.
+   The days either side are drawn ahead, so a swipe never catches one still filling in. */
 .day-page { content-visibility: auto; contain-intrinsic-size: auto 390px auto 700px; }
+.day-page[data-here] + .day-page, .day-page:has(+ .day-page[data-here]) { content-visibility: visible; }
 /* One gold ring when you jump to a day. It is drawn inside the card on its own layer with the
    card's own corner radius, so it traces the rounded outline exactly and is never clipped. */
 .tile-more { animation: tile-more .3s ease-out .15s both; }
@@ -391,8 +394,7 @@ ul.shadow-card,
 .day-pulse { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 var(--ring-w) var(--teal); opacity: 0; animation: day-pulse 1.4s ease-in-out 1; }
 @keyframes day-pulse { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .day-card, .day-photo { transition: none; }
-  .day-card[data-active] .day-photo { transform: none; }
+  .day-card { transition: none; }
   .day-pulse { animation: none; opacity: 1; }
 }
 

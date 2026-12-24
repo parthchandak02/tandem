@@ -65,7 +65,7 @@ export default defineConfig({
           {
             urlPattern: /\/photos\//,
             handler: 'CacheFirst',
-            options: { cacheName: 'photos', expiration: { maxEntries: 200 } },
+            options: { cacheName: 'photos', expiration: { maxEntries: 400 } },
           },
           {
             // Uploaded documents never change once saved, so a copy kept here works with no signal.

@@ -63,8 +63,9 @@ export const COLUMNS: Record<DataTab, string[]> = {
   // many, Group its place in the suitcase, and To buy what nobody owns yet.
   Checklist: ['ID', 'Category', 'Due', 'Task', 'Done', 'Notes', 'Link', 'For', 'Count', 'Group', 'To buy', 'Deleted', ...AUDIT],
   Wishlist: ['ID', 'Wish', 'Priority', 'In plan', 'Item IDs', 'Where and why', 'Deleted', ...AUDIT],
-  // One place can serve many items, so moving a pin fixes all of them.
-  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Photo', 'Photo credit', 'Deleted', ...AUDIT],
+  // One place can serve many items, so moving a pin fixes all of them. Photo is the one a day opens
+  // with; Photos holds the others, one per line as "address | credit" (shared/placePhotos.ts).
+  Places: ['ID', 'Name', 'Lat', 'Lng', 'Kind', 'Source', 'Checked', 'Photo', 'Photo credit', 'Photos', 'Deleted', ...AUDIT],
   // A Link is any web address, usually Google Drive. A File is one uploaded to the Mac mini.
   // Linked to holds booking, item, stay or checklist IDs, so the document shows on those cards.
   Documents: ['ID', 'Title', 'Kind', 'For', 'Link', 'File', 'File name', 'Linked to', 'Notes', 'Deleted', ...AUDIT],

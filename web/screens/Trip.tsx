@@ -11,7 +11,9 @@ import { DayKit } from '../components/Wear'
 import { DayMap, hasDayMap } from '../components/DayMap'
 import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
-import { cardStyle, onCardStyle, openDayMaps, setDayMapOpen, type CardStyle } from '../lib/prefs'
+import { cardStyle, dayCard, onCardStyle, onDayCard, openDayMaps, setDayMapOpen, type CardStyle, type DayCard } from '../lib/prefs'
+import { DayPhotos } from '../components/DayPhotos'
+import { dayPhoto, dayPlacePhotos } from '../../shared/dayPhoto'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance } from '../../shared/balance'
 import { dayDrawing, dayDrawingStill } from '../lib/drawings'
@@ -20,6 +22,12 @@ import { dayDrawing, dayDrawingStill } from '../lib/drawings'
 const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 import { VIEW } from '../lib/view'
 
+/** Letters with macrons (Kaikōura) sit in their own font files, which the browser fetches only when
+ * it first draws one. Days out of view are not drawn, so a title's font used to swap as its day
+ * slid in. Asking up front means the words are right the first time they show. */
+const readyFonts = () => {
+  for (const font of ['20px "Bebas Neue"', '600 20px "Fraunces Variable"']) void document.fonts?.load(font, 'Aāō').catch(() => {})
+}
 
 /** Typing shows two ways in: Add puts it on the timeline, Optional keeps it in the maybe list. */
 function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
@@ -60,35 +68,69 @@ export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
-/** The top of a day, the same on a phone and in each wide column (Parth, 16 Dec 2026): its drawing,
- * then where it is and what you do, so a glance says what the day is about. */
-const DayHeader = memo(function DayHeader({ day, active, pulse }: { day: Day; active: boolean; pulse: number }) {
+/** The moving copy of a drawing. It fades in over the still one once it is ready, so the swap never
+ * shows as a jump. */
+function MovingDrawing({ src }: { src: string }) {
+  const [ready, setReady] = useState(false)
+  return <img src={src} alt="" onLoad={() => setReady(true)} className={`drawing drawing-moving absolute inset-0 size-full object-cover ${ready ? 'opacity-100' : 'opacity-0'}`} />
+}
+
+/** The top of a day, the same on a phone and in each wide column (Parth, 16 Dec 2026): where it is
+ * and what you do, over the day's drawing or a photo, or as plain words (Parth, 24 Dec 2026). */
+const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPhotos }: { trip: TripData; day: Day; card: DayCard; active: boolean; pulse: number; onPhotos: (day: number) => void }) {
   const parts = dateParts(day.date)
-  // The date shows once, in the pill; the area and title sit on the drawing, so nothing repeats
-  // (Parth, 17 Dec 2026). Only the day in view moves: the still copy sits under it.
+  const photo = useMemo(() => (card === 'photos' ? dayPhoto(trip, day) : null), [card, trip, day])
+  const places = useMemo(() => (card === 'photos' ? dayPlacePhotos(trip, day).length : 0), [card, trip, day])
+  // The date shows once, in the pill; the area and title sit on the picture, so nothing repeats
+  // (Parth, 17 Dec 2026).
   const when = [day.day, `${parts.weekday} ${parts.date} ${parts.month}`.toUpperCase()].filter((x) => x !== '').join(' · ')
+  const ring = pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />
+  if (card === 'text') {
+    return (
+      <header data-day-card data-active={active || undefined} className="relative mb-2 rounded-card px-3 py-2">
+        <p className="truncate text-[13px] font-semibold text-muted">{when}{day.area && ` · ${day.area}`}</p>
+        <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
+        {ring}
+      </header>
+    )
+  }
+  // A day with no photo of its own keeps its drawing rather than an empty box or someone else's view.
   return (
     <header data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
       <div className="relative h-[clamp(132px,40cqw,176px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(120px,15cqw,160px)]">
-        <img src={dayDrawingStill(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />
-        {active && !STILL && <img src={dayDrawing(day)} alt="" className="day-photo drawing absolute inset-0 size-full object-cover" />}
-        <span aria-hidden className="drawing-dim absolute inset-0" />
+        {photo?.photo ? (
+          <img src={photo.photo} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <>
+            {/* Only the day in view moves; the still copy sits under it. */}
+            <img src={dayDrawingStill(day)} alt="" decoding="sync" className="drawing absolute inset-0 size-full object-cover" />
+            {active && !STILL && <MovingDrawing src={dayDrawing(day)} />}
+            <span aria-hidden className="drawing-dim absolute inset-0" />
+          </>
+        )}
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-[70%] bg-linear-to-t from-[#1f3a4d]/90 via-[#1f3a4d]/50 to-transparent" />
-        <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{when}</span>
-        <div className="absolute inset-x-3 bottom-2 text-[#fbf3e4]">
-          {day.area && <p className="poster-label truncate text-[clamp(15px,4.4cqw,19px)] uppercase @min-[600px]:text-[clamp(14px,1.7cqw,18px)]">{day.area}</p>}
-          <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold [text-shadow:0_1px_3px_rgb(0_0_0/.45)]">{day.title}</h1>
+        <div className="day-words absolute inset-0 text-[#fbf3e4]">
+          <span className="absolute top-2 left-2 rounded-full bg-sun px-2.5 text-[12px] leading-[22px] font-extrabold whitespace-nowrap text-[#1f1913] shadow-sm">{when}</span>
+          {places > 0 && <span aria-hidden className="absolute top-2 right-2 flex h-[22px] items-center gap-1 rounded-full bg-black/50 px-2 text-[12px] font-bold text-white"><Icon name="photos" size={13} />{places}</span>}
+          <div className="absolute inset-x-3 bottom-2">
+            {day.area && <p className="poster-label truncate text-[clamp(15px,4.4cqw,19px)] uppercase @min-[600px]:text-[clamp(14px,1.7cqw,18px)]">{day.area}</p>}
+            <h1 className="line-clamp-2 text-[20px] leading-tight font-semibold [text-shadow:0_1px_3px_rgb(0_0_0/.45)]">{day.title}</h1>
+            {photo?.credit && <p className="mt-0.5 truncate text-[10px] font-medium text-white/85">{photo.credit}</p>}
+          </div>
         </div>
       </div>
-      {pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />}
+      {places > 0 && <button onClick={() => onPhotos(day.day)} aria-label={`Photos of Day ${day.day}, ${places} ${places === 1 ? 'place' : 'places'}`} className="absolute inset-0 rounded-card" />}
+      {ring}
     </header>
   )
 })
 
 /** Swiping changes which day is active, so only the two days whose active state changed render
  * again; the rest keep what they drew. Every callback it gets is stable for that reason. */
-const DayPage = memo(function DayPage({ trip, day, style, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
-  /** The day you're on: its card lifts and its photo slowly zooms. */
+const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+  card: DayCard
+  onPhotos: (day: number) => void
+  /** The day you're on: its card lifts and its drawing moves. */
   active: boolean
   /** Goes up each time you jump to this day, which plays the gold ring once. */
   pulse: number
@@ -116,8 +158,8 @@ const DayPage = memo(function DayPage({ trip, day, style, active, pulse, onOpen,
     setDayMapOpen(day.id, open)
   }
   return (
-    <section className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
-      <DayHeader day={day} active={active} pulse={pulse} />
+    <section data-here={active || undefined} className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
+      <DayHeader trip={trip} day={day} card={card} onPhotos={onPhotos} active={active} pulse={pulse} />
       <DayKit trip={trip} day={day} onOpen={onWear} />
       <DayBalanceBar b={balance}>
         {canMap && (
@@ -197,6 +239,12 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const [keyOpen, setKeyOpen] = useState(false)
   // Changed from the profile, which sits on top, so it switches straight away with no animation.
   useEffect(() => onCardStyle(setStyle), [])
+  useEffect(readyFonts, [])
+  // Signed out there is no profile to choose in, so guests always get the drawings.
+  const [card, setCard] = useState<DayCard>(() => (VIEW ? 'drawing' : dayCard()))
+  useEffect(() => onDayCard(setCard), [])
+  const [photosOf, setPhotosOf] = useState<number | null>(null)
+  const photoDay = trip.days.find((d) => d.day === photosOf)
   const [open, setOpenRaw] = useState<{ id: string; day: number } | null>(null)
   // Signed out, plans don't open (Parth, 16 Dec 2026: the guest view stays simple).
   const setOpen = (o: { id: string; day: number } | null) => { if (!VIEW) setOpenRaw(o) }
@@ -317,11 +365,12 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         className="pager relative flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d, i) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} active={i === index} pulse={pulse.i === i ? pulse.n : 0} {...dayActions} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} card={card} onPhotos={setPhotosOf} active={i === index} pulse={pulse.i === i ? pulse.n : 0} {...dayActions} />
         ))}
         <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
       </div>
+      {photoDay && <DayPhotos trip={trip} day={photoDay} onClose={() => setPhotosOf(null)} />}
       {open && (
         <ItemSheet trip={trip} items={opened ? sheetItems(trip, opened) : []} startId={open.id} onClose={() => setOpen(null)} onTick={onTick} onEdit={onEdit} onSwap={onSwap} places={places} onDoc={onDoc} onBookFlow={onBookFlow} />
       )}

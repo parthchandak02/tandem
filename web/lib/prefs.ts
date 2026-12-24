@@ -95,3 +95,22 @@ export const onCardStyle = (fn: (s: CardStyle) => void) => {
   window.addEventListener(CARD_STYLE_EVENT, listen)
   return () => window.removeEventListener(CARD_STYLE_EVENT, listen)
 }
+
+/** What sits at the top of a day (Parth, 24 Dec 2026): its drawing, a real photo that opens the
+ * photos of every place that day, or only words. */
+export type DayCard = 'drawing' | 'photos' | 'text'
+const DAY_CARD_EVENT = 'tandem:daycard'
+export const dayCard = (): DayCard => {
+  const saved = read<string>('dayCard', 'drawing')
+  return saved === 'photos' || saved === 'text' ? saved : 'drawing'
+}
+export const setDayCard = (c: DayCard) => {
+  try { write('dayCard', c) } catch { /* private mode: the choice lasts this visit only */ }
+  window.dispatchEvent(new CustomEvent(DAY_CARD_EVENT, { detail: c }))
+}
+/** Calls back when the day card is changed in the profile. */
+export const onDayCard = (fn: (c: DayCard) => void) => {
+  const listen = (e: Event) => fn((e as CustomEvent<DayCard>).detail)
+  window.addEventListener(DAY_CARD_EVENT, listen)
+  return () => window.removeEventListener(DAY_CARD_EVENT, listen)
+}

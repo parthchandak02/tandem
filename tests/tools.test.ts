@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildDoc } from '../shared/doc'
 import type { Row } from '../shared/doc'
 import type { TripWeather } from '../shared/weather'
+import { parseTrip } from '../shared/trip'
 import { sampleRaw } from '../sample/sample-trip'
 import { Store } from '../server/store'
 import { createTools } from '../server/tools'
@@ -198,6 +199,24 @@ describe('add_photos', () => {
     const stay = store.getDoc('sample', AT)!.tabs.Stays.find((r) => r.ID === 'st-0001')!
     expect(stay.Photos).toMatch(/^\/photos\/options\/st-0001-[0-9a-f]{10}\.png$/)
     expect(stay['Photo credit']).toBe('New')
+  })
+
+  it('gives a place up to three photos, each with its own credit, and says when it is full', async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-tool-photos-'))
+    const { store, run } = await openSample({ dataDir: dir })
+    vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as never)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => new Response(new Uint8Array(2500).fill(String(input).charCodeAt(String(input).length - 5)), { status: 200, headers: { 'content-type': 'image/jpeg' } }))
+    const add = async (name: string, credit: string, replace?: boolean) => run('add_photos', { trip_id: 'sample', id: 'pl-gion', urls: [`https://photos.example.test/${name}.jpg`], credit, replace })
+    const place = () => parseTrip(store.getDoc('sample', AT)!).places.find((p) => p.id === 'pl-gion')!
+
+    await add('a', 'Ann, CC0')
+    await add('b', 'Bo, CC BY 4.0')
+    expect(JSON.parse((await add('c', 'Cy')).text)).toMatchObject({ saved: 1, photos: 3, conflicts: 0 })
+    expect(place().photos!.map((p) => p.credit)).toEqual(['Ann, CC0', 'Bo, CC BY 4.0', 'Cy'])
+    expect(place().photoCredit).toBe('Ann, CC0')
+    expect((await add('d', 'Di')).text).toContain('already has 3 photos')
+    await add('d', 'Di', true)
+    expect(place().photos!.map((p) => p.credit)).toEqual(['Di'])
   })
 })
 
