@@ -1,9 +1,9 @@
 // Trip mode: the map, and one sheet that holds a day. Collapsed it says what's now or next, with
 // directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
 // another day. Everything you reach for on the road is one tap from here: Wallet and Spend.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { docsFor } from '../../shared/documents'
-import { directionsUrl } from '../../shared/map'
+import { directionsUrl, pinForDirections, stayOnSavedMap } from '../../shared/map'
 import { countdown, dayItems, dayLabel, optionalItems, todayView, whenLabel } from '../../shared/time'
 import type { Day, Item, Trip, TripDocument } from '../../shared/trip'
 import { WeatherWarning } from '../screens/Today'
@@ -27,6 +27,19 @@ export interface TripSheetActions {
   onDoc?: (d: TripDocument) => void
   /** Opens Book next at a booking. */
   onBookFlow?: (bookingId?: string) => void
+  /** Offline Directions: focus this pin, or the day's map when there is none. */
+  onShow?: (placeId: string | null, day: number) => void
+}
+
+/** Online this opens the maps app. Offline it stays here and shows the place on the saved map. */
+function Directions({ href, className, children, onStay }: { href: string; className: string; children: ReactNode; onStay?: () => void }) {
+  return (
+    <a data-full href={href} target="_blank" rel="noreferrer" className={className} onClick={(e) => {
+      if (!stayOnSavedMap(navigator.onLine)) return
+      e.preventDefault()
+      onStay?.()
+    }}>{children}</a>
+  )
 }
 
 /** Right after something is done, one tap to say how it was. It goes once rated or waved away. */
@@ -126,7 +139,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
           {code && <ConfirmChip code={code} />}
           {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} surface="card" /></div>}
           <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
-            <a data-full href={directionsUrl(trip, hero)} target="_blank" rel="noreferrer" className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white"><Icon name="directions" size={18} />Directions</a>
+            <Directions href={directionsUrl(trip, hero)} className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white" onStay={() => actions.onShow?.(pinForDirections(trip, hero.placeId), day.day)}><Icon name="directions" size={18} />Directions</Directions>
             {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
             <button data-full onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
             <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
@@ -144,7 +157,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
 }
 
 /** Where the night is: the place, its address, the code to give at the desk, and the way there. */
-export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?: Pick<TripSheetActions, 'onDoc' | 'onBookFlow'> }) {
+export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?: Pick<TripSheetActions, 'onDoc' | 'onBookFlow' | 'onShow'> }) {
   const [copied, setCopied] = useState(false)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   if (!stay) return null
@@ -166,7 +179,7 @@ export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?
       {stay.address && <p className="text-sm font-medium text-muted">{stay.address}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         {unbooked && actions?.onBookFlow && <button data-edit onClick={() => actions.onBookFlow!(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
-        <a data-full href={where} target="_blank" rel="noreferrer" className={pill}><Icon name="directions" size={17} />Directions</a>
+        <Directions href={where} className={pill} onStay={() => actions?.onShow?.(pinForDirections(trip, stay.placeId), day.day)}><Icon name="directions" size={17} />Directions</Directions>
         {code && (
           <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
             <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>

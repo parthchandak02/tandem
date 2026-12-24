@@ -36,4 +36,12 @@ describe('Tonight', () => {
     expect(html).not.toContain('Hotel Kyoto confirmation')
     expect(html).not.toMatch(/>Book<\/button>/)
   })
+
+  it('keeps Directions as a maps-app link', () => {
+    const t = trip()
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), actions }))
+    expect(html).toContain('>Directions<')
+    expect(html).toMatch(/href="https:\/\/maps\.apple\.com\/[^"]+"/)
+    expect(html).toContain('target="_blank"')
+  })
 })

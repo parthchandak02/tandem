@@ -62,6 +62,13 @@ describe('Trip header confirmation', () => {
     expect(html).not.toContain('TEA123')
     expect(html).not.toContain('Copy confirmation')
   })
+
+  it('keeps Directions as a maps-app link', () => {
+    const html = render(trip(), 9 * 60)
+    expect(html).toContain('>Directions<')
+    expect(html).toMatch(/href="https:\/\/maps\.apple\.com\/[^"]+"/)
+    expect(html).toContain('target="_blank"')
+  })
 })
 
 describe('Trip header documents', () => {
