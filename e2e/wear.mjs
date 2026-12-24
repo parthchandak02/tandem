@@ -44,6 +44,7 @@ check('a day says its weather and why', await page.getByRole('region', { name: '
 
 // The packing list: one bag at a time, saved to the trip so both phones share it.
 await page.getByRole('radio', { name: 'Packing' }).click()
+check('each type of clothing has its own icon', await page.locator('[data-row]').filter({ hasText: 'Rain jacket' }).locator('[data-clothes=rain]').count() === 1 && await page.locator('[data-row]').filter({ hasText: 'Quick-dry tees' }).locator('[data-clothes=tee]').count() === 1)
 const pack = page.getByRole('region', { name: 'Packing list' })
 const row = async (task) => (await doc()).tabs.Checklist.find((r) => r.Task === task && r.Deleted !== 'TRUE')
 check('packing opens on your own bag, with counts', await pack.getByRole('radio', { name: 'Alex' }).getAttribute('aria-checked') === 'true' && await pack.getByText('4 ×').isVisible())

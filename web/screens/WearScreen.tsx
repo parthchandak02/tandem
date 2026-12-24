@@ -5,13 +5,15 @@ import { useEffect, useState } from 'react'
 import { dayLabel, localDate } from '../../shared/time'
 import type { Day, Trip } from '../../shared/trip'
 import { tempsIn } from '../../shared/weather'
-import { kindOf, splitShared, wearing, type WearKind } from '../../shared/wear'
+import type { Wear } from '../../shared/people'
+import { kindOf, splitShared, typeOf, wearing, type WearKind } from '../../shared/wear'
 import { Choice } from '../components/Choice'
-import { Icon } from '../components/Icon'
+import { ClothesIcon, Icon } from '../components/Icon'
 import { Info } from '../components/Info'
 import { Packing, type PackActions } from '../components/Packing'
-import { KIND_ICON, useTripWear } from '../components/Wear'
+import { useTripWear } from '../components/Wear'
 import { WeatherRows } from '../components/Weather'
+import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 
 type Row = { who: string; pieces: string[]; picked: boolean }
@@ -20,22 +22,22 @@ type Row = { who: string; pieces: string[]; picked: boolean }
 const STANDOUT: WearKind[] = ['jacket', 'swim', 'smart', 'layer', 'hat']
 const byStandout = (pieces: string[]) => [...pieces].sort((a, b) => Number(!STANDOUT.includes(kindOf(a))) - Number(!STANDOUT.includes(kindOf(b))))
 
-function Piece({ piece }: { piece: string }) {
+function Piece({ piece, cut }: { piece: string; cut?: Wear['cut'] }) {
   const kind = kindOf(piece)
   const standout = STANDOUT.includes(kind)
   return (
     <li className={`inline-flex min-h-8 items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-[13px] leading-tight font-semibold ${standout ? 'text-ink' : 'text-ink/75'}`}>
-      <span className={`shrink-0 ${standout ? 'text-teal' : ''}`}><Icon name={KIND_ICON[kind]} size={15} /></span>
+      <span className={`shrink-0 ${standout ? 'text-teal' : ''}`}><ClothesIcon type={typeOf(piece, cut) ?? 'tee'} /></span>
       {piece}
     </li>
   )
 }
 
-function Line({ name, pieces }: { name: string; pieces: string[] }) {
+function Line({ name, pieces, cut }: { name: string; pieces: string[]; cut?: Wear['cut'] }) {
   return (
     <span className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-1.5">
       <span className="flex min-h-8 items-center truncate text-[13px] font-bold">{name}</span>
-      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Piece key={p} piece={p} />)}</ul>
+      <ul className="flex flex-wrap gap-1.5">{byStandout(pieces).map((p) => <Piece key={p} piece={p} cut={cut} />)}</ul>
     </span>
   )
 }
@@ -45,6 +47,7 @@ type DayWear = { day: Day; rows: Row[]; why: string[] }
 function DayCard({ day, rows, why, today, onOpen }: DayWear & { today: boolean; onOpen: (day: number) => void }) {
   const { shared, own } = splitShared(rows)
   const { unit } = useTripWeather()
+  const [people] = usePeople()
   const suggested = rows.every((r) => !r.picked)
   return (
     <li data-day={day.day}>
@@ -64,7 +67,7 @@ function DayCard({ day, rows, why, today, onOpen }: DayWear & { today: boolean; 
         ) : (
           <span className="grid gap-2">
             {shared.length > 0 && <Line name="Both" pieces={shared} />}
-            {own.filter((o) => o.pieces.length).map((o) => <Line key={o.who} name={o.who} pieces={o.pieces} />)}
+            {own.filter((o) => o.pieces.length).map((o) => <Line key={o.who} name={o.who} pieces={o.pieces} cut={people.find((p) => p.name === o.who)?.wear.cut} />)}
           </span>
         )}
       </button>
