@@ -51,7 +51,7 @@ export interface Item extends Audit {
   planB: string
   done: boolean
   placeId: string
-  /** Set once someone drags the day into an order of their own. */
+  /** Set when someone drags the day. It places plans with no time; the clock places the rest. */
   order: number | null
   /** Travel, Adventure, Explore or Relax, as set; empty means work it out from the kind. */
   mix: string

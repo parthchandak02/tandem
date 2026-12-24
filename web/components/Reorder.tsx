@@ -1,11 +1,12 @@
 // A list you can put in your own order: hold the handle and drag, or use the arrow keys on it.
-// The rest of the row stays free for taps and for scrolling.
+// The rest of the row stays free for taps and for scrolling. A row that can't move has no handle.
 import { useRef, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
-export function Reorder<T extends { id: string }>({ items, label, onOrder, render, header, footer }: {
+export function Reorder<T extends { id: string }>({ items, label, canMove = () => true, onOrder, render, header, footer }: {
   items: T[]
   label: (item: T) => string
+  canMove?: (item: T) => boolean
   onOrder: (next: T[]) => void
   render: (item: T, handle: ReactNode) => ReactNode
   /** A first row that stays put, like the plans already done. */
@@ -74,5 +75,5 @@ export function Reorder<T extends { id: string }>({ items, label, onOrder, rende
     </button>
   )
 
-  return <ul ref={list} className="shadow-card rounded-card bg-card">{header}{items.map((item, i) => render(item, handle(item, i)))}{footer}</ul>
+  return <ul ref={list} className="shadow-card rounded-card bg-card">{header}{items.map((item, i) => render(item, canMove(item) ? handle(item, i) : null))}{footer}</ul>
 }

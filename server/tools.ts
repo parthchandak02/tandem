@@ -332,7 +332,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'http://
       trip_id: tripId, item_id: z.string(), ...itemFields, plan: itemFields.plan.optional(),
       day: z.number().int().min(0).optional().describe('Move the item to this day number'),
       optional: z.boolean().optional().describe('true moves it off the timeline into the day\'s optional list; false puts an optional plan on the timeline'),
-      done: z.boolean().optional(), order: z.number().optional().describe('Position within the day; lower comes first'),
+      done: z.boolean().optional(), order: z.number().optional().describe('Position within the day, only for a plan with no start time or slot; lower comes first. Plans with either always run by the clock, so change start to move one'),
       rating: z.number().int().min(0).max(5).optional().describe('How it was, 1 to 5 stars, once the travellers have done it; 0 clears it'),
       review: z.string().max(280).optional().describe('One line in the travellers\' own words about how it was'),
       traveller,
