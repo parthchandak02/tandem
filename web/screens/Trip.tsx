@@ -13,7 +13,7 @@ import { Icon } from '../components/Icon'
 import { DayBalanceBar, MixKey } from '../components/Balance'
 import { cardStyle, dayCard, onCardStyle, onDayCard, openDayMaps, setDayMapOpen, type CardStyle, type DayCard } from '../lib/prefs'
 import { DayPhotos } from '../components/DayPhotos'
-import { dayPhoto, dayPlacePhotos } from '../../shared/dayPhoto'
+import { dayCardPhoto, dayPlacePhotos } from '../../shared/dayPhoto'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance } from '../../shared/balance'
 import { dayDrawing, dayDrawingStill } from '../lib/drawings'
@@ -79,7 +79,7 @@ function MovingDrawing({ src }: { src: string }) {
  * and what you do, over the day's drawing or a photo, or as plain words (Parth, 24 Dec 2026). */
 const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPhotos }: { trip: TripData; day: Day; card: DayCard; active: boolean; pulse: number; onPhotos: (day: number) => void }) {
   const parts = dateParts(day.date)
-  const photo = useMemo(() => (card === 'photos' ? dayPhoto(trip, day) : null), [card, trip, day])
+  const photo = useMemo(() => (card === 'photos' ? dayCardPhoto(trip, day) : null), [card, trip, day])
   const places = useMemo(() => (card === 'photos' ? dayPlacePhotos(trip, day).length : 0), [card, trip, day])
   // The date shows once, in the pill; the area and title sit on the picture, so nothing repeats
   // (Parth, 17 Dec 2026).
@@ -98,8 +98,8 @@ const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPh
   return (
     <header data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
       <div className="relative h-[clamp(132px,40cqw,176px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(120px,15cqw,160px)]">
-        {photo?.photo ? (
-          <img src={photo.photo} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+        {photo ? (
+          <img src={photo.src} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
         ) : (
           <>
             {/* Only the day in view moves; the still copy sits under it. */}

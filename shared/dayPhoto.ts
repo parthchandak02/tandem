@@ -67,3 +67,17 @@ export function dayPlacePhotos(trip: Trip, day: Day): PlacePhotos[] {
   }
   return [...groups.values()].filter((g) => g.photos.length)
 }
+
+/** The one photo a photo card opens with: the day's main plan that has any, from its place or its
+ * booking (a canyoning trip's own photo beats the café's). Then the day's saved photo. */
+export function dayCardPhoto(trip: Trip, day: Day): Photo | null {
+  const own = dayPhoto(trip, day)
+  if (own.from !== 'pinned') {
+    const groups = dayPlacePhotos(trip, day)
+    for (const item of mainPlans(trip, day.day)) {
+      const photo = groups.find((g) => g.plans.includes(item))?.photos[0]
+      if (photo) return photo
+    }
+  }
+  return own.photo ? { src: own.photo, credit: own.credit } : null
+}

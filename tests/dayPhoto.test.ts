@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayPhoto, dayPlacePhotos } from '../shared/dayPhoto'
+import { dayCardPhoto, dayPhoto, dayPlacePhotos } from '../shared/dayPhoto'
 import { readPlacePhotos, writePlacePhotos } from '../shared/placePhotos'
 import { validate } from '../shared/validate'
 import { setCell, trip } from './helpers'
@@ -59,6 +59,20 @@ describe('dayPlacePhotos', () => {
   it('fills in from the plan\'s booking and leaves out places with no photo', () => {
     const t = trip((raw) => setCell(raw, 'Bookings', 'bk-0002', 'Photos', '/photos/test/tea.jpg'))
     expect(dayPlacePhotos(t, t.days.find((d) => d.day === 2)!).map((g) => g.photos.map((p) => p.src))).toEqual([['/photos/test/tea.jpg']])
+  })
+})
+
+describe('dayCardPhoto', () => {
+  it("opens with the main plan's booking photo before a smaller plan's place photo", () => {
+    const day = (t: ReturnType<typeof trip>) => t.days.find((d) => d.day === 2)!
+    const t = trip((raw) => {
+      setCell(raw, 'Places', 'pl-gion', 'Photo', '/photos/test/gion.jpg')
+      setCell(raw, 'Itinerary', 'it-0004', 'Booking ID', 'bk-0005')
+      setCell(raw, 'Bookings', 'bk-0005', 'Photos', '/photos/test/hike.jpg')
+    })
+    expect(dayCardPhoto(t, day(t))?.src).toBe('/photos/test/hike.jpg')
+    const none = trip()
+    expect(dayCardPhoto(none, day(none))).toBeNull()
   })
 })
 

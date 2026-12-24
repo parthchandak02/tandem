@@ -62,7 +62,7 @@ the end of the date bar.
 
 Each person picks their day card in the profile (Parth, 24 Dec 2026), kept on that device:
 - **Drawing** (the default): as above.
-- **Photos**: the main plan's place photo, with its credit. A small count at the top right says how many
+- **Photos**: the main plan's photo (its place's, else its booking's), with its credit. A small count at the top right says how many
   places have photos; tapping the card opens a sheet with two or three photos of each place in the
   day's order, the night last, swiped sideways (`PhotoStrip`, the same one options use). A day with no
   photo keeps its drawing.
