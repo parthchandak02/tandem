@@ -7,7 +7,7 @@ import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
 import type { Hit, Spot } from '../shared/search'
 import { dayLabel, plannedStatus, sheetItems, todayView } from '../shared/time'
-import { dayPhoto } from '../shared/dayPhoto'
+import { dayPhoto, dayPlacePhotos } from '../shared/dayPhoto'
 import { confirmEdits, type Pass } from '../shared/wallet'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
@@ -32,7 +32,7 @@ import type { BookActions } from './components/BookFlow'
 import { AddDoc, DocViewer, type NewDoc } from './components/Documents'
 import { usePeople } from './lib/people'
 import { refreshSubscription } from './lib/push'
-import { seenIntro, setSeenIntro, setTempUnit, tempUnit } from './lib/prefs'
+import { dayCard, seenIntro, setSeenIntro, setTempUnit, tempUnit } from './lib/prefs'
 import { useWeather, WeatherContext } from './lib/weather'
 
 // Only the Plan and the shared parts load with the page. Every other screen and sheet loads the
@@ -383,7 +383,12 @@ export function App() {
 
   // Warm the photo cache so every day has its picture offline.
   useEffect(() => {
-    for (const d of trip?.days ?? []) { const p = dayPhoto(trip!, d).photo; if (p) new Image().src = p }
+    const keep = (src: string) => { if (src) new Image().src = src }
+    for (const d of trip?.days ?? []) {
+      keep(dayPhoto(trip!, d).photo)
+      // The photos behind each card only matter to someone who chose photo cards.
+      if (!VIEW && dayCard() === 'photos') dayPlacePhotos(trip!, d).forEach((g) => g.photos.forEach((p) => keep(p.src)))
+    }
   }, [trip?.days])
 
   if (!trip || !doc || who === undefined) return <Opening />

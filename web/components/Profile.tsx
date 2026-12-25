@@ -11,7 +11,7 @@ import { mapState, type MapState } from '../lib/offlineMap'
 import { pushState, type PushState } from '../lib/push'
 import { isStandalone, otherPhoneReadiness, phoneReadiness, type ReadinessRowSummary, type ReadinessSummary } from '../lib/readiness'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
-import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
+import { cardStyle, dayCard, rememberMap, setCardStyle, setDayCard, setRememberMap, type DayCard } from '../lib/prefs'
 import { usePeople } from '../lib/people'
 import { blankPerson, DEFAULT_WEAR, type Person } from '../../shared/people'
 import { Icon } from './Icon'
@@ -23,6 +23,7 @@ declare const __BUILT__: string
 /** The Claude connector lives on this same address. */
 const connectorUrl = () => `${location.origin}/mcp`
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
+const DAY_CARDS: [DayCard, string][] = [['drawing', 'Drawing'], ['photos', 'Photos'], ['text', 'Text']]
 const section = 'border-t-2 border-dashed border-line py-4'
 const label = 'font-hand mb-2 text-teal'
 /** A tiny day for the card style preview: a short drive, a long hike, lunch, an afternoon walk. */
@@ -217,6 +218,7 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
   const [cards, setCards] = useState(cardStyle)
+  const [top, setTop] = useState(dayCard)
   const [people, savePerson] = usePeople()
   const [online, setOnline] = useState(navigator.onLine)
   const [others, setOthers] = useState<Record<string, ReadinessSummary> | null>(null)
@@ -404,6 +406,11 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
           <Setting name="Theme" info="Auto follows this device.">
             <div className={`${segment} w-full grid-cols-3 min-[360px]:w-56`}>
               {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={seg(value === getTheme())}>{name}</button>)}
+            </div>
+          </Setting>
+          <Setting name="Day card" info="What sits at the top of each day. Tap a photo to see every place.">
+            <div className={`${segment} w-full grid-cols-3 min-[360px]:w-56`}>
+              {DAY_CARDS.map(([value, name]) => <button key={value} onClick={() => { setDayCard(value); setTop(value) }} aria-pressed={value === top} className={seg(value === top)}>{name}</button>)}
             </div>
           </Setting>
           <Setting name="Plan cards" info="Expanded spaces plans by how long they take.">
