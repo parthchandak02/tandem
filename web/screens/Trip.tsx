@@ -1,6 +1,6 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { dateParts, dayItems, dayLabel, daysUntil, localDate, optionalItems, sheetItems, todayView } from '../../shared/time'
+import { canReorder, dateParts, dayItems, dayLabel, daysUntil, localDate, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
 import { ItemSheet, type DocActions, type Edit, type PlaceActions } from '../components/ItemSheet'
@@ -180,7 +180,7 @@ const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active
         />
       )}
       {items.length > 0 ? (
-        <Reorder items={left} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} />} />
+        <Reorder items={left} canMove={canReorder} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} />} />
       ) : (
         <>
           <p className="px-1 font-medium text-muted">Nothing planned yet.</p>

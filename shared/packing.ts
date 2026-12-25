@@ -13,7 +13,7 @@ export const SHARED = 'Shared'
 export const PACK_GROUPS = ['Everyday', 'Warm days', 'Cold and mountain', 'Water', 'Travel and dinners', 'Sleep and underwear', 'Accessories', 'Shoes', 'Gear', 'Toiletries'] as const
 
 const KIND_GROUP: Record<WearKind, (typeof PACK_GROUPS)[number]> = {
-  top: 'Everyday', bottom: 'Everyday', jacket: 'Cold and mountain', layer: 'Cold and mountain', swim: 'Water', smart: 'Travel and dinners', shoe: 'Shoes', hat: 'Accessories',
+  top: 'Everyday', bottom: 'Everyday', jacket: 'Cold and mountain', layer: 'Cold and mountain', swim: 'Water', smart: 'Travel and dinners', shoe: 'Shoes', hat: 'Accessories', under: 'Sleep and underwear',
 }
 
 export const packItems = (trip: Trip) => trip.checklist.filter((c) => c.category === PACKING)

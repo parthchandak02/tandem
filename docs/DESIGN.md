@@ -73,8 +73,10 @@ Signed out always shows the drawings.
 
 ### Weather and clothes sit together
 Under the drawing is one slim card (`DayKit`): a line per place (sky, high and low, rain, name), then
-the kinds of clothes the day calls for, an icon and a word each. One tap opens the reasons and each
-person's clothes. Typical weather always says so. Rain odds from past years read "4 in 10 days";
+what the day calls for, an icon and a word each. One tap opens the reasons and each
+person's clothes. Every type of clothing has its own icon (`ClothesIcon`, types in `shared/wear.ts`), the
+same on the day, the Wear tab and the packing list. A day names the exact type when everyone wears it
+(Rain jacket, Beanie) and the kind when they differ (Layers). Typical weather always says so. Rain odds from past years read "4 in 10 days";
 only a forecast gets a percentage. Notes write temperatures as 8°C and the app shows them in the
 reader's unit (`tempsIn`).
 
