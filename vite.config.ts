@@ -26,11 +26,22 @@ const fontAlias = [
   { find: /^@fontsource\/bebas-neue$/, replacement: fonts('bebas-neue.css') },
 ]
 
+// When this copy was built. The page carries it, and version.json says it for the saved copy, so an
+// open page can tell that a newer version is in charge (web/lib/useUpdate.ts).
+const built = new Date().toISOString().slice(0, 16).replace('T', ' ')
+const versionFile = {
+  name: 'version-file',
+  generateBundle(this: { emitFile: (file: { type: 'asset'; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ built }) })
+  },
+}
+
 export default defineConfig({
   resolve: { alias: fontAlias },
-  define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
+  define: { __BUILT__: JSON.stringify(built) },
   plugins: [
     inlineTouchIcon,
+    versionFile,
     react(),
     tailwindcss(),
     VitePWA({

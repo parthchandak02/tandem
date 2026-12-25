@@ -62,6 +62,9 @@ and progressive disclosure. Parth asked for these to guide all work from 8 Nov 2
   `api()`, and any new private field must be redacted in shared/redact.ts. Run
   `sh scripts/e2e.sh view` before deploying.
 
+- An open page finds a new version by comparing its build time with `version.json` (web/lib/useUpdate.ts),
+  as well as the browser's own signal, which a waking phone can miss. After changing either, run
+  `BUILD_NEXT="npx vite build" sh scripts/e2e.sh update`.
 - Deploys go through `deploy@tandem` (the Review app's Deploy), never by hand; see Deploy in AGENTS.md.
 - The app database is the only source of truth. Back it up to `~/Backups/tandem` before any
   bulk data change, and write data through `POST /api/trips/:id/changes` so phones sync.
