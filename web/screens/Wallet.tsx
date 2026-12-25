@@ -1,45 +1,12 @@
 // Everything to show at a counter, kept on the phone so it works with no signal.
 import { VIEW } from '../lib/view'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Booking, Trip, TripDocument } from '../../shared/trip'
-import { docsFor, onDocCacheChange, savedDocFiles } from '../../shared/documents'
+import { docsFor } from '../../shared/documents'
+import { useDocCache } from '../lib/docCache'
 import { DocLinks } from '../components/Documents'
 import { passes, walletSubtitle, type Pass } from '../../shared/wallet'
 import { Icon } from '../components/Icon'
-
-const EMPTY_SET: ReadonlySet<string> = new Set()
-
-function useWalletDocCache(docs: TripDocument[], override?: ReadonlySet<string> | null): ReadonlySet<string> | null {
-  const key = [...new Set(docs.map((d) => d.file).filter(Boolean))].join('\0')
-  const [saved, setSaved] = useState<ReadonlySet<string> | null>(null)
-  useEffect(() => {
-    if (override !== undefined || !key) return
-    let active = true
-    let seq = 0
-    const files = key.split('\0').map((file) => ({ file }))
-    const check = () => {
-      const id = ++seq
-      void savedDocFiles(files).then((set) => {
-        if (active && id === seq) setSaved(set)
-      })
-    }
-    const onVisible = () => {
-      if (!document.hidden) check()
-    }
-    check()
-    const off = onDocCacheChange(check)
-    window.addEventListener('hashchange', check)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      active = false
-      off()
-      window.removeEventListener('hashchange', check)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [key, override])
-  if (override !== undefined) return override
-  return key ? saved : EMPTY_SET
-}
 
 function Code({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
@@ -86,7 +53,7 @@ function Ticket({ pass, docs, booking, cachedFiles, onConfirm, onDoc, onBooked }
 }
 
 export function Wallet({ trip, cachedFiles, onConfirm, onDoc, onAddDoc, onBooked }: { trip: Trip; cachedFiles?: ReadonlySet<string> | null; onConfirm: (p: Pass, code: string) => void; onDoc: (d: TripDocument) => void; onAddDoc: () => void; onBooked: (b: Booking) => void }) {
-  const saved = useWalletDocCache(trip.documents, cachedFiles)
+  const saved = useDocCache(trip.documents, cachedFiles)
   const all = passes(trip)
   const onPass = (p: Pass) => docsFor(trip, ...[p.bookingId, p.id].filter(Boolean))
   const shown = new Set(all.flatMap((p) => onPass(p).map((d) => d.id)))

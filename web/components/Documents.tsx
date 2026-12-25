@@ -51,7 +51,7 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
   )
 }
 
-/** The documents on a card, as small tappable links. Pass cachedFiles in Wallet to show icon-only offline status. */
+/** The documents on a card, as small tappable links. Pass cachedFiles (useDocCache) to show icon-only offline status. */
 export function DocLinks({ docs, onOpen, cachedFiles, surface = 'paper' }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null; surface?: 'paper' | 'card' }) {
   if (!docs.length || VIEW) return null
   const showStatus = cachedFiles !== undefined

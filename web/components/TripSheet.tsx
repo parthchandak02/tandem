@@ -7,6 +7,7 @@ import { directionsUrl, pinForDirections, stayOnSavedMap } from '../../shared/ma
 import { countdown, dayItems, dayLabel, optionalItems, todayView, whenLabel } from '../../shared/time'
 import type { Day, Item, Trip, TripDocument } from '../../shared/trip'
 import { WeatherWarning } from '../screens/Today'
+import { useDocCache } from '../lib/docCache'
 import { VIEW } from '../lib/view'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
@@ -102,7 +103,8 @@ function heroDocIds(trip: Trip, item: Item): string[] {
 }
 
 /** What the collapsed sheet shows: the day, and the one thing to do next. */
-export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day: Day; now: number; actions: TripSheetActions; onDay: (day: number) => void }) {
+export function TripHeader({ trip, day, now, cachedFiles, actions, onDay }: { trip: Trip; day: Day; now: number; cachedFiles?: ReadonlySet<string> | null; actions: TripSheetActions; onDay: (day: number) => void }) {
+  const saved = useDocCache(trip.documents, cachedFiles)
   const view = todayView(trip, now)
   const isToday = view.day?.day === day.day
   const at = trip.days.findIndex((d) => d.day === day.day)
@@ -137,7 +139,7 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
           </button>
           {code && <ConfirmChip code={code} />}
-          {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} surface="card" /></div>}
+          {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} cachedFiles={saved} surface="card" /></div>}
           <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
             <Directions href={directionsUrl(trip, hero)} className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white" onStay={() => actions.onShow?.(pinForDirections(trip, hero.placeId), day.day)}><Icon name="directions" size={18} />Directions</Directions>
             {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
@@ -157,8 +159,9 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
 }
 
 /** Where the night is: the place, its address, the code to give at the desk, and the way there. */
-export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?: Pick<TripSheetActions, 'onDoc' | 'onBookFlow' | 'onShow'> }) {
+export function Tonight({ trip, day, cachedFiles, actions }: { trip: Trip; day: Day; cachedFiles?: ReadonlySet<string> | null; actions?: Pick<TripSheetActions, 'onDoc' | 'onBookFlow' | 'onShow'> }) {
   const [copied, setCopied] = useState(false)
+  const saved = useDocCache(trip.documents, cachedFiles)
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   if (!stay) return null
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
@@ -186,7 +189,7 @@ export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?
           </button>
         )}
       </div>
-      {actions?.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} /></div>}
+      {actions?.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} cachedFiles={saved} /></div>}
     </section>
   )
 }

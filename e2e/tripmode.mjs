@@ -53,6 +53,7 @@ check('Tonight says the stay is not booked yet', await tonight.getByText('Not bo
 await tonight.getByRole('button', { name: 'Book', exact: true }).click()
 check('and Book opens Book next', await page.getByRole('dialog', { name: 'Book next' }).isVisible())
 await page.getByRole('dialog', { name: 'Book next' }).getByRole('button', { name: 'Close' }).first().click()
+check('a link-only confirmation says it needs signal', await tonight.getByRole('button', { name: /Hotel Kyoto confirmation.*Needs signal/ }).isVisible())
 await tonight.getByRole('button', { name: 'Hotel Kyoto confirmation' }).click()
 check('the stay confirmation opens from Tonight', await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).isVisible())
 await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).getByRole('button', { name: 'Close' }).first().click()
