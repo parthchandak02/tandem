@@ -29,7 +29,16 @@ check('compact is the default: a plain list with no free-time gaps', (await free
 
 await pick('Expanded')
 check('expanded spaces plans by the clock, with free time between them', (await free(day)) > 0 && (await rowHeight(day, 'Fushimi Inari')) > 100)
-check('the colour key shows with expanded cards', (await page.getByText('Adventure', { exact: true }).locator('visible=true').count()) > 0)
+// The key sits behind the i at the end of the date bar (Parth, 16 Dec 2026), and names the colours
+// only when cards are expanded.
+const colourKey = async () => {
+  const i = page.getByRole('button', { name: 'What the circles and colours mean' })
+  await i.click()
+  const shown = await page.getByRole('note').getByText('Adventure', { exact: true }).count()
+  await i.click()
+  return shown > 0
+}
+check('the i explains the colours with expanded cards', await colourKey())
 await page.reload()
 day = await openDay2()
 check('the choice stays after a reload', (await free(day)) > 0)
@@ -40,5 +49,6 @@ await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 
 await page.waitForTimeout(400)
 await pick('Compact')
 check('compact brings the plain list back', (await free(day)) === 0)
+check('and the i leaves the colours out again', !(await colourKey()))
 check('no page errors', !errors.length, errors.join(' | '))
 await browser.close()
