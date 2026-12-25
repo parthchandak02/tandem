@@ -11,18 +11,64 @@ const IDLE_MS = 60_000
 /** Just opened and untouched: an update found now is applied at once. */
 const FRESH_MS = 12_000
 
+declare const __BUILT__: string
+
+/**
+ * The version a reload would open, when it isn't the one on screen. The saved copy answers when the
+ * offline app is in charge, the server when it isn't. Each version is reported once per tab, so a
+ * reload that somehow lands on the same page can't repeat itself.
+ */
+export async function otherVersion(): Promise<string | null> {
+  try {
+    const res = await fetch('/version.json', { cache: 'no-store', credentials: 'same-origin' })
+    if (!res.ok) return null
+    const { built } = (await res.json()) as { built?: unknown }
+    if (typeof built !== 'string' || !built || built === __BUILT__) return null
+    if (sessionStorage.getItem('tandemUpdateTo') === built) return null
+    sessionStorage.setItem('tandemUpdateTo', built)
+    return built
+  } catch {
+    return null
+  }
+}
+
 export function useUpdate(): (() => void) | null {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    // The view-only copy runs without the offline app, unless this phone installed it earlier
-    // (signed in, then signed out): that copy still needs updating, or it shows an old site.
-    if (!('serviceWorker' in navigator) || import.meta.env.DEV || (VIEW && !navigator.serviceWorker.controller)) return
+    if (import.meta.env.DEV) return
     const opened = Date.now()
     let touched = false
     const touch = () => { touched = true }
     window.addEventListener('pointerdown', touch, { once: true })
     window.addEventListener('keydown', touch, { once: true })
+
+    const onNew = () => {
+      if (!touched && Date.now() - opened < FRESH_MS) location.reload()
+      else setReady(true)
+    }
+    // The browser says once when a new version takes over, and a page that was still starting or
+    // asleep misses it and would stay old with no prompt (Parth, 25 Dec 2026). So the page also
+    // compares versions itself: on opening, half a minute later (a version found on opening has
+    // downloaded by then), on coming back, and every 10 minutes.
+    const compare = () => {
+      if (document.visibilityState === 'visible') void otherVersion().then((v) => { if (v) onNew() })
+    }
+    compare()
+    const soon = setTimeout(compare, 30_000)
+    const compareTimer = setInterval(compare, CHECK_MS)
+    document.addEventListener('visibilitychange', compare)
+    window.addEventListener('pageshow', compare)
+    const stopComparing = () => {
+      clearTimeout(soon)
+      clearInterval(compareTimer)
+      document.removeEventListener('visibilitychange', compare)
+      window.removeEventListener('pageshow', compare)
+    }
+
+    // The view-only copy runs without the offline app, unless this phone installed it earlier
+    // (signed in, then signed out): that copy still needs updating, or it shows an old site.
+    if (!('serviceWorker' in navigator) || (VIEW && !navigator.serviceWorker.controller)) return stopComparing
 
     // The browser says when a different version takes over this page. A page that had none before
     // is just installing the app for the first time, which needs no reload.
@@ -33,8 +79,7 @@ export function useUpdate(): (() => void) | null {
         installed = true
         return
       }
-      if (!touched && Date.now() - opened < FRESH_MS) location.reload()
-      else setReady(true)
+      onNew()
     }
     sw.addEventListener('controllerchange', onChange)
     // A version built before this change waits for a nudge; give it one so it takes over too.
@@ -57,6 +102,7 @@ export function useUpdate(): (() => void) | null {
     // A Home Screen app or a Safari tab can stay open for days, so coming back to it is a reason to look.
     document.addEventListener('visibilitychange', check)
     return () => {
+      stopComparing()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', check)
       sw.removeEventListener('controllerchange', onChange)

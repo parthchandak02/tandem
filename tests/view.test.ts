@@ -36,6 +36,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(distDir, 'assets', 'app.js'), 'console.log("app")')
   fs.writeFileSync(path.join(distDir, 'push-sw.js'), 'self.addEventListener("push", () => {})')
   fs.writeFileSync(path.join(distDir, 'manifest.webmanifest'), '{"name":"Tandem"}')
+  fs.writeFileSync(path.join(distDir, 'version.json'), '{"built":"2026-12-25 05:12"}')
   fs.writeFileSync(
     path.join(distDir, 'index.html'),
     '<!doctype html><head><link rel="manifest" href="/manifest.webmanifest"><title>Tandem</title></head><body>app</body>',
@@ -250,6 +251,6 @@ describe('view-only server', () => {
   })
 
   it('serves the files an installed app needs to update itself while signed out', async () => {
-    for (const file of ['/push-sw.js', '/manifest.webmanifest']) expect((await app.request(file)).status, file).toBe(200)
+    for (const file of ['/push-sw.js', '/manifest.webmanifest', '/version.json']) expect((await app.request(file)).status, file).toBe(200)
   })
 })
