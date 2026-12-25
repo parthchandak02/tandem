@@ -76,12 +76,12 @@ describe('Today', () => {
     expect(v.now?.id).toBe('it-0009')
   })
 
-  it('picks the earliest upcoming item by start time even when a day was manually reordered', () => {
+  it('keeps timed plans in time order, and next up with them, on a day that was dragged', () => {
     const t = trip((r) => {
       setCell(r, 'Itinerary', 'it-0005', 'Order', '0')
       setCell(r, 'Itinerary', 'it-0004', 'Order', '1')
     })
-    expect(dayItems(t, 2).map((i) => i.id)).toEqual(['it-0005', 'it-0004'])
+    expect(dayItems(t, 2).map((i) => i.id)).toEqual(['it-0004', 'it-0005'])
     const v = todayView(t, zonedInstant('2027-04-12', 7 * 60, 'Asia/Tokyo'))
     expect(v.next?.id).toBe('it-0004')
   })
