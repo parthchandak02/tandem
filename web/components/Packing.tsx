@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import type { ChecklistItem, Trip } from '../../shared/trip'
 import { countOf, ownerOf, packGroups, packItems, SHARED } from '../../shared/packing'
-import { packingList } from '../../shared/wear'
+import { packingList, typeOf, type WearType } from '../../shared/wear'
 import { tempsIn } from '../../shared/weather'
+import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 import { lastReveal, REVEAL_EVENT } from '../lib/reveal'
 import { Choice } from './Choice'
-import { Icon } from './Icon'
+import { ClothesIcon, Icon } from './Icon'
 import { Info } from './Info'
 import { PackTick } from './ItemRow'
 import { Progress } from './Progress'
@@ -22,20 +23,21 @@ export interface PackActions {
   onAdd: (tasks: string[], who: string) => void
 }
 
-const GROUP_ICON: Record<string, string> = {
-  Everyday: 'shirt', 'Warm days': 'shirt', 'Cold and mountain': 'layer', Water: 'swim', 'Travel and dinners': 'smart',
-  'Sleep and underwear': 'moon', Accessories: 'hat', Shoes: 'shoe', Gear: 'bag', Toiletries: 'spa',
+const GROUP_CLOTHES: Record<string, WearType> = {
+  Everyday: 'tee', 'Warm days': 'shorts', 'Cold and mountain': 'puffer', Water: 'swimsuit', 'Travel and dinners': 'collared',
+  'Sleep and underwear': 'pyjamas', Accessories: 'cap', Shoes: 'sneakers',
 }
 
 const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
 
-function PackRow({ item, open, onToggle, actions }: { item: ChecklistItem; open: boolean; onToggle: () => void; actions: PackActions }) {
+function PackRow({ item, icon, open, onToggle, actions }: { item: ChecklistItem; icon: WearType | null; open: boolean; onToggle: () => void; actions: PackActions }) {
   const { unit } = useTripWeather()
   return (
     <li data-row={item.id} className="border-b-2 border-dashed border-line last:border-b-0">
       <div className="flex min-h-12 items-stretch">
         <PackTick packed={item.done} label={item.task} onTick={() => actions.onPack(item)} />
         <button type="button" data-open onClick={onToggle} aria-expanded={open} className="press flex min-w-0 flex-1 items-center gap-2 py-2 pr-3 text-left">
+          {icon && <span className="shrink-0 text-muted"><ClothesIcon type={icon} size={20} /></span>}
           <span className="min-w-0 flex-1">
             <span className={`block text-[15px] leading-snug font-semibold ${item.done ? 'text-muted line-through decoration-2' : ''}`}>
               {item.count > 1 && <span className="mr-1.5 font-extrabold tabular-nums">{item.count} ×</span>}{item.task}
@@ -98,6 +100,8 @@ export function Packing({ trip, who, days, actions }: { trip: Trip; who: string;
   const packed = countOf(mine.filter((c) => c.done))
   const toBuy = mine.filter((c) => c.toBuy && !c.done)
   const shopping = buying && toBuy.length > 0
+  const [people] = usePeople()
+  const cut = people.find((p) => p.name === bag)?.wear.cut
   const groups = packGroups(trip, shopping ? toBuy : mine)
   const fromDays = bag === SHARED ? [] : packingList(days.map((d) => ({ pieces: d.find((r) => r.who === bag)?.pieces ?? [] }))).map((p) => p.piece)
   return (
@@ -122,10 +126,10 @@ export function Packing({ trip, who, days, actions }: { trip: Trip; who: string;
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
           <h3 className="mb-1 flex items-center gap-1.5 px-1 text-[15px] font-bold">
-            <span className="text-teal"><Icon name={GROUP_ICON[g.label] ?? 'bag'} size={17} /></span>{g.label}<span className="font-semibold text-muted tabular-nums">{g.total}</span>
+            <span className="text-teal">{GROUP_CLOTHES[g.label] ? <ClothesIcon type={GROUP_CLOTHES[g.label]} size={19} /> : <Icon name={g.label === 'Toiletries' ? 'spa' : 'bag'} size={17} />}</span>{g.label}<span className="font-semibold text-muted tabular-nums">{g.total}</span>
           </h3>
           <ul className="shadow-card rounded-card bg-card">
-            {g.items.map((c) => <PackRow key={c.id} item={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? '' : c.id)} actions={actions} />)}
+            {g.items.map((c) => <PackRow key={c.id} item={c} icon={GROUP_CLOTHES[g.label] ? typeOf(c.task, cut) ?? GROUP_CLOTHES[g.label] : null} open={open === c.id} onToggle={() => setOpen(open === c.id ? '' : c.id)} actions={actions} />)}
           </ul>
         </section>
       ))}

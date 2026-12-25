@@ -74,10 +74,28 @@ describe('clothing kinds for the mini icons', () => {
     expect(['Rain jacket', 'Down jacket', 'Fleece or merino layer', 'Waterproof hiking boots', 'Swimwear', 'Quick-dry towel', 'Sun hat and sunglasses', 'Collared shirt and chinos', 'Hiking pants'].map(kindOf))
       .toEqual(['jacket', 'jacket', 'layer', 'shoe', 'swim', 'swim', 'hat', 'smart', 'bottom'])
   })
-  it('shows the few that set the day apart, everyday clothes only when nothing else', async () => {
-    const { chipKinds } = await import('../shared/wear')
-    expect(chipKinds(['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece'])).toEqual(['jacket', 'layer', 'hat'])
-    expect(chipKinds(['Linen shirt and shorts'])).toEqual(['top'])
+  it('gives each type of clothing its own icon', async () => {
+    const { typeOf } = await import('../shared/wear')
+    const types: Record<string, string> = {
+      'Rain jacket with a hood': 'rain', 'Red raincoat': 'rain', 'Down jacket': 'puffer', 'Puffer jacket': 'puffer', 'Packable vest': 'vest', 'Light jacket for the evening': 'coat',
+      'Quarter-zip': 'quarterzip', 'Fleece or merino layer': 'fleece', 'Merino base top': 'base', 'Grey hoodie': 'hoodie', 'Wool sweater': 'sweater',
+      Tee: 'tee', 'Quick-dry tees': 'tee', 'White T-shirt': 'tee', 'Long-sleeve sun shirt': 'sunshirt', 'Navy linen shirt': 'collared', 'Collared shirt and chinos': 'collared', 'Dress and smart shoes': 'dress',
+      Shorts: 'shorts', 'Casual trousers': 'trousers', 'Hiking trousers': 'hiking', 'Thermal leggings': 'leggings', Jeans: 'jeans',
+      'Waterproof hiking boots': 'boots', 'Trail runners': 'trail', 'Water sandals': 'sandals', 'Shoes that can get wet': 'sandals', 'Slip-on shoes': 'slipons', 'Merino hiking socks': 'socks', 'Comfortable walking shoes': 'sneakers',
+      Beanie: 'beanie', 'Warm hat and gloves': 'beanie', 'Light gloves': 'gloves', Cap: 'cap', 'Sun hat and sunglasses': 'sunhat', Sunglasses: 'sunglasses', Buff: 'scarf',
+      Swimwear: 'swimsuit', 'Quick-dry towel': 'towel', 'Sports bras': 'sportsbra', Bra: 'bra', Underwear: 'underwear', 'Sleep set': 'pyjamas', 'Dry clothes for after': 'clothes',
+    }
+    expect(Object.fromEntries(Object.keys(types).map((p) => [p, typeOf(p)]))).toEqual(types)
+    expect(typeOf('Swimwear', 'mens')).toBe('trunks')
+    expect(typeOf('Power bank')).toBeNull()
+  })
+  it('a day names what everyone wears, and only the kind when they differ', async () => {
+    const { dayChips } = await import('../shared/wear')
+    const words = (rows: string[][], max?: number) => dayChips(rows, max).map((c) => c.word)
+    expect(words([['Tee', 'Quarter-zip', 'Rain jacket', 'Light gloves', 'Trail runners'], ['Tee', 'Fleece', 'Rain jacket', 'Light gloves', 'Trail runners']]))
+      .toEqual(['Rain jacket', 'Layers', 'Gloves', 'Trail shoes'])
+    expect(words([['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece']], 3)).toEqual(['Rain jacket', 'Fleece', 'Sun hat'])
+    expect(words([['Linen shirt and shorts']])).toEqual(['Everyday clothes'])
   })
 })
 
