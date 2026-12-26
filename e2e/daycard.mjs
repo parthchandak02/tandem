@@ -64,14 +64,15 @@ const cards = async (width, height, scheme) => {
   await goTo(page, 2)
   check(await card(page, 2).locator('img.drawing').count() > 0, `${at}: a day opens with its drawing until you choose otherwise`)
 
-  // Choosing in the profile changes the days straight away.
-  await page.getByRole('button', { name: 'Profile' }).first().click()
-  const profile = page.getByRole('dialog', { name: 'Profile' })
-  await profile.getByRole('button', { name: 'Photos', exact: true }).click()
-  await profile.getByRole('button', { name: 'Photos', exact: true }).scrollIntoViewIfNeeded()
+  // Choosing in the menu changes the days straight away.
+  await page.getByRole('button', { name: /^Menu/ }).first().click()
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await menu.getByRole('button', { name: /^Display/ }).click()
+  await menu.getByRole('radio', { name: 'Photos', exact: true }).click()
+  await menu.getByRole('radio', { name: 'Photos', exact: true }).scrollIntoViewIfNeeded()
   await page.waitForTimeout(400)
   await page.screenshot({ path: `local/shots/daycard-setting-${width}-${scheme}.png` })
-  await profile.getByRole('button', { name: 'Close' }).click()
+  await menu.getByRole('button', { name: 'Close' }).click()
   await page.waitForTimeout(500)
   check(await card(page, 2).locator('img[src^="/photos/"]').count() === 1 && await card(page, 2).locator('img.drawing').count() === 0, `${at}: Photos shows the main place's photo`)
   check(await card(page, 4).locator('img.drawing').count() > 0, `${at}: a day with no photo keeps its drawing`)

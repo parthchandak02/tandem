@@ -65,18 +65,18 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   await p.getByRole('region', { name: 'Day 2' }).waitFor({ timeout: 15000 })
   check(`${w}: opens with no name picker`, !(await p.getByRole('button', { name: 'Alex' }).count()))
   check(`${w}: says it is view only`, await p.getByText('View only').isVisible())
-  check(`${w}: no add button, ticks or add-to-day box`, !(await p.getByRole('button', { name: 'Add something' }).isVisible()) && !(await p.getByRole('button', { name: /^Mark done/ }).count()) && !(await p.getByLabel('Add something to Day 2').isVisible()))
-  // Signed out, the site stays simple (Parth, 16 Dec 2026): plans show but open nothing, and only
-  // the Trip and Plan tabs are there.
+  check(`${w}: no add button, ticks or add-to-day button`, !(await p.getByRole('button', { name: 'Add something' }).isVisible()) && !(await p.getByRole('button', { name: /^Mark done/ }).count()) && !(await p.getByRole('button', { name: 'Add to this day' }).first().isVisible()))
+  // Signed out, the site stays simple (Parth, 16 Dec 2026): plans show but open nothing, and the
+  // Plan, as a list or a map, is all there is.
   await p.getByRole('region', { name: 'Day 2' }).getByText('Tea ceremony in Gion').click({ force: true })
   await p.waitForTimeout(500)
   check(`${w}: tapping a plan opens nothing`, !(await p.getByRole('dialog').count()))
   check(`${w}: the private booking code is nowhere on the page`, !(await p.content()).includes('TEA9921'))
-  const tabs = await p.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
-  check(`${w}: only the Trip and Plan tabs`, tabs.join(',') === 'Trip,Plan', tabs.join(','))
+  const tabs = await p.locator('a[href^="#"]:visible').allTextContents()
+  check(`${w}: only the Plan, as a list or a map`, tabs.join(',') === 'List,Map' && !(await p.getByRole('navigation', { name: 'Main' }).count()), tabs.join(','))
   await p.evaluate(() => { location.hash = 'Money' }); await p.waitForTimeout(600)
   check(`${w}: an old link to Money lands on the plan`, await p.getByRole('region', { name: 'Day 2' }).count() > 0 && !(await p.getByText('Private in the view-only copy').isVisible()))
-  check(`${w}: no search, map drawer or clothes chips`, !(await p.getByRole('button', { name: 'Search', exact: true }).isVisible()) && !(await p.getByRole('button', { name: /^Map of Day/ }).first().isVisible()) && !(await p.getByRole('button', { name: /^What to wear/ }).first().isVisible()))
+  check(`${w}: no search or clothes chips`, !(await p.getByRole('button', { name: 'Search', exact: true }).isVisible()) && !(await p.getByRole('button', { name: /^What to wear/ }).first().isVisible()))
   check(`${w}: the page sent nothing but reads`, posts.length === 0, posts.join(' '))
   check(`${w}: no page errors`, !errors.length, errors.join(' | '))
   await ctx.close()

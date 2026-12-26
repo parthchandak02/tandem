@@ -5,7 +5,6 @@ import { choosePick, stayChoices } from '../shared/decide'
 import { search } from '../shared/search'
 import { dayItems } from '../shared/time'
 import { validate } from '../shared/validate'
-import { passes } from '../shared/wallet'
 import { addRow, setCell, trip } from './helpers'
 
 const names = trip().travellers
@@ -81,20 +80,6 @@ describe('evening up', () => {
     const gap = start[0].local - start[1].local
     const t = withSpend(gap ? [[start[1].name, String(gap), trip().localCurrency]] : [])
     expect(settle(t).owes).toBeNull()
-  })
-})
-
-describe('wallet', () => {
-  it('lists booked things first, each thing once', () => {
-    const all = passes(trip())
-    const firstOpen = all.findIndex((p) => !p.booked)
-    expect(all.slice(firstOpen).every((p) => !p.booked)).toBe(true)
-    expect(new Set(all.map((p) => p.id)).size).toBe(all.length)
-  })
-  it('shows a stay once, not again as its booking', () => {
-    const t = trip()
-    const stay = t.stays.find((s) => s.pick === 'Pick' && s.bookingId)
-    if (stay) expect(passes(t).some((p) => p.id === stay.bookingId)).toBe(false)
   })
 })
 

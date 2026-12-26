@@ -7,17 +7,17 @@ import { useEffect, useRef, useState } from 'react'
 import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { mealOf, mixOf } from '../../shared/balance'
-import { MIX_COLOR } from './Balance'
 import { docsFor } from '../../shared/documents'
 import { directionsUrl } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
-import type { Booking as TripBooking, Item, Trip, TripDocument } from '../../shared/trip'
+import type { Item, Trip, TripDocument } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Chip } from './Chip'
 import { Choice, dayOptions } from './Choice'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
+import { ui } from './ui'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
 export type Edit = (item: Item, column: string, value: string) => void
@@ -33,8 +33,7 @@ export interface DocActions {
 
 const UNDO_MS = 5000
 
-const button = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-line text-[15px] font-bold'
-const field = 'mt-1 min-h-12 w-full rounded-2xl border-2 border-line bg-paper px-3 text-base font-medium text-ink'
+const field = `mt-1 ${ui.field}`
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -78,7 +77,7 @@ function PlaceField({ trip, item, places }: { trip: Trip; item: Item; places?: P
     else setError("That link has no spot in it. Try a link to the place itself, or drop a pin.")
   }
   return (
-    <div className="rounded-2xl border-2 border-dashed border-line p-3">
+    <div className="rounded-xl border border-line p-3">
       <p className="text-sm text-muted">Place</p>
       <p className="font-semibold">{place ? place.name : 'No pin yet'}</p>
       <input
@@ -137,45 +136,13 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
   )
 }
 
-/** What the plan counts as in the day's balance, one tap to change. A guess from the kind shows until someone picks. */
-function CountsAs({ item, onEdit }: { item: Item; onEdit: Edit }) {
-  const now = mixOf(item)
-  return (
-    <div className="mt-3">
-      <p className="text-[12px] font-bold text-muted">Counts as{!item.mix && now ? ' (a guess, tap to set)' : ''}</p>
-      <div role="radiogroup" aria-label="Counts as" className="mt-1 grid grid-cols-4 gap-1.5">
-        {ENUMS.mix.map((m) => {
-          const on = m === now
-          return (
-            <button key={m} data-edit role="radio" aria-checked={on} disabled={VIEW} onClick={() => !on && onEdit(item, 'Mix', m)}
-              className={`press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 text-[13px] font-bold ${on ? 'text-ink' : 'border-line text-muted'}`}
-              style={on ? { borderColor: MIX_COLOR[m], background: `color-mix(in oklab, ${MIX_COLOR[m]} 22%, transparent)` } : undefined}>
-              <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: MIX_COLOR[m] }} />{m}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/** Below the booking's facts: the Book action while it isn't booked, and the plan's files. */
-function Booking({ trip, item, booking, onDoc, onBookFlow }: { trip: Trip; item: Item; booking?: TripBooking } & DocActions) {
-  const docs = docsFor(trip, ...[item.id, booking?.id].filter((x): x is string => Boolean(x)))
-  const book = booking && !booking.booked && onBookFlow
-  if (!book && !(onDoc && docs.length)) return null
-  return (
-    <div className="mt-3 space-y-2">
-      {book && <button data-edit onClick={() => onBookFlow(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
-      {onDoc && <DocLinks docs={docs} onOpen={onDoc} />}
-    </div>
-  )
-}
-
 export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions } & DocActions) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
   const booking = trip.bookings.find((b) => b.id === item.bookingId) ?? trip.bookings.find((b) => b.itemIds.includes(item.id))
+  const docs = docsFor(trip, ...[item.id, booking?.id].filter((x): x is string => Boolean(x)))
+  // One main action: book it while it isn't booked, else mark it done.
+  const toBook = booking && !booking.booked && !item.done && onBookFlow ? booking : null
 
   return (
     <article className="scroller min-h-0 flex-1 px-4" aria-label={item.plan}>
@@ -183,7 +150,7 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
         <p className="text-sm font-semibold text-muted">
           {dayLabel(itemDate(trip, item))}, {whenLabel(item, trip.timeZone)}
         </p>
-        <button data-edit onClick={() => setEditing(!editing)} className="press -mt-2.5 min-h-11 px-1 text-sm font-bold text-teal">
+        <button data-edit onClick={() => setEditing(!editing)} className="press -mt-2.5 min-h-11 px-1 text-sm font-bold text-ink underline underline-offset-4">
           {editing ? 'Done editing' : 'Edit'}
         </button>
       </div>
@@ -193,40 +160,42 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
       ) : (
         <>
           <h2 className="text-[24px] leading-[1.1] font-extrabold tracking-tight">{item.plan}</h2>
-          <p className="mt-1 font-medium text-muted">{[whenLabel(item, trip.timeZone), item.where].filter(Boolean).join(' · ')}</p>
-          <div className="mt-3 flex gap-2">
+          <p className="mt-1 font-medium text-muted">{item.where}</p>
+          <div className="mt-3 flex gap-2 empty:hidden">
             {/* A booked plan says so once, in its booking panel below. */}
             {!booking && <Chip label={item.status} />}
             <Chip label={item.energy} />
           </div>
-          {!VIEW && item.kind !== 'Meal' && item.kind !== 'Alternative' && <CountsAs item={item} onEdit={onEdit} />}
           {item.done && <div className="mt-3"><RateIt item={item} onRate={(n) => onEdit(item, 'Rating', n ? String(n) : '')} onReview={(text) => onEdit(item, 'Review', text)} /></div>}
           {booking ? <BookingFacts trip={trip} booking={booking} now={Date.now()} /> : cost > 0 && (
             <p className="mt-3 text-[15px]">
               <Amount trip={trip} amount={cost} currency={item.currency} className="font-bold" /> for both
             </p>
           )}
-          <Booking trip={trip} item={item} booking={booking} onDoc={onDoc} onBookFlow={onBookFlow} />
+          {onDoc && docs.length > 0 && <div className="mt-3"><DocLinks docs={docs} onOpen={onDoc} /></div>}
           {item.notes && <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line">{item.notes}</p>}
           {item.planB && (
-            <div className="mt-3 rounded-2xl border-2 border-dashed border-line p-3">
-              <p className="font-hand text-xl leading-none text-teal">Plan B</p>
+            <div className="mt-3 rounded-xl bg-paper p-3">
+              <p className="text-[13px] font-semibold text-muted">Plan B</p>
               <p className="mt-1 text-[15px] font-medium">{item.planB}</p>
-              <button data-edit onClick={() => onSwap(item)} className="press mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-teal">
+              <button data-edit onClick={() => onSwap(item)} className="press mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-ink">
                 <Icon name="swap" size={18} /> Swap to Plan B
               </button>
             </div>
           )}
           <div className={`mt-4 grid gap-2 ${item.link ? 'grid-cols-2' : ''}`}>
-            <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={button}><Icon name="directions" size={18} />Directions</a>
-            {item.link && <a href={item.link} target="_blank" rel="noreferrer" className={button}><Icon name="link" size={18} />Open link</a>}
+            <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="directions" size={18} />Directions</a>
+            {item.link && <a href={item.link} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="link" size={18} />Open link</a>}
           </div>
         </>
       )}
 
-      <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className="press mt-2 mb-3 min-h-[52px] w-full rounded-2xl bg-teal font-bold text-on-teal">
-        {item.done ? 'Mark not done' : 'Mark done'}
-      </button>
+      <div className="mt-2 mb-3 grid gap-2">
+        {toBook && <button data-edit onClick={() => onBookFlow!(toBook.id)} className={`${ui.primary} min-h-12`}><Icon name="ticket" size={18} />Book</button>}
+        <button data-edit onClick={() => (onDone ? onDone() : onTick(item))} className={`${toBook || item.done ? ui.secondary : ui.primary} min-h-12`}>
+          {item.done ? 'Mark not done' : 'Mark done'}
+        </button>
+      </div>
       {item.updatedBy && !VIEW && <p className="pb-4 text-center text-xs text-muted">Last edited by {item.updatedBy}</p>}
     </article>
   )
@@ -327,7 +296,6 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
 
   // Moving the only item to another day empties this deck.
   if (!item) return null
-  const under = items[index + 1] ?? items[index - 1]
   // Dropping a pin happens on the map, so the sheet gets out of the way first.
   const pinning = places && { ...places, onDropPin: (i: Item) => { onClose(); places.onDropPin(i) } }
   const handleEdit: Edit = (i, col, val) => {
@@ -344,7 +312,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
         aria-modal="true"
         aria-label="Activity details"
         onClick={(e) => e.stopPropagation()}
-        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-sheet bg-paper md:rounded-sheet ${closing ? 'closing' : ''}`}
+        className={`sheet pb-safe mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-sheet bg-card md:rounded-sheet ${closing ? 'closing' : ''}`}
       >
         <div
           className="flex shrink-0 touch-none flex-col items-center pt-3 pb-2"
@@ -359,24 +327,19 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
                 onTick({ ...undo, done: true })
                 setUndo(null)
               }}
-              className="press mt-1 min-h-11 text-sm font-bold text-teal"
+              className="press mt-1 min-h-11 text-sm font-bold text-ink underline underline-offset-4"
             >
               Done. Undo
             </button>
           ) : (
             items.length > 1 && (
               <p className="mt-2 text-xs font-semibold text-muted" aria-live="polite">
-                {index + 1} of {items.length} today, {hint}
+                {index + 1} of {items.length}, {hint}
               </p>
             )
           )}
         </div>
-        <div className="relative flex min-h-0 flex-1 flex-col px-2.5 pb-2.5">
-          {under && (
-            <div aria-hidden className="absolute inset-x-4 top-2 -bottom-1 overflow-hidden rounded-card border-2 border-line bg-card px-4 pt-10 opacity-70">
-              <p className="text-xl leading-tight font-extrabold">{under.plan}</p>
-            </div>
-          )}
+        <div className="relative flex min-h-0 flex-1 flex-col">
           <SwipeCard
             key={item.id}
             ref={swiper}
@@ -384,7 +347,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
             onSwipe={swiped}
             rightLabel={completes ? 'Done' : undefined}
             leftLabel={completes ? 'Later' : undefined}
-            className="deck-rise shadow-card flex min-h-0 flex-col rounded-card border-2 border-line bg-card pt-4"
+            className="deck-rise flex min-h-0 flex-col bg-card"
           >
             <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={handleEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
           </SwipeCard>

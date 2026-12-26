@@ -102,5 +102,5 @@ export function DayWeather({ date, note }: { date: string; note: string }) {
   const r = mainReading(weather, date)
   if (r) return <WeatherChip reading={r} unit={unit} light />
   if (loading) return <span className="shimmer inline-block h-6 w-24 rounded-full opacity-60" />
-  return note ? <span>· {note}</span> : null
+  return note ? <span>{note}</span> : null
 }

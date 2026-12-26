@@ -1,4 +1,4 @@
-// Summary of a phone's no-signal readiness, posted by Profile so the other phone can see it.
+// Summary of a phone's no-signal readiness, posted by the menu so the other phone can see it.
 export const READY_KEYS = ['home', 'trip', 'map', 'files', 'alerts', 'outbox'] as const
 export type ReadyKey = (typeof READY_KEYS)[number]
 export type ReadyStatus = 'ok' | 'fix'

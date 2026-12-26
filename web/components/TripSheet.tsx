@@ -1,12 +1,14 @@
-// Trip mode: the map, and one sheet that holds a day. Collapsed it says what's now or next, with
+// The Plan's map view: one sheet that holds a day. Collapsed it says what's now or next, with
 // directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
-// another day. Everything you reach for on the road is one tap from here: Wallet and Spend.
+// another day.
 import { useState, type ReactNode } from 'react'
 import { docsFor } from '../../shared/documents'
 import { directionsUrl, pinForDirections, stayOnSavedMap } from '../../shared/map'
-import { countdown, dayItems, dayLabel, optionalItems, todayView, whenLabel } from '../../shared/time'
+import { countdown, dayItems, optionalItems, todayView, whenLabel } from '../../shared/time'
 import type { Day, Item, Trip, TripDocument } from '../../shared/trip'
-import { WeatherWarning } from '../screens/Today'
+import { rough } from '../../shared/weather'
+import { useTripWeather } from '../lib/weather'
+import { ui } from './ui'
 import { VIEW } from '../lib/view'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
@@ -19,8 +21,6 @@ export interface TripSheetActions {
   onOpen: (item: Item) => void
   onTick: (item: Item) => void
   onPlanIn: (item: Item) => void
-  onWallet: () => void
-  onSpend: () => void
   onRate: (item: Item, stars: number) => void
   onWear: (day: number) => void
   /** Opens a confirmation or other linked file. */
@@ -67,7 +67,7 @@ export function tripStartDay(trip: Trip, now: number): number {
   return (view.phase === 'after' ? trip.days.at(-1) : trip.days[0])?.day ?? 0
 }
 
-const pill = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const pill = ui.secondary
 
 /** The confirmation code on a booked plan, or empty when there isn't one. */
 function confirmation(trip: Trip, item: Item): string {
@@ -87,7 +87,7 @@ function ConfirmChip({ code }: { code: string }) {
     <button onClick={copy} aria-label={`Copy confirmation ${code}`} className={`${pill} mt-2 w-full`}>
       <span className="min-w-0 truncate font-mono">{code}</span>
       <Icon name={copied ? 'check' : 'copy'} size={16} />
-      <span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
+      <span className="text-muted">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   )
 }
@@ -101,13 +101,24 @@ function heroDocIds(trip: Trip, item: Item): string[] {
   ]
 }
 
+/** Rough weather on a day with something outdoors, and the fallback if there is one. */
+function WeatherWarning({ trip, day }: { trip: Trip; day: Day }) {
+  const { weather } = useTripWeather()
+  const worst = (weather?.days[day.date] ?? []).map((r) => ({ r, why: rough(r) })).find((x) => x.why)
+  const outdoor = dayItems(trip, day.day).filter((i) => i.status !== 'Skip' && (i.energy === 'Hard' || i.kind === 'Hike' || i.planB))
+  if (!worst || !outdoor.length) return null
+  return (
+    <div className="rounded-card border border-sun bg-sun/15 px-3 py-2 text-sm leading-snug">
+      <p className="font-bold">{worst.why} in {worst.r.name}</p>
+      {outdoor.map((i) => <p key={i.id}>{i.plan}{i.planB ? <>: Plan B is <span className="font-semibold">{i.planB}</span></> : ', check it\'s still on'}</p>)}
+    </div>
+  )
+}
+
 /** What the collapsed sheet shows: the day, and the one thing to do next. */
-export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day: Day; now: number; actions: TripSheetActions; onDay: (day: number) => void }) {
+export function TripHeader({ trip, day, now, actions }: { trip: Trip; day: Day; now: number; actions: TripSheetActions }) {
   const view = todayView(trip, now)
   const isToday = view.day?.day === day.day
-  const at = trip.days.findIndex((d) => d.day === day.day)
-  const prev = trip.days[at - 1]
-  const next = trip.days[at + 1]
   const items = dayItems(trip, day.day).filter((i) => i.kind !== 'Alternative')
   // Today it's what's on now or next; another day it's the first thing that day.
   const hero = isToday ? (view.now ?? view.next) : items.find((i) => !i.done) ?? null
@@ -116,41 +127,28 @@ export function TripHeader({ trip, day, now, actions, onDay }: { trip: Trip; day
   const docs = isToday && hero && heroDay ? docsFor(trip, ...heroDocIds(trip, hero)) : []
   const label = !hero ? '' : isToday ? (view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`) : 'First up'
   return (
-    <div className="px-4">
-      <div className="flex items-center gap-1">
-        <button onClick={() => prev && onDay(prev.day)} disabled={!prev} aria-label="Previous day" className="press -ml-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="rotate-90"><Icon name="chevron" size={20} /></span></button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="truncate text-[15px] font-bold">Day {day.day} · {dayLabel(day.date)}</p>
-          <div className="flex items-center justify-center gap-1.5 text-[13px] font-semibold text-muted"><span className="min-w-0 truncate">{[day.area, day.title].filter(Boolean).join(' · ')}</span><span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span></div>
-        </div>
-        <button onClick={() => next && onDay(next.day)} disabled={!next} aria-label="Next day" className="press -mr-2 flex size-10 items-center justify-center text-muted disabled:opacity-30"><span className="-rotate-90"><Icon name="chevron" size={20} /></span></button>
+    <div className="px-(--gutter) md:px-4">
+      <div className="flex items-center justify-between gap-3 text-[13px] font-semibold text-muted">
+        <p className="min-w-0 truncate"><span className="text-ink">Day {day.day}</span>{[day.area, day.title].filter(Boolean).map((t) => ` · ${t}`)}</p>
+        <span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span>
       </div>
-      {!isToday && view.day && (
-        <div className="-mt-0.5 flex justify-center"><button onClick={() => onDay(view.day!.day)} className="press min-h-11 rounded-full bg-teal px-3.5 text-[13px] font-bold text-on-teal">Back to today</button></div>
-      )}
       {isToday && <RateLast items={items} onRate={actions.onRate} />}
       {hero && heroDay ? (
         <div className="mt-2">
           <button data-hero data-open onClick={() => actions.onOpen(hero)} className="press block w-full text-left">
-            <span className="block text-sm font-bold text-hot">{label}</span>
+            <span className="block text-[13px] font-semibold text-muted">{label}</span>
             <span className="block truncate text-[22px] leading-tight font-extrabold tracking-tight">{hero.plan}</span>
             <span className="block truncate text-sm font-medium text-muted">{whenLabel(hero, trip.timeZone)}{hero.where ? ` · ${hero.where}` : ''}</span>
           </button>
           {code && <ConfirmChip code={code} />}
           {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} surface="card" /></div>}
-          <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] gap-2">
-            <Directions href={directionsUrl(trip, hero)} className="press flex min-h-11 items-center justify-center gap-2 rounded-xl bg-hot text-sm font-bold text-white" onStay={() => actions.onShow?.(pinForDirections(trip, hero.placeId), day.day)}><Icon name="directions" size={18} />Directions</Directions>
-            {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={pill}><Icon name="check" size={18} />Done</button>}
-            <button data-full onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
-            <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
+          <div className="mt-2.5 flex gap-2">
+            <Directions href={directionsUrl(trip, hero)} className={`${ui.primary} flex-1`} onStay={() => actions.onShow?.(pinForDirections(trip, hero.placeId), day.day)}><Icon name="directions" size={18} />Directions</Directions>
+            {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={`${ui.secondary} flex-1`}><Icon name="check" size={18} />Done</button>}
           </div>
         </div>
       ) : (
-        <div className="mt-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-[17px] font-bold">{items.length ? 'All done for the day' : 'Nothing planned'}</p>
-          <button data-full onClick={actions.onWallet} aria-label="Wallet" className={`${pill} w-11 px-0`}><Icon name="wallet" size={19} /></button>
-          <button data-edit onClick={actions.onSpend} aria-label="Log spending" className={`${pill} w-11 px-0`}><Icon name="money" size={19} /></button>
-        </div>
+        <p className="mt-1 truncate text-[17px] font-bold">{items.length ? 'All done for the day' : 'Nothing planned'}</p>
       )}
     </div>
   )
@@ -173,16 +171,16 @@ export function Tonight({ trip, day, actions }: { trip: Trip; day: Day; actions?
         <Icon name="moon" size={15} />{stay.checkIn === day.date ? 'Check in tonight' : 'Tonight'}
         {booking && (unbooked
           ? <span className="ml-auto inline-flex h-6 items-center rounded-full border-2 border-hot px-2.5 text-[12px] font-bold text-hot">Not booked yet</span>
-          : <span className="ml-auto inline-flex h-6 items-center gap-1 rounded-full bg-teal px-2.5 text-[12px] font-bold text-on-teal"><Icon name="check" size={12} />Booked</span>)}
+          : <span className="ml-auto inline-flex h-6 items-center gap-1 rounded-full bg-ok px-2.5 text-[12px] font-bold text-on-ok"><Icon name="check" size={12} />Booked</span>)}
       </p>
       <p className="mt-0.5 text-[17px] leading-tight font-extrabold">{stay.place}</p>
       {stay.address && <p className="text-sm font-medium text-muted">{stay.address}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        {unbooked && actions?.onBookFlow && <button data-edit onClick={() => actions.onBookFlow!(booking.id)} className="press flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-hot px-4 text-sm font-bold text-white"><Icon name="ticket" size={17} />Book</button>}
+        {unbooked && actions?.onBookFlow && <button data-edit onClick={() => actions.onBookFlow!(booking.id)} className={ui.primary}><Icon name="ticket" size={17} />Book</button>}
         <Directions href={where} className={pill} onStay={() => actions?.onShow?.(pinForDirections(trip, stay.placeId), day.day)}><Icon name="directions" size={17} />Directions</Directions>
         {code && (
           <button onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={pill} aria-label={`Copy confirmation ${code}`}>
-            <span className="font-mono">{code}</span><span className="text-teal">{copied ? 'Copied' : 'Copy'}</span>
+            <span className="font-mono">{code}</span><span className="text-muted">{copied ? 'Copied' : 'Copy'}</span>
           </button>
         )}
       </div>

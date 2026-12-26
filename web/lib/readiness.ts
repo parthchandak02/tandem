@@ -119,7 +119,7 @@ export interface OtherPhoneStatus {
   fixes: { key: ReadyKey; label: string; detail: string }[]
 }
 
-/** Summarises another traveller's phone readiness for Profile: ready, N to fix, or Not seen yet. */
+/** Summarises another traveller's phone readiness for the menu: ready, N to fix, or Not seen yet. */
 export function otherPhoneReadiness(name: string, summary: ReadinessSummary | null | undefined, now: number): OtherPhoneStatus {
   const at = summary?.at ? Date.parse(summary.at) : NaN
   if (!summary || !Number.isFinite(at) || now - at > STALE_MS) {

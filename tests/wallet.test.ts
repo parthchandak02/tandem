@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { dayLabel } from '../shared/time'
-import { flightTime, passes, walletSubtitle } from '../shared/wallet'
-import { Wallet } from '../web/screens/Wallet'
+import { bookingRows, flightTime, walletSubtitle } from '../shared/wallet'
+import { Bookings } from '../web/screens/Bookings'
 import { addRow, setCell, trip } from './helpers'
 
 describe('flightTime', () => {
@@ -22,175 +22,99 @@ describe('flightTime', () => {
   })
 })
 
-describe('passes at the counter', () => {
-  it('builds a flight pass with airline, seat, and the booking\'s link', () => {
+const find = (t: ReturnType<typeof trip>, id: string) => bookingRows(t).find((r) => r.ids.includes(id))!
+
+describe('booking rows', () => {
+  it('counts a ticket with several legs once, with its legs inside', () => {
+    const t = trip()
+    const row = find(t, 'bk-0001')
+    expect(row.group).toBe('Flights')
+    expect(row.when).toBe('2027-04-10')
+    expect(row.ids).toContain('fl-0001')
+    expect(bookingRows(t).filter((r) => r.ids.includes('fl-0001'))).toHaveLength(1)
+  })
+
+  it('treats a ticket with a code on every leg as booked', () => {
     const t = trip((raw) => {
-      setCell(raw, 'Flights', 'fl-0001', 'Seat', '12A')
-      setCell(raw, 'Bookings', 'bk-0001', 'Link', 'https://airline.example/checkin')
+      for (const f of trip().flights.filter((x) => x.bookingId === 'bk-0001')) setCell(raw, 'Flights', f.id, 'Confirmation', 'ZZCONF1')
     })
-    const flight = passes(t).find((p) => p.id === 'fl-0001')!
-    expect(flight).toMatchObject({
-      kind: 'Flight',
-      title: 'ZZ101 SEA to KIX',
-      detail: 'Zed Air, Seat 12A',
-      when: '2027-04-10',
-      whenLabel: flightTime('2027-04-10 22:30', 'SEA'),
-      booked: false,
-      bookingId: 'bk-0001',
-      link: 'https://airline.example/checkin',
-      flightId: 'fl-0001',
-    })
+    expect(find(t, 'fl-0001').booked).toBe(true)
   })
 
-  it('treats a flight confirmation as booked even when the booking row is still open', () => {
-    const t = trip((raw) => setCell(raw, 'Flights', 'fl-0001', 'Confirmation', 'ZZCONF1'))
-    const flight = passes(t).find((p) => p.id === 'fl-0001')!
-    expect(flight.booked).toBe(true)
-    expect(flight.confirmation).toBe('ZZCONF1')
+  it('gives a flight with no booking its own row', () => {
+    const t = trip((raw) => setCell(raw, 'Flights', 'fl-0001', 'Booking ID', ''))
+    expect(find(t, 'fl-0001')).toMatchObject({ id: 'fl-0001', group: 'Flights', booked: false })
   })
 
-  it('falls back to the booking confirmation when the flight row has none', () => {
-    const t = trip((raw) => {
-      setCell(raw, 'Bookings', 'bk-0001', 'Booked', 'TRUE')
-      setCell(raw, 'Bookings', 'bk-0001', 'Confirmation', 'BKCONF')
-    })
-    const flight = passes(t).find((p) => p.id === 'fl-0001')!
-    expect(flight.booked).toBe(true)
-    expect(flight.confirmation).toBe('BKCONF')
+  it('shows a town once, and never its booking again', () => {
+    const t = trip()
+    const row = find(t, 'st-0001')
+    expect(row).toMatchObject({ group: 'Stays', when: '2027-04-11', booked: false })
+    expect(row.stay?.id).toBe('st-0001')
+    expect(find(t, 'st-0002')).toEqual(row)
+    expect(bookingRows(t).map((r) => r.id)).not.toContain('bk-0003')
   })
 
-  it('prefers the flight confirmation over the booking\'s', () => {
-    const t = trip((raw) => {
-      setCell(raw, 'Flights', 'fl-0001', 'Confirmation', 'ON-TICKET')
-      setCell(raw, 'Bookings', 'bk-0001', 'Confirmation', 'ON-BOOKING')
-    })
-    expect(passes(t).find((p) => p.id === 'fl-0001')!.confirmation).toBe('ON-TICKET')
+  it('gives a second pick in the same town its own row', () => {
+    const t = trip((raw) => addRow(raw, 'Stays', { ID: 'st-again', Base: 'Kyoto', Place: 'Last night inn', Pick: 'Pick', 'Check-in': '2027-04-19', 'Check-out': '2027-04-20' }))
+    expect(find(t, 'st-again').id).toBe('st-again')
+    expect(find(t, 'st-0001').id).not.toBe('st-again')
   })
 
-  it('shows only the picked stay, with nights and address', () => {
-    const all = passes(trip())
-    expect(all.some((p) => p.id === 'st-0002')).toBe(false)
-    const stay = all.find((p) => p.id === 'st-0001')!
-    expect(stay).toMatchObject({
-      kind: 'Stay',
-      title: 'Hotel Kyoto Sample',
-      detail: '1 Sample Street, Kyoto',
-      when: '2027-04-11',
-      whenLabel: `${dayLabel('2027-04-11')}, 2 nights`,
-      booked: false,
-      bookingId: 'bk-0003',
-      flightId: '',
-    })
-  })
-
-  it('uses the stay base when there is no address, and singular night wording', () => {
-    const t = trip((raw) => {
-      setCell(raw, 'Stays', 'st-0003', 'Address', '')
-      setCell(raw, 'Stays', 'st-0003', 'Link', 'https://ryokan.example')
-    })
-    const stay = passes(t).find((p) => p.id === 'st-0003')!
-    expect(stay.detail).toBe('Hakone')
-    expect(stay.whenLabel).toBe(`${dayLabel('2027-04-13')}, 1 night`)
-    expect(stay.link).toBe('https://ryokan.example')
-  })
-
-  it('omits a night count when check-out is missing or before check-in', () => {
-    const missing = trip((raw) => setCell(raw, 'Stays', 'st-0001', 'Check-out', ''))
-    expect(passes(missing).find((p) => p.id === 'st-0001')!.whenLabel).toBe(dayLabel('2027-04-11'))
-    const swapped = trip((raw) => {
-      setCell(raw, 'Stays', 'st-0001', 'Check-in', '2027-04-13')
-      setCell(raw, 'Stays', 'st-0001', 'Check-out', '2027-04-11')
-    })
-    expect(passes(swapped).find((p) => p.id === 'st-0001')!.whenLabel).toBe(dayLabel('2027-04-13'))
-  })
-
-  it('falls back to the booking link when the stay has none', () => {
-    const t = trip((raw) => {
-      setCell(raw, 'Stays', 'st-0001', 'Link', '')
-      setCell(raw, 'Bookings', 'bk-0003', 'Link', 'https://hotel.example/manage')
-    })
-    expect(passes(t).find((p) => p.id === 'st-0001')!.link).toBe('https://hotel.example/manage')
-  })
-
-  it('lists a free-standing booking once, dated from its linked plans', () => {
-    const tea = passes(trip()).find((p) => p.id === 'bk-0002')!
-    expect(tea).toMatchObject({
-      kind: 'Booking',
-      title: 'Tea ceremony',
-      detail: 'Mon 12 Apr',
-      when: '2027-04-12',
-      whenLabel: dayLabel('2027-04-12'),
-      booked: false,
-      bookingId: 'bk-0002',
-      flightId: '',
-    })
-  })
-
-  it('dates a booking from a plan\'s booking id when Item IDs is empty', () => {
+  it('dates a booking from its plans, whichever side holds the link', () => {
+    expect(find(trip(), 'bk-0002').when).toBe('2027-04-12')
     const t = trip((raw) => {
       setCell(raw, 'Bookings', 'bk-0002', 'Item IDs', '')
       setCell(raw, 'Itinerary', 'it-0005', 'Booking ID', 'bk-0002')
     })
-    expect(passes(t).find((p) => p.id === 'bk-0002')!.when).toBe('2027-04-12')
+    expect(find(t, 'bk-0002').when).toBe('2027-04-12')
   })
 
-  it('keeps the For text as the label when no plan date is known', () => {
-    const t = trip((raw) => addRow(raw, 'Bookings', {
-      ID: 'bk-solo', Priority: 'Watch', What: 'Travel insurance', For: 'Before we fly', Booked: 'FALSE',
-    }))
-    const pass = passes(t).find((p) => p.id === 'bk-solo')!
-    expect(pass.when).toBe('')
-    expect(pass.whenLabel).toBe('Before we fly')
+  it('lists each thing once, by group and then by date', () => {
+    const rows = bookingRows(trip())
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
+    for (const group of new Set(rows.map((r) => r.group))) {
+      const when = rows.filter((r) => r.group === group).map((r) => r.when || '9999')
+      expect(when).toEqual([...when].sort())
+    }
+  })
+})
+
+describe('the booked half', () => {
+  const noop = () => {}
+  const actions = { onLike: noop, onChoose: noop, onShow: noop, onBooked: noop, onConfirm: noop, onBookFlow: noop, onDoc: noop, onAddDoc: noop }
+  const render = (t: ReturnType<typeof trip>, booked: boolean) => renderToStaticMarkup(createElement(Bookings, { trip: t, who: 'Alex', now: Date.parse('2027-03-01'), booked, openId: '', actions, cachedFiles: new Set(['/files/sample/pass.pdf']) }))
+
+  it('shows the same count in both halves', () => {
+    const t = trip((raw) => setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE'))
+    const rows = bookingRows(t)
+    const count = `${rows.filter((r) => r.booked).length} of ${rows.length} booked`
+    expect(render(t, false)).toContain(count)
+    expect(render(t, true)).toContain(count)
   })
 
-  it('puts booked passes first, then orders the rest by date', () => {
+  it('shows the code on the row, ready for the counter', () => {
     const t = trip((raw) => {
       setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE')
       setCell(raw, 'Bookings', 'bk-0004', 'Confirmation', 'RYO1')
     })
-    const all = passes(t)
-    const firstOpen = all.findIndex((p) => !p.booked)
-    expect(all.slice(0, firstOpen).every((p) => p.booked)).toBe(true)
-    expect(all.slice(firstOpen).every((p) => !p.booked)).toBe(true)
-    expect(all.find((p) => p.id === 'st-0003')).toMatchObject({ booked: true, confirmation: 'RYO1' })
-    const openWhen = all.slice(firstOpen).map((p) => p.when || '9999')
-    expect(openWhen).toEqual([...openWhen].sort())
+    expect(render(t, true)).toContain('RYO1')
+    expect(render(t, false)).not.toContain('RYO1')
   })
 
-  it('does not list a stay\'s booking again as its own pass', () => {
-    const ids = passes(trip()).map((p) => p.id)
-    expect(ids).toContain('st-0001')
-    expect(ids).not.toContain('bk-0003')
-    expect(ids).not.toContain('bk-0001')
-  })
-
-  it('shows icon-only offline indicators and matching header summary in Wallet', () => {
+  it('says which documents work with no signal', () => {
     const t = trip((raw) => {
       addRow(raw, 'Documents', { ID: 'dc-pass', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf', 'Linked to': 'bk-0001' })
       addRow(raw, 'Documents', { ID: 'dc-ins', Title: 'Travel insurance', Kind: 'Insurance', File: '/files/sample/ins.pdf', 'Linked to': '' })
     })
-    const noop = () => {}
-    const html = renderToStaticMarkup(
-      createElement(Wallet, {
-        trip: t,
-        cachedFiles: new Set(['/files/sample/pass.pdf']),
-        onConfirm: noop,
-        onDoc: noop,
-        onAddDoc: noop,
-        onBooked: noop,
-      }),
-    )
-    expect(html).toContain('0 of 6 booked, 1 file not saved, 1 link needs signal')
-    expect(html).not.toContain('all saved for no signal')
-    expect(html).toContain('Boarding pass')
-    expect(html).toContain('title="Offline"')
-    expect(html).toContain('Travel insurance')
-    expect(html).toContain('title="Not saved"')
-    expect(html).toContain('Hotel Kyoto confirmation')
-    expect(html).toContain('title="Needs signal"')
+    const html = render(t, true)
+    expect(html).toContain('booked, 1 file not saved, 1 link needs signal')
+    for (const text of ['Boarding pass', 'Travel insurance', 'Offline', 'Not saved', 'Needs signal']) expect(html).toContain(text)
   })
+})
 
-  it('agrees Wallet header text with document offline status', () => {
+describe('the line over what is booked', () => {
+  it('agrees with document offline status', () => {
     const cached = new Set(['/files/a.pdf', '/files/b.pdf'])
     expect(walletSubtitle(2, 4, [{ file: '/files/a.pdf', link: '' }], cached)).toBe('2 of 4 booked, all saved for no signal')
     expect(walletSubtitle(2, 4, [], cached)).toBe('2 of 4 booked, all saved for no signal')

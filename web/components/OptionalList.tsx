@@ -20,13 +20,13 @@ export function OptionalList({ items, onOpen, onPlanIn, compact = false }: {
   if (!items.length) return null
   return (
     <section aria-label="Optional" className={compact ? 'mt-2' : 'mt-3'}>
-      <h2 className="mb-1 flex items-center gap-1 px-1 text-[13px] font-bold text-muted">
+      <h2 className="font-hand flex items-center gap-1 px-1 text-muted">
         Optional <span className="font-semibold">{items.length}</span>
         <Info label="About optional plans">Maybe, if there's time or energy. They stay off the timeline, the reminders and the budget until you add one with +.</Info>
       </h2>
       <ul className="rounded-card border-2 border-dashed border-line">
         {items.map((i) => (
-          <li key={i.id} data-row={i.id} className="flex items-center border-b-2 border-dashed border-line last:border-b-0">
+          <li key={i.id} data-row={i.id} className="flex items-center border-b border-line last:border-b-0">
             <button data-open onClick={() => onOpen(i)} className="press flex min-h-12 min-w-0 flex-1 items-center gap-3 py-1.5 pl-3 text-left">
               <StateCircle state="optional" icon={PLAN_ICON[i.kind] ?? 'flag'} size="size-8" />
               <span className="min-w-0 flex-1">

@@ -1,6 +1,6 @@
 // Photo day strip on top, one page per day below. Swipe between days; the strip follows.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { canReorder, dateParts, dayItems, dayLabel, daysUntil, localDate, optionalItems, sheetItems, todayView } from '../../shared/time'
+import { canReorder, dateParts, dayItems, optionalItems, sheetItems, todayView } from '../../shared/time'
 import type { Day, Item, Trip as TripData } from '../../shared/trip'
 import { DoneFold, ItemRow, NightRow, TimelineKey, nightHash } from '../components/ItemRow'
 import { ItemSheet, type DocActions, type Edit, type PlaceActions } from '../components/ItemSheet'
@@ -8,15 +8,17 @@ import { Reorder } from '../components/Reorder'
 import { OptionalList } from '../components/OptionalList'
 import { NightThreads } from '../components/NightThreads'
 import { DayKit } from '../components/Wear'
-import { DayMap, hasDayMap } from '../components/DayMap'
+import { PlanHead } from '../components/PlanHead'
 import { Icon } from '../components/Icon'
+import { ui } from '../components/ui'
 import { DayBalanceBar, MixKey } from '../components/Balance'
-import { cardStyle, dayCard, onCardStyle, onDayCard, openDayMaps, setDayMapOpen, type CardStyle, type DayCard } from '../lib/prefs'
+import { cardStyle, dayCard, onCardStyle, onDayCard, type CardStyle, type DayCard } from '../lib/prefs'
 import { DayPhotos } from '../components/DayPhotos'
 import { dayCardPhoto, dayPlacePhotos } from '../../shared/dayPhoto'
 import { scaleDay } from '../../shared/scale'
 import { dayBalance } from '../../shared/balance'
 import { dayDrawing, dayDrawingStill } from '../lib/drawings'
+import { planDay, setPlanDay } from '../lib/planDay'
 
 /** Asked for less motion: every drawing stays still. */
 const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -29,42 +31,8 @@ const readyFonts = () => {
   for (const font of ['20px "Bebas Neue"', '600 20px "Fraunces Variable"']) void document.fonts?.load(font, 'Aāō').catch(() => {})
 }
 
-/** Typing shows two ways in: Add puts it on the timeline, Optional keeps it in the maybe list. */
-function AddItem({ day, onAdd }: { day: Day; onAdd: Add }) {
-  const [text, setText] = useState('')
-  const save = (optional: boolean) => {
-    if (text.trim()) onAdd(day, text.trim(), optional)
-    setText('')
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        save(false)
-      }}
-      data-edit
-      className="mt-2 flex gap-2"
-    >
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Add something to this day"
-        aria-label={`Add something to Day ${day.day}`}
-        className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-dashed border-muted bg-card/60 px-3.5 font-medium text-ink placeholder:text-muted"
-      />
-      {text.trim() && (
-        <>
-          <button type="button" onClick={() => save(true)} className="press min-h-11 rounded-2xl border-2 border-dashed border-muted px-3 font-bold text-muted">Optional</button>
-          <button className="press min-h-11 rounded-2xl bg-teal px-4 font-bold text-on-teal">Add</button>
-        </>
-      )}
-    </form>
-  )
-}
-
 /** One day fills a phone; wider panes show days side by side as columns (two from 600 px, three
  * from 960, four from 1380), sized from the pane itself so they always fit with no part column. */
-export type Add = (day: Day, plan: string, optional?: boolean) => void
 
 const pageWidth = (el: HTMLElement) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || el.clientWidth
 
@@ -140,7 +108,8 @@ const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active
   onOrder: (items: Item[]) => void
   onOpen: (id: string, day: number) => void
   onTick: (item: Item) => void
-  onAdd: Add
+  /** Opens the shared Add sheet on this day. */
+  onAdd: (day: number) => void
   onPlanIn: (item: Item) => void
   onWear: (day: number) => void
 }) {
@@ -151,34 +120,10 @@ const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active
   const scale = useMemo(() => (style === 'expanded' ? scaleDay(trip, left) : null), [style, trip, left])
   const balance = useMemo(() => dayBalance(trip, day), [trip, day])
   const optional = useMemo(() => optionalItems(trip, day.day), [trip, day.day])
-  const canMap = useMemo(() => hasDayMap(trip, day.day), [trip, day.day])
-  const [mapOpen, setMapOpen] = useState(() => openDayMaps().includes(day.id))
-  const toggleMap = (open: boolean) => {
-    setMapOpen(open)
-    setDayMapOpen(day.id, open)
-  }
   return (
-    <section data-here={active || undefined} className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-3 pb-28 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
+    <section data-here={active || undefined} className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-(--gutter) pb-24 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
       <DayHeader trip={trip} day={day} card={card} onPhotos={onPhotos} active={active} pulse={pulse} />
       <DayKit trip={trip} day={day} onOpen={onWear} />
-      <DayBalanceBar b={balance}>
-        {canMap && (
-          <button data-full onClick={() => toggleMap(!mapOpen)} aria-pressed={mapOpen} aria-expanded={mapOpen} aria-label={`Map of Day ${day.day}`} className="press -my-2 flex min-h-11 shrink-0 items-center">
-            <span className={`flex h-6 items-center rounded-full border-2 px-1.5 ${mapOpen ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}><Icon name="map" size={13} /></span>
-          </button>
-        )}
-      </DayBalanceBar>
-      {canMap && mapOpen && !VIEW && (
-        <DayMap
-          trip={trip}
-          day={day}
-          onPin={(pin) => {
-            const item = pin.items.find((i) => i.day === day.day) ?? pin.items[0]
-            if (item) onOpen(item.id, item.day ?? day.day)
-            else if (pin.stay) location.hash = nightHash(day)
-          }}
-        />
-      )}
       {items.length > 0 ? (
         <Reorder items={left} canMove={canReorder} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} />} />
       ) : (
@@ -188,26 +133,9 @@ const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active
         </>
       )}
       <OptionalList items={optional} onOpen={(i) => onOpen(i.id, day.day)} onPlanIn={onPlanIn} />
-      <AddItem day={day} onAdd={onAdd} />
+      <button data-edit onClick={() => onAdd(day.day)} className={`${ui.quiet} mt-1`}><Icon name="plus" size={16} />Add to this day</button>
+      <DayBalanceBar b={balance} />
     </section>
-  )
-})
-
-/** The trip's name, centred in a storybook face, with its dates and how long until it starts. */
-const TripTitle = memo(function TripTitle({ trip, now }: { trip: TripData; now: number }) {
-  const first = trip.days[0], last = trip.days[trip.days.length - 1]
-  const until = first ? daysUntil(first.date, localDate(now, trip.timeZone)) : 0
-  const today = todayView(trip, now).day
-  const short = (iso: string) => { const p = dateParts(iso); return `${p.date} ${p.month}` }
-  const span = first && last ? `${short(first.date)} to ${short(last.date)} ${last.date.slice(0, 4)}` : ''
-  const when = until > 0 ? `${until} ${until === 1 ? 'day' : 'days'} to go` : today && first && localDate(now, trip.timeZone) <= last.date ? `Day ${today.day} of ${last.day}` : ''
-  return (
-    <div className="shrink-0 px-3 pb-1 text-center @min-[600px]:px-5">
-      {/* On a phone the bar of buttons has the first row to itself; wide panes have room beside it. */}
-      <div className="h-11 @min-[1000px]:hidden" />
-      <h1 className="trip-title mx-auto max-w-[min(36rem,calc(100cqw-2*var(--bar-w,16rem)))] truncate text-[27px] leading-[44px] @max-[999px]:max-w-full @max-[999px]:leading-tight">{trip.name}</h1>
-      {(span || when) && <p className="text-[13px] font-semibold text-muted">{span}{span && when && ' · '}{when && <span className="text-ink">{when}</span>}</p>}
-    </div>
   )
 })
 
@@ -220,7 +148,8 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   now: number
   onTick: (item: Item) => void
   onEdit: Edit
-  onAdd: Add
+  /** Opens the shared Add sheet on this day. */
+  onAdd: (day: number) => void
   onPlanIn: (item: Item) => void
   onWear: (day: number) => void
   onSwap: (item: Item) => void
@@ -236,7 +165,6 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const [pulse, setPulse] = useState({ i: -1, n: 0 })
   const ring = (i: number) => setPulse((p) => ({ i, n: p.n + 1 }))
   const [style, setStyle] = useState<CardStyle>(cardStyle)
-  const [keyOpen, setKeyOpen] = useState(false)
   // Changed from the profile, which sits on top, so it switches straight away with no animation.
   useEffect(() => onCardStyle(setStyle), [])
   useEffect(readyFonts, [])
@@ -255,17 +183,14 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const dayActions = useMemo(() => ({
     onOpen: (id: string, d: number) => { if (!VIEW) setOpenRaw({ id, day: d }) },
     onTick: (item: Item) => latest.current.onTick(item),
-    onAdd: ((d, plan, optional) => latest.current.onAdd(d, plan, optional)) as Add,
+    onAdd: (d: number) => latest.current.onAdd(d),
     onOrder: (items: Item[]) => latest.current.onOrder(items),
     onPlanIn: (item: Item) => latest.current.onPlanIn(item),
     onWear: (d: number) => latest.current.onWear(d),
   }), [])
-  // The date bar's labels only change with the days.
-  const dateBar = useMemo(() => trip.days.map((d) => ({ d, parts: dateParts(d.date), label: `Day ${d.day}, ${dayLabel(d.date)}${d.title ? `: ${d.title}` : ''}` })), [trip.days])
   // The sheet follows the plan by ID, so it stays open if the plan moves on or off the timeline.
   const opened = open ? trip.items.find((i) => i.id === open.id) : undefined
   const pager = useRef<HTMLDivElement>(null)
-  const strip = useRef<HTMLDivElement>(null)
   // How many days fit side by side; one means a phone layout (E1), more means column headers (E2).
   const [cols, setCols] = useState(1)
   useLayoutEffect(() => {
@@ -285,18 +210,21 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
     if (!visible || !pager.current) return
     placed.current = false
     const el = pager.current
-    el.scrollLeft = pageWidth(el) * index
+    const at = trip.days.findIndex((d) => d.day === planDay())
+    const to = at < 0 ? index : at
+    if (to !== index) { indexNow.current = to; setIndex(to) }
+    el.scrollLeft = pageWidth(el) * to
     const frame = requestAnimationFrame(() => {
-      el.scrollLeft = pageWidth(el) * index
+      el.scrollLeft = pageWidth(el) * to
       placed.current = true
+      setPlanDay(trip.days[to]?.day ?? 0)
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible])
 
-  useEffect(() => {
-    strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [index, visible])
+  // The map opens on the day you were reading here, and the other way round.
+  useEffect(() => { if (visible && placed.current) setPlanDay(trip.days[index]?.day ?? 0) }, [index, visible]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (i: number) => {
     ring(i)
@@ -321,33 +249,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
 
   return (
     <main className="pt-safe @container flex h-full flex-col">
-      <TripTitle trip={trip} now={now} />
-      {/* A date bar indexes every day; the days in view are shaded, the first one ringed. The key to
-          the circles and colours sits behind the i at its end (Parth, 16 Dec 2026: not up top). */}
-      <div className="shrink-0 px-3 pb-2 @min-[600px]:px-5">
-        <div className="flex items-center">
-          <div ref={strip} className="pager flex min-w-0 gap-1 overflow-x-auto pt-1.5 pb-0.5">
-            {dateBar.map(({ d, parts, label }, i) => {
-              const inView = i >= index && i < index + cols
-              return (
-                <button
-                  key={d.id}
-                  onClick={() => go(i)}
-                  aria-current={i === index ? 'true' : undefined}
-                  aria-label={label}
-                  className={`press grid h-11 min-w-11 shrink-0 content-center justify-items-center rounded-card px-1 text-[12px] leading-tight font-bold ${inView ? 'bg-sun/25 text-ink' : 'bg-card text-muted'}`}
-                  style={{ boxShadow: i === index ? 'inset 0 0 0 var(--ring-w) var(--teal)' : undefined }}
-                >
-                  <span>{parts.weekday.slice(0, 2).toUpperCase()}</span>
-                  <span className="font-display text-[15px] leading-none font-semibold text-ink">{parts.date}</span>
-                </button>
-              )
-            })}
-          </div>
-          <button onClick={() => setKeyOpen(!keyOpen)} aria-expanded={keyOpen} aria-label="What the circles and colours mean" className="press ml-0.5 flex size-11 shrink-0 items-center justify-center text-muted"><Icon name="info" size={16} /></button>
-        </div>
-        {keyOpen && <div role="note" className="enter mt-1 flex flex-col gap-1.5 rounded-xl bg-card px-2 py-2 text-[13px]"><TimelineKey />{style === 'expanded' && <span className="px-1 font-semibold text-muted"><MixKey /></span>}</div>}
-      </div>
+      <PlanHead trip={trip} now={now} view="Plan" index={index} cols={cols} visible={visible} onDay={go} help={<><TimelineKey />{style === 'expanded' && <span className="px-1 font-semibold text-muted"><MixKey /></span>}</>} />
       <div className="relative flex min-h-0 flex-1">
       <div
         ref={pager}

@@ -21,8 +21,10 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   check(`${w}: the sample's optional stroll sits in the list, off the timeline`, await list.getByText('Riverside stroll').isVisible() && !(await day.getByRole('button', { name: /Mark done: Riverside stroll/ }).count()))
 
   const plan = `Bamboo grove ${w}`
-  await day.getByLabel('Add something to Day 2').fill(plan)
-  await day.getByRole('button', { name: 'Optional', exact: true }).click()
+  await day.getByRole('button', { name: 'Add to this day' }).click()
+  await page.getByLabel('What', { exact: true }).fill(plan)
+  await page.getByRole('dialog', { name: 'Add' }).getByRole('radio', { name: 'Optional', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Add', exact: true }).last().click()
   await page.waitForTimeout(700)
   check(`${w}: Optional adds it to the list`, (await row(plan))?.Status === 'Optional' && await list.getByText(plan).isVisible())
 
@@ -39,9 +41,6 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   await page.keyboard.press('Escape'); await page.waitForTimeout(400)
 
   const typed = `Night market ${w}`
-  // Expanded days are tall, so the + has stepped aside while scrolling; scrolling back up brings it back.
-  await day.evaluate((el) => el.scrollTo(0, 0))
-  await page.waitForTimeout(400)
   await page.getByRole('button', { name: 'Add something' }).click()
   await page.getByLabel('What', { exact: true }).fill(typed)
   await page.getByRole('dialog', { name: 'Add' }).getByRole('radio', { name: 'Optional', exact: true }).click()
