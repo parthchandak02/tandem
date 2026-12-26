@@ -63,7 +63,7 @@ function fetchTrips() {
       return res?.ok ? (res.json() as Promise<TripChoice[]>) : null
     })
     tripList = list
-    // Later calls, like switching trips in Profile, ask again.
+    // Later calls, like switching trips in the menu, ask again.
     void list.catch(() => null).then(() => setTimeout(() => { if (tripList === list) tripList = null }, 2000))
   }
   return tripList

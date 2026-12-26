@@ -54,7 +54,7 @@ export function allAlerts(trip: Trip, opts: AlertOptions): Alert[] {
   const out: Alert[] = []
 
   // Bookings: three days ahead, on the day, and from the day after until it's booked or the trip is
-  // over. It used to stop a week after the date, so a weeks-late stay left the bell (26 Nov 2026).
+  // over. It used to stop a week after the date, so a weeks-late stay left the list (26 Nov 2026).
   // A push still goes out once: sends are keyed and remembered.
   for (const [date, list] of group(trip.bookings.filter((b) => !b.booked), (b) => b.bookBy)) {
     const what = names(list.map((b) => b.what))

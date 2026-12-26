@@ -6,7 +6,7 @@ import { zonedInstant } from '../shared/time'
 import { TripHeader } from '../web/components/TripSheet'
 import { addRow, setCell, trip } from './helpers'
 
-const actions = { onOpen: () => {}, onTick: () => {}, onPlanIn: () => {}, onWallet: () => {}, onSpend: () => {}, onRate: () => {}, onWear: () => {}, onDoc: () => {} }
+const actions = { onOpen: () => {}, onTick: () => {}, onPlanIn: () => {}, onRate: () => {}, onWear: () => {}, onDoc: () => {} }
 const at = (minutes: number) => zonedInstant('2027-04-12', minutes, 'Asia/Tokyo')
 const booked = (code: string) => trip((raw) => {
   setCell(raw, 'Bookings', 'bk-0002', 'Booked', 'TRUE')
@@ -18,7 +18,7 @@ const withDoc = (linkedTo = 'bk-0002', edit?: Parameters<typeof trip>[0]) => tri
 })
 const render = (t: ReturnType<typeof trip>, minutes: number, overrides?: Partial<typeof actions>) => {
   const day = t.days.find((d) => d.day === 2)!
-  return renderToStaticMarkup(createElement(TripHeader, { trip: t, day, now: at(minutes), actions: { ...actions, ...overrides }, onDay: () => {} }))
+  return renderToStaticMarkup(createElement(TripHeader, { trip: t, day, now: at(minutes), actions: { ...actions, ...overrides } }))
 }
 
 describe('Trip header confirmation', () => {

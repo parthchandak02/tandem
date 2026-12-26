@@ -1,26 +1,11 @@
 // Everything to show at a counter: flights, stays and bookings, in the order they happen.
 
-import { nights } from './budget'
+import { BOOKING_GROUPS, bookingGroup, type BookingGroup } from './booking'
+import { stayChoices, type StayChoice } from './decide'
 import { docOfflineStatus } from './documents'
 import { clock, dayLabel } from './time'
-import type { Trip, TripDocument } from './trip'
+import type { Booking, Flight, Stay, Trip, TripDocument } from './trip'
 import type { CellEdit } from './decide'
-
-export interface Pass {
-  id: string
-  kind: 'Flight' | 'Stay' | 'Booking'
-  title: string
-  detail: string
-  /** ISO date when known, for ordering. */
-  when: string
-  whenLabel: string
-  booked: boolean
-  confirmation: string
-  bookingId: string
-  link: string
-  /** Where the confirmation is stored, when there is no booking row. */
-  flightId: string
-}
 
 /** A flight time is local to its airport, so it can carry the airport code to say so. */
 export const flightTime = (at: string, airport?: string) => {
@@ -29,45 +14,55 @@ export const flightTime = (at: string, airport?: string) => {
   return [dayLabel(date), time && `${clock(time.slice(0, 5))}${airport ? ` ${airport.trim().toUpperCase()} time` : ''}`].filter(Boolean).join(', ')
 }
 
-export function passes(trip: Trip): Pass[] {
-  const booking = (id: string) => trip.bookings.find((b) => b.id === id)
-  const used = new Set<string>()
-  const out: Pass[] = []
-  for (const f of trip.flights) {
-    const b = booking(f.bookingId)
-    if (b) used.add(b.id)
-    out.push({
-      id: f.id, kind: 'Flight', title: `${f.flightNumber} ${f.from} to ${f.to}`.trim(),
-      detail: [f.airline, f.seat && `Seat ${f.seat}`].filter(Boolean).join(', '),
-      when: f.depart.slice(0, 10), whenLabel: flightTime(f.depart, f.from), booked: !!b?.booked || !!f.confirmation,
-      confirmation: f.confirmation || b?.confirmation || '', bookingId: f.bookingId, link: b?.link ?? '', flightId: f.id,
-    })
-  }
-  for (const s of trip.stays.filter((x) => x.pick === 'Pick')) {
-    const b = booking(s.bookingId)
-    if (b) used.add(b.id)
-    const n = nights(s)
-    const nightsLabel = n > 0 ? `${n} night${n === 1 ? '' : 's'}` : ''
-    out.push({
-      id: s.id, kind: 'Stay', title: s.place, detail: s.address || s.base,
-      when: s.checkIn, whenLabel: [s.checkIn ? dayLabel(s.checkIn) : '', nightsLabel].filter(Boolean).join(', '), booked: !!b?.booked,
-      confirmation: b?.confirmation ?? '', bookingId: s.bookingId, link: s.link || (b?.link ?? ''), flightId: '',
-    })
-  }
-  const dated = (ids: string[]) => trip.items.filter((i) => ids.includes(i.id)).map((i) => i.date).sort()[0] ?? ''
-  for (const b of trip.bookings.filter((x) => !used.has(x.id))) {
-    const when = dated(b.itemIds) || trip.items.find((i) => i.bookingId === b.id)?.date || ''
-    out.push({
-      id: b.id, kind: 'Booking', title: b.what, detail: b.forWhen, when, whenLabel: when ? dayLabel(when) : b.forWhen,
-      booked: b.booked, confirmation: b.confirmation, bookingId: b.id, link: b.link, flightId: '',
-    })
-  }
-  return out.sort((a, b) => Number(b.booked) - Number(a.booked) || (a.when || '9999').localeCompare(b.when || '9999'))
+/** One thing to book or already booked. Everything that counts bookings counts these, so the same
+ * number shows wherever it appears. A flight ticket with several legs is one row, and so is a town. */
+export interface BookingRow {
+  id: string
+  group: BookingGroup
+  booked: boolean
+  /** ISO date it happens, when known. */
+  when: string
+  booking?: Booking
+  /** A town still choosing between stays, or the one stay it settled on. */
+  town?: StayChoice
+  stay?: Stay
+  flights: Flight[]
+  /** Every row ID this stands for, so search and links find it. */
+  ids: string[]
 }
 
-/** The cells a confirmation code from the Wallet changes: a booking becomes booked by `who`
+export function bookingRows(trip: Trip): BookingRow[] {
+  const byId = (id: string) => trip.bookings.find((b) => b.id === id)
+  const used = new Set<string>()
+  const out: BookingRow[] = []
+  const stayRow = (stay: Stay | undefined, town: StayChoice | undefined, id: string, options: Stay[]) => {
+    const booking = stay && byId(stay.bookingId)
+    if (booking) used.add(booking.id)
+    out.push({ id, group: 'Stays', booked: !!booking?.booked, when: (stay ?? options[0])?.checkIn ?? '', booking, town, stay, flights: [], ids: options.flatMap((s) => [s.id, s.bookingId]).filter(Boolean) })
+  }
+  for (const town of stayChoices(trip)) {
+    // A town you sleep in twice has two picks, and a backup can be booked too; each is its own row.
+    const own = town.options.filter((s) => s.id !== town.plan?.id && (s.pick === 'Pick' || byId(s.bookingId)?.booked))
+    stayRow(town.plan ?? undefined, town, `town:${town.base}`, town.options.filter((s) => !own.includes(s)))
+    for (const s of own) stayRow(s, undefined, s.id, [s])
+  }
+  // What's left on an unpicked stay is only an option in its town.
+  for (const s of trip.stays) used.add(s.bookingId)
+  const dated = (b: Booking) => trip.items.filter((i) => b.itemIds.includes(i.id) || i.bookingId === b.id).map((i) => i.date).sort()[0] ?? ''
+  for (const b of trip.bookings.filter((x) => !used.has(x.id))) {
+    const flights = trip.flights.filter((f) => f.bookingId === b.id)
+    out.push({ id: b.id, group: bookingGroup(trip, b), // Codes on every leg mean the ticket is bought, even if nobody ticked it off.
+      booked: b.booked || (flights.length > 0 && flights.every((f) => f.confirmation)), when: flights[0]?.depart.slice(0, 10) || dated(b), booking: b, flights, ids: [b.id, ...flights.map((f) => f.id)] })
+  }
+  for (const f of trip.flights.filter((x) => !byId(x.bookingId))) {
+    out.push({ id: f.id, group: 'Flights', booked: !!f.confirmation, when: f.depart.slice(0, 10), flights: [f], ids: [f.id] })
+  }
+  return out.sort((a, b) => BOOKING_GROUPS.indexOf(a.group) - BOOKING_GROUPS.indexOf(b.group) || (a.when || '9999').localeCompare(b.when || '9999'))
+}
+
+/** The cells a confirmation code changes: a booking becomes booked by `who`
  * and its claim clears; a flight with no booking row just keeps the code. */
-export function confirmEdits(pass: Pick<Pass, 'bookingId' | 'flightId'>, code: string, who: string): CellEdit[] {
+export function confirmEdits(pass: { bookingId: string; flightId: string }, code: string, who: string): CellEdit[] {
   if (pass.bookingId) {
     const cell = (column: string, value: string): CellEdit => ({ tab: 'Bookings', rowId: pass.bookingId, column, value })
     return [cell('Confirmation', code), cell('Booked', 'TRUE'), cell('Booked by', who), cell('Started by', ''), cell('Started at', '')]
@@ -75,7 +70,7 @@ export function confirmEdits(pass: Pick<Pass, 'bookingId' | 'flightId'>, code: s
   return pass.flightId ? [{ tab: 'Flights', rowId: pass.flightId, column: 'Confirmation', value: code }] : []
 }
 
-/** Wallet header line: booked passes and whether every document works with no signal. */
+/** The line over what's booked: how much is booked and whether every document works with no signal. */
 export function walletSubtitle(
   booked: number,
   total: number,

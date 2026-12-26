@@ -9,9 +9,10 @@ import { VIEW } from '../lib/view'
 import { Sheet } from './Sheet'
 import { Info } from './Info'
 import { Choice } from './Choice'
+import { ui } from './ui'
 
-const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
-const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const field = ui.field
+const small = ui.secondary
 const DOC_STATUS_META = {
   cached: { icon: 'check', label: 'Offline', style: 'bg-ok/15 text-ok' },
   uncached: { icon: 'offline', label: 'Not saved', style: 'bg-hot/12 text-hot' },
@@ -39,10 +40,10 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
       <p className="mb-3 text-sm font-semibold text-muted">{[doc.kind, doc.forWho ? `${doc.forWho}'s` : 'For both', doc.fileName].filter(Boolean).join(', ')}</p>
       {doc.notes && <p className="mb-3 leading-snug">{doc.notes}</p>}
       {doc.file && isImage(doc.file) && <img src={doc.file} alt={doc.title} className="w-full rounded-card" />}
-      {doc.file && isPdf(doc.file) && <iframe title={doc.title} src={doc.file} className="h-[60dvh] w-full rounded-card border-2 border-line bg-white" />}
+      {doc.file && isPdf(doc.file) && <iframe title={doc.title} src={doc.file} className="h-[60dvh] w-full rounded-card border border-line bg-white" />}
       {preview && (
         <>
-          <iframe title={doc.title} src={preview} allow="autoplay" className="h-[60dvh] w-full rounded-card border-2 border-line bg-white" />
+          <iframe title={doc.title} src={preview} allow="autoplay" className="h-[60dvh] w-full rounded-card border border-line bg-white" />
           <p className="mt-1 flex items-center gap-1 text-[13px] text-muted">Google Drive<Info label="About Drive files">Shows when you have signal and are signed in to an account it's shared with. For no signal, upload a copy.</Info></p>
         </>
       )}
@@ -51,11 +52,11 @@ export function DocViewer({ doc, onClose, onDelete }: { doc: TripDocument; onClo
   )
 }
 
-/** The documents on a card, as small tappable links. Pass cachedFiles in Wallet to show icon-only offline status. */
+/** The documents on a card, as small tappable links. Pass cachedFiles to say which work with no signal. */
 export function DocLinks({ docs, onOpen, cachedFiles, surface = 'paper' }: { docs: TripDocument[]; onOpen: (d: TripDocument) => void; cachedFiles?: ReadonlySet<string> | null; surface?: 'paper' | 'card' }) {
   if (!docs.length || VIEW) return null
   const showStatus = cachedFiles !== undefined
-  const pillBg = surface === 'card' ? 'border-2 border-line bg-card' : 'bg-paper'
+  const pillBg = surface === 'card' ? 'border border-line bg-card' : 'bg-paper'
   return (
     <div className="flex flex-wrap gap-1.5">
       {docs.map((d) => {
@@ -154,43 +155,39 @@ export function AddDoc({ trip, linkTo = '', onSave, onClose }: { trip: Trip; lin
         </label>
         {error && <p role="alert" className="text-sm font-semibold text-hot">{error}</p>}
         <p className="text-[13px] text-muted">Don't add passports, licences or cards.</p>
-        <button disabled={uploading} className="press min-h-12 rounded-2xl bg-hot font-bold text-white disabled:opacity-60">Save document</button>
+        <button disabled={uploading} className="press min-h-12 rounded-xl bg-teal font-bold text-on-teal disabled:opacity-60">Save document</button>
       </form>
     </Sheet>
   )
 }
 
-/** Every document, grouped by kind. */
-export function DocList({ trip, onOpen, onAdd }: { trip: Trip; onOpen: (d: TripDocument) => void; onAdd: () => void }) {
-  const kinds = [...new Set(trip.documents.map((d) => d.kind || 'Other'))]
+/** Every document, each on a slim row that says what it belongs to. */
+export function DocList({ trip, cachedFiles, onOpen, onAdd }: { trip: Trip; cachedFiles?: ReadonlySet<string> | null; onOpen: (d: TripDocument) => void; onAdd: () => void }) {
   const owner = (d: TripDocument) => d.linkedTo.map((id) => trip.bookings.find((b) => b.id === id)?.what ?? trip.checklist.find((c) => c.id === id)?.task ?? trip.items.find((i) => i.id === id)?.plan).filter(Boolean).join(', ')
+  if (VIEW) return null
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
-      <button data-edit onClick={onAdd} className="press flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-teal lg:col-span-2"><Icon name="plus" size={18} />Add a document</button>
-      {!trip.documents.length && (
-        <div className="rounded-card bg-card px-4 py-3 lg:col-span-2">
-          <p className="text-lg font-extrabold">Confirmations, tickets, insurance</p>
-          <p className="mt-1 leading-snug text-muted">Linked to a booking, a document shows on it and in the Wallet.</p>
-        </div>
-      )}
-      {kinds.map((k) => (
-        <section key={k} aria-label={k}>
-          <h2 className="font-hand mb-1 px-1 text-teal">{k}</h2>
-          <ul className="shadow-card rounded-card bg-card">
-            {trip.documents.filter((d) => (d.kind || 'Other') === k).map((d) => (
-              <li key={d.id} className="border-b-2 border-dashed border-line last:border-b-0">
-                <button onClick={() => onOpen(d)} className="press flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left">
-                  <span className="text-teal"><Icon name="doc" size={22} /></span>
+    <section aria-label="Documents" className="grid gap-1.5">
+      <h2 className={`${ui.label} flex items-center justify-between`}>Documents<button data-edit onClick={onAdd} aria-label="Add a document" className={ui.quiet}><Icon name="plus" size={16} />Add</button></h2>
+      {trip.documents.length ? (
+        <ul className={ui.card}>
+          {trip.documents.map((d) => {
+            const status = docOfflineStatus(d, cachedFiles ?? null)
+            const meta = status === 'cached' || status === 'uncached' || status === 'link-only' ? DOC_STATUS_META[status] : null
+            return (
+              <li key={d.id} data-row={d.id} className={ui.row}>
+                <button onClick={() => onOpen(d)} className="press flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left">
+                  <span className="text-muted"><Icon name="doc" size={20} /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block leading-snug font-bold">{d.title}</span>
-                    <span className="block truncate text-[13px] font-semibold text-muted">{[d.forWho && `${d.forWho}'s`, owner(d), d.file ? 'Saved for no signal' : previewUrl(d.link) ? 'Google Drive' : ''].filter(Boolean).join(', ')}</span>
+                    <span className="block text-[15px] leading-snug font-semibold">{d.title}</span>
+                    <span className="block truncate text-[13px] font-medium text-muted">{[d.kind, d.forWho && `${d.forWho}'s`, owner(d)].filter(Boolean).join(', ')}</span>
                   </span>
+                  {meta && <span className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-semibold ${meta.style}`}><Icon name={meta.icon} size={13} />{meta.label}</span>}
                 </button>
               </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+            )
+          })}
+        </ul>
+      ) : <p className={`${ui.card} px-4 py-3 text-sm leading-snug text-muted`}>Insurance, visas and anything else worth having at a counter. Add a Google Drive link or upload a PDF.</p>}
+    </section>
   )
 }

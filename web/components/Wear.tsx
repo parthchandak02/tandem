@@ -1,6 +1,6 @@
 // What to wear: a slim card at the top of each day with its weather and clothes, and a sheet with
 // each traveller's clothes for that day: suggestions from its plans and weather, and their own picks.
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { DEFAULT_WEAR, type Person } from '../../shared/people'
 import type { Day, Trip } from '../../shared/trip'
 import { tempsIn, type TripWeather } from '../../shared/weather'
@@ -9,6 +9,7 @@ import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 import { VIEW } from '../lib/view'
 import { ClothesIcon, Icon } from './Icon'
+import { Sheet } from './Sheet'
 import { WeatherPanel, WeatherRows } from './Weather'
 
 export type SetOutfit = (day: number, who: string, pieces: string[]) => void
@@ -26,7 +27,7 @@ export function useDayWear(trip: Trip, day: Day) {
   return dayWear(trip, day, people, weather)
 }
 
-/** Every day at once, for the Wear tab and its packing list. */
+/** Every day at once, for Clothes and the packing list. */
 export function useTripWear(trip: Trip) {
   const { weather } = useTripWeather()
   const [people] = usePeople()
@@ -92,7 +93,7 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
       {ideas && <ul className="grid gap-1">
         {s.pieces.filter((p) => !picks.includes(p.piece)).map((p) => (
           <li key={p.piece} className="flex items-center gap-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-paper text-teal">{icon(p.piece)}</span>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-muted">{icon(p.piece)}</span>
             <span className="min-w-0 flex-1"><span className="block text-[15px] leading-snug font-semibold">{p.piece}</span><span className="block truncate text-[12px] text-muted">{p.why}</span></span>
             {!VIEW && <button data-edit onClick={() => addPiece(p.piece)} aria-label={`Add ${p.piece} to ${who}'s picks`} className="press flex size-11 shrink-0 items-center justify-center text-teal"><span className="flex size-7 items-center justify-center rounded-full border-2 border-teal"><Icon name="plus" size={14} /></span></button>}
           </li>
@@ -102,7 +103,7 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
       {adding ? (
         <form data-edit onSubmit={(e) => { e.preventDefault(); addPiece(text); setText(''); setAdding(false) }} className="flex gap-2">
           <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAdding(false))} placeholder="Like navy linen shirt" aria-label={`Add a piece for ${who}`} autoComplete="off" className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 text-sm font-medium text-ink" />
-          <button disabled={!text.trim()} className="press min-h-10 rounded-xl bg-hot px-3 text-sm font-bold text-white disabled:opacity-40">Add</button>
+          <button disabled={!text.trim()} className="press min-h-10 rounded-xl bg-teal px-3 text-sm font-bold text-on-teal disabled:opacity-40">Add</button>
         </form>
       ) : (
         <button data-edit onClick={() => setAdding(true)} className="press flex min-h-10 items-center gap-1.5 self-start text-sm font-bold text-quiet"><Icon name="plus" size={15} />Add your own</button>
@@ -114,27 +115,15 @@ function PersonWear({ trip, day, who, s, onSet }: { trip: Trip; day: Day; who: s
 /** The day's clothes for everyone on the trip. */
 export function WearSheet({ trip, day, onSet, onClose }: { trip: Trip; day: Day; onSet: SetOutfit; onClose: () => void }) {
   const wear = useDayWear(trip, day)
-  // Focus the sheet itself once when it opens, so no box starts highlighted.
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => box.current?.focus({ preventScroll: true }), [])
   const { weather, unit } = useTripWeather()
   const why = [...new Set(trip.outfits.filter((o) => o.day === day.day && o.pieces.length && o.notes).map((o) => o.notes))]
   return (
-    <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:justify-center" onClick={onClose}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`What to wear on Day ${day.day}`} onClick={(e) => e.stopPropagation()} className="sheet outline-none pb-safe scroller mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-sheet bg-card px-4 pt-3 pb-4 md:max-w-2xl md:rounded-sheet md:px-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-muted">Day {day.day} · {day.title}</p>
-            <h2 className="flex items-center gap-2 text-xl font-extrabold"><Icon name="shirt" size={20} />What to wear</h2>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 shrink-0 items-center justify-center"><Icon name="close" size={20} /></button>
-        </div>
-        {weather && <div className="mt-3 rounded-card bg-paper px-3 py-2.5 empty:hidden"><WeatherPanel readings={weather.days[day.date] ?? []} unit={unit} typicalYears={weather.typicalYears} /></div>}
+    <Sheet title="What to wear" label={`What to wear on Day ${day.day}`} sub={`Day ${day.day} · ${day.title}`} onClose={onClose}>
+        {weather && <div className="rounded-card bg-card px-3 py-2.5 empty:hidden"><WeatherPanel readings={weather.days[day.date] ?? []} unit={unit} typicalYears={weather.typicalYears} /></div>}
         {why.map((w) => <p key={w} className="mt-3 text-[15px] leading-snug font-medium">{tempsIn(w, unit)}</p>)}
         <div className="mt-4 grid gap-5 md:grid-cols-2">
           {wear.map(({ who, s }) => <PersonWear key={who} trip={trip} day={day} who={who} s={s} onSet={onSet} />)}
         </div>
-      </div>
-    </div>
+    </Sheet>
   )
 }

@@ -22,9 +22,9 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
   await page.waitForTimeout(800)
   await page.locator(`section[aria-label="Day ${target.day}"] li`).filter({ hasText: 'Night' }).last().locator('button, a').first().click()
   await page.waitForTimeout(1500)
-  check(await page.evaluate(() => location.hash) === `#Lists/Stays/${target.stay}`, `${width}px: the night opens Stays at its own stay (${target.stay})`)
+  check(await page.evaluate(() => location.hash) === `#Bookings/ToBook/${target.stay}`, `${width}px: the night opens Bookings at its own stay (${target.stay})`)
   const g = await page.evaluate((id) => {
-    const el = document.querySelector(`[data-stay-ids~="${id}"]`)
+    const el = document.querySelector(`[data-row="${id}"]`)
     const r = el?.getBoundingClientRect()
     return el ? { lit: el.classList.contains('found'), onScreen: r.top >= 0 && r.top < innerHeight * 0.6 } : null
   }, target.stay)

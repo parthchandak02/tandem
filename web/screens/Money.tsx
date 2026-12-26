@@ -10,6 +10,7 @@ import { fmt, money } from '../../shared/money'
 import { byDay, byGroup, costLines, summarise, type Bucket, type CostLine } from '../../shared/spend'
 import { localDate } from '../../shared/time'
 import { Choice } from '../components/Choice'
+import { Page, ui } from '../components/ui'
 import { browserStorage } from '../lib/storage'
 
 export type NewExpense = Record<string, string>
@@ -64,16 +65,15 @@ function Line({ line, sub, usd, onOpen }: { line: CostLine; sub: string; usd: (n
   )
 }
 
-function Row({ bucket, people, usd, view, onOpen }: { bucket: Bucket; people: number; usd: (n: number) => string; view: string; onOpen: OpenRef }) {
-  // Items show from the start: the point of this page is seeing what each dollar is for.
-  const [open, setOpen] = useState(true)
+function Row({ bucket, usd, view, onOpen }: { bucket: Bucket; usd: (n: number) => string; view: string; onOpen: OpenRef }) {
+  const [open, setOpen] = useState(false)
   const sub = (l: CostLine) => view === 'group' ? (l.day === null ? 'Before the trip' : `Day ${l.day}`) : l.group
   return (
-    <li className="border-b-2 border-dashed border-line last:border-b-0">
+    <li className="border-b border-line last:border-b-0">
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${bucket.label}, ${usd(bucket.total)}. ${open ? 'Hide' : 'Show'} items`} className="press grid w-full grid-cols-[minmax(0,1fr)] gap-1.5 px-3.5 py-2.5 text-left">
         <span className="flex items-baseline justify-between gap-3">
           <span className="flex min-w-0 items-center gap-1.5"><span className={`shrink-0 text-muted transition-transform ${open ? '' : '-rotate-90'}`}><Icon name="chevron" size={18} /></span><span className="min-w-0"><span className="block font-semibold">{bucket.label}</span>{bucket.hint && <span className="block truncate text-[13px] font-medium text-muted">{bucket.hint}</span>}</span></span>
-          <span className="shrink-0 text-right"><span className="block font-bold tabular-nums">{usd(bucket.total)}</span>{people > 1 && <span className="block text-[12px] font-medium text-muted tabular-nums">{usd(Math.round(bucket.total / people))} each</span>}</span>
+          <span className="shrink-0 text-right"><span className="block font-bold tabular-nums">{usd(bucket.total)}</span></span>
         </span>
         <Split parts={bucket} total={bucket.total} height="h-2" />
       </button>
@@ -100,12 +100,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
   const [showUnpriced, setShowUnpriced] = useState(false)
   const buckets = view === 'day' ? byDay(trip, lines) : byGroup(lines)
   return (
-    <main className="pt-safe scroller h-full">
-      <div className="grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-3.5 px-(--gutter) pb-36 md:pb-8">
-        <header className="pt-3">
-          <h1 className="text-[30px] leading-tight font-extrabold tracking-tight">Money</h1>
-        </header>
-
+    <Page title="Money">
         <section aria-label="The plan" className="shadow-card grid gap-2.5 rounded-card bg-card px-4 py-3">
           <p className="flex items-baseline justify-between gap-3">
             <span><span className="font-display block text-[30px] leading-none font-extrabold tracking-tight">{usd(total.total)}</span><span className="text-sm font-semibold text-muted">{money(trip, total.total, trip.homeCurrency).sub} for the plan</span></span>
@@ -114,7 +109,7 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
           <Split parts={total} total={total.total} />
           <Key parts={total} usd={usd} />
           {(optional > 0 || unpriced.length > 0 || total.booked > 0 || out.total.home > 0) && (
-            <div className="grid gap-1.5 border-t-2 border-dashed border-line pt-2.5 text-sm font-semibold">
+            <div className="grid gap-1.5 border-t border-line pt-2.5 text-sm font-semibold">
               {unpriced.length > 0 && (
                 <>
                   <button onClick={() => setShowUnpriced(!showUnpriced)} aria-expanded={showUnpriced} className="press flex items-center gap-2 text-left text-hot"><Icon name="info" size={16} />{unpriced.length === 1 ? '1 thing has no price yet' : `${unpriced.length} things have no price yet`}, so the plan costs more than this</button>
@@ -130,28 +125,28 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
           )}
         </section>
 
+        <button data-edit onClick={onLog} className={`${ui.primary} md:justify-self-start`}><Icon name="plus" size={18} />Log spending</button>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-hand px-1 text-teal">Where it goes</h2>
+          <h2 className={ui.label}>Where it goes</h2>
           <div className="w-56"><Choice label="Show by" hideLabel value={view} onChange={(v) => { setView(v); browserStorage()?.setItem(VIEW_KEY, v) }} options={[{ value: 'group', label: 'By group' }, { value: 'day', label: 'By day' }]} /></div>
         </div>
         <ul aria-label="Where it goes" className="shadow-card -mt-2 rounded-card bg-card">
-          {buckets.map((b) => <Row key={`${view}-${b.key}`} bucket={b} people={people} usd={usd} view={view} onOpen={onOpen} />)}
+          {buckets.map((b) => <Row key={`${view}-${b.key}`} bucket={b} usd={usd} view={view} onOpen={onOpen} />)}
         </ul>
-
-        <button onClick={onLog} className="press min-h-11 w-full rounded-xl bg-hot font-bold text-white md:max-w-xs">Log spending</button>
 
         {expenses.length > 0 && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3.5 lg:grid-cols-2">
             <section aria-label="Even up" className="shadow-card rounded-card bg-card px-4 py-3">
-              <h2 className="font-hand flex items-center justify-between text-teal">Even up<Info label="How evening up works">Shared costs are split equally between you. Spending logged by each person counts toward what they paid.</Info></h2>
+              <h2 className="font-hand flex items-center justify-between text-muted">Even up<Info label="How evening up works">Shared costs are split equally between you. Spending logged by each person counts toward what they paid.</Info></h2>
               <p className="mt-1 text-lg font-extrabold">{even.owes ? <>{even.owes.from} owes {even.owes.to} <Amount trip={trip} amount={even.owes.local} /></> : 'You are even'}</p>
               <p className="mt-1 text-sm font-semibold text-muted">{even.paid.map((p) => `${p.name} paid ${money(trip, p.local).main}`).join(', ')}</p>
             </section>
             <section aria-label="Spending">
-              <h2 className="font-hand mb-1 px-1 text-teal">Spending</h2>
+              <h2 className="font-hand mb-1 px-1 text-muted">Spending</h2>
               <ul className="shadow-card rounded-card bg-card">
                 {expenses.map((e) => (
-                  <li key={e.id} data-row={e.id} className="flex items-center justify-between gap-3 border-b-2 border-dashed border-line px-3.5 py-1.5 last:border-b-0">
+                  <li key={e.id} data-row={e.id} className="flex items-center justify-between gap-3 border-b border-line px-3.5 py-1.5 last:border-b-0">
                     <div className="min-w-0"><p className="truncate font-semibold">{e.description}</p><p className="text-[13px] font-semibold text-muted">{e.date ? dayLabel(e.date) : ''}, {e.category}{e.paidBy ? `, ${e.paidBy}` : ''}</p></div>
                     <Amount trip={trip} amount={e.amount ?? 0} currency={e.currency} className="ml-auto shrink-0 text-right font-bold" />
                     <button onClick={() => onDelete(e)} aria-label={`Delete ${e.description}`} className="press -mr-2 flex size-11 shrink-0 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
@@ -161,7 +156,6 @@ export function Money({ trip, now, onLog, onDelete, onOpen }: { trip: Trip; now:
             </section>
           </div>
         )}
-      </div>
-    </main>
+    </Page>
   )
 }

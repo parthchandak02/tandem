@@ -1,5 +1,5 @@
-// A code typed in the Wallet books the booking as you, clears the claim, and Undo puts it back;
-// a booked stay in Lists shows its attached files.
+// A code typed in Bookings books the booking as you, clears the claim, and Undo puts it back;
+// a stay in Bookings shows its attached files.
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -8,13 +8,13 @@ import { overlay } from '../shared/changes'
 import type { CellEdit } from '../shared/decide'
 import { parseTrip } from '../shared/trip'
 import { confirmEdits } from '../shared/wallet'
-import { StayCard, type ListActions } from '../web/screens/Lists'
+import { StayCard, type BookingActions } from '../web/screens/Bookings'
 import { addRow, doc, setCell, trip } from './helpers'
 
 const apply = (d: ReturnType<typeof doc>, edits: CellEdit[]) =>
   overlay(d, edits.map((e, i) => ({ op: 'set' as const, id: `c-${i}`, tripId: d.tripId, tab: e.tab, rowId: e.rowId, column: e.column, newValue: e.value, oldValue: d.tabs[e.tab].find((r) => r.ID === e.rowId)?.[e.column] ?? '', at: '2027-03-01T10:00:00Z' })))
 
-describe('confirming from the Wallet', () => {
+describe('confirming a code', () => {
   it('books it as you and clears who started it', () => {
     expect(confirmEdits({ bookingId: 'bk-0001', flightId: '' }, 'ABC123', 'Alex')).toEqual([
       { tab: 'Bookings', rowId: 'bk-0001', column: 'Confirmation', value: 'ABC123' },
@@ -45,13 +45,13 @@ describe('confirming from the Wallet', () => {
   })
 })
 
-describe('a stay card in Lists', () => {
+describe('a stay card in Bookings', () => {
   const noop = () => {}
-  const actions = new Proxy({}, { get: () => noop }) as ListActions
+  const actions = new Proxy({}, { get: () => noop }) as BookingActions
   const render = (edit?: Parameters<typeof trip>[0]) => {
     const t = trip(edit)
     const stay = t.stays.find((s) => s.id === 'st-0001')!
-    return renderToStaticMarkup(createElement(StayCard, { trip: t, stay, who: 'Alex', lines: {}, canChoose: false, actions, isPlan: true }))
+    return renderToStaticMarkup(createElement(StayCard, { trip: t, stay, who: 'Alex', lines: {}, actions, isPlan: true }))
   }
 
   it('shows the stay booking\'s files as pills', () => {

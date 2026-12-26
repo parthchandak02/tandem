@@ -56,37 +56,12 @@ export function Node({ trip, item, onTick }: { trip: Trip; item: Item; onTick: (
   )
 }
 
-/** Kept for lists that aren't timelines, like bookings and the checklist. */
-export function Tick({ done, label, onTick }: { done: boolean; label: string; onTick: () => void }) {
-  if (VIEW) return <span className="relative flex w-12 shrink-0 items-center justify-center"><span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${done ? 'border-done bg-done text-on-done' : 'border-line'}`}>{done && <Icon name="check" size={14} />}</span></span>
-  return (
-    <button onClick={onTick} aria-label={done ? `Mark not done: ${label}` : `Mark done: ${label}`} aria-pressed={done} className="press relative flex w-12 shrink-0 items-center justify-center">
-      <span className="flex size-[26px] items-center justify-center rounded-full border-[2.5px] border-quiet text-quiet">{!done && <span className="opacity-30"><Icon name="check" size={14} /></span>}</span>
-      {done && (
-        <span className="stamp absolute top-1/2 left-0.5 -mt-2.5 rounded-md border-[2.5px] border-hot bg-card px-1 text-[11px] leading-4 font-extrabold text-hot">
-          DONE
-        </span>
-      )}
-    </button>
-  )
-}
-
-/** Packing list only: packed / not packed, no DONE stamp (that mark is for checklist and bookings). */
-export function PackTick({ packed, label, onTick }: { packed: boolean; label: string; onTick: () => void }) {
-  if (VIEW) {
-    return (
-      <span className="relative flex w-12 shrink-0 items-center justify-center">
-        <span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${packed ? 'border-teal bg-teal text-on-teal' : 'border-line'}`}>{packed && <Icon name="check" size={14} />}</span>
-      </span>
-    )
-  }
-  return (
-    <button onClick={onTick} aria-label={packed ? `Mark not packed: ${label}` : `Mark packed: ${label}`} aria-pressed={packed} className="press relative flex w-12 shrink-0 items-center justify-center">
-      <span className={`flex size-[26px] items-center justify-center rounded-full border-[2.5px] ${packed ? 'border-teal bg-teal text-on-teal' : 'border-quiet text-quiet'}`}>
-        {packed ? <Icon name="check" size={14} /> : <span className="opacity-30"><Icon name="check" size={14} /></span>}
-      </span>
-    </button>
-  )
+/** The done mark for lists that aren't timelines, like the checklist and the packing list: the same
+ * blue tick a done plan gets. A faint tick shows it can be tapped. */
+export function Tick({ done, label, onTick, words = ['Mark done', 'Mark not done'] }: { done: boolean; label: string; onTick: () => void; words?: [string, string] }) {
+  const mark = <span className={`flex size-[26px] items-center justify-center rounded-full border-2 ${done ? 'border-done bg-done text-on-done' : 'border-quiet text-quiet'}`}>{(done || !VIEW) && <span className={done ? '' : 'opacity-30'}><Icon name="check" size={14} /></span>}</span>
+  if (VIEW) return <span className="flex w-12 shrink-0 items-center justify-center">{mark}</span>
+  return <button onClick={onTick} aria-label={`${words[done ? 1 : 0]}: ${label}`} aria-pressed={done} className="press flex w-12 shrink-0 items-center justify-center">{mark}</button>
 }
 
 function When({ item, zone }: { item: Item; zone?: string }) {
@@ -172,7 +147,7 @@ export function TimelineKey() {
 
 /** Where you sleep, as the last stop of the day. Its ring shows whether the stay is booked. */
 /** Where a night's row leads: Stays, at that night's own options (Parth, 26 Nov 2026), not the top. */
-export const nightHash = (day: Day) => (day.nightAt && day.nightAt !== 'Transit' ? `Lists/Stays/${day.nightAt}` : 'Lists/Stays')
+export const nightHash = (day: Day) => (day.nightAt && day.nightAt !== 'Transit' ? `Bookings/ToBook/${day.nightAt}` : 'Bookings/ToBook/Stays')
 
 export function NightRow({ trip, day, onOpen, stubs = false }: { trip: Trip; day: Day; onOpen: () => void; stubs?: boolean }) {
   if (day.nightAt === 'Transit') {

@@ -9,7 +9,7 @@ export function UpdatePrompt({ onUpdate, onLater }: { onUpdate: () => void; onLa
         <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-teal text-on-teal"><Icon name="spark" size={24} /></span>
         <h2 id="update-title" className="font-display mt-3 text-2xl font-extrabold">New version ready</h2>
         <p className="mt-1 font-medium text-muted">Takes a second. Your trip stays as it is. If you leave it, it updates by itself in a minute.</p>
-        <button autoFocus onClick={onUpdate} className="press mt-4 min-h-12 w-full rounded-2xl bg-hot font-bold text-white">Update now</button>
+        <button autoFocus onClick={onUpdate} className="press mt-4 min-h-12 w-full rounded-xl bg-teal font-bold text-on-teal">Update now</button>
         <button onClick={onLater} className="press mt-1 min-h-11 w-full text-sm font-bold text-muted">Later</button>
       </div>
     </div>

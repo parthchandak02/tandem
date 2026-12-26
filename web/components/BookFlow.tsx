@@ -13,6 +13,7 @@ import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 import { Info } from './Info'
 import { Choice } from './Choice'
+import { ui } from './ui'
 
 export interface BookActions {
   onClaim: (b: Booking, on: boolean) => void
@@ -27,8 +28,8 @@ export interface BookActions {
   onAddDoc: (bookingId: string) => void
 }
 
-const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
-const btn = 'press flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 font-bold'
+const field = ui.field
+const btn = 'press flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-bold'
 
 function due(b: Booking, today: string) {
   if (!b.bookBy) return { text: 'No deadline', urgent: false }
@@ -75,7 +76,7 @@ export function BookedDocPrompt({
         <>
           <p className="text-sm text-muted">No offline confirmation file yet. Upload a PDF or photo so it opens with no signal.</p>
           <button type="button" onClick={() => onAddDoc(booking.id)} className={`${btn} bg-teal text-on-teal`}><Icon name="upload" size={18} />Add confirmation document</button>
-          <button type="button" onClick={onDone} className={`${btn} border-2 border-line text-sm`}>Not now</button>
+          <button type="button" onClick={onDone} className={`${btn} border border-line text-sm`}>Not now</button>
         </>
       )}
     </div>
@@ -168,7 +169,7 @@ export function DueLine({ booking, today, onBookBy }: { booking: Booking; today:
         <form aria-label="Set book-by date" className="enter mt-1 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); save(String(new FormData(e.currentTarget).get('bookBy') ?? '')) }}>
           <input name="bookBy" type="date" aria-label="Book by" defaultValue={booking.bookBy} autoFocus className={`${field} min-w-0 flex-1`} />
           <button className={`${btn} min-h-11 bg-teal text-sm text-on-teal`}>Save</button>
-          {booking.bookBy && <button type="button" onClick={() => save('')} className={`${btn} min-h-11 border-2 border-line text-sm`}>Clear</button>}
+          {booking.bookBy && <button type="button" onClick={() => save('')} className={`${btn} min-h-11 border border-line text-sm`}>Clear</button>}
         </form>
       )}
     </>
@@ -193,7 +194,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
   const details = booking.terms || ctx.items.length > 0 || ctx.stays.length > 0
   return (
     <article aria-label={booking.what} className="grid gap-2.5">
-      <div className="ticket rounded-card bg-card px-4 py-3">
+      <div className="rounded-card bg-card px-4 py-3">
         <DueLine booking={booking} today={today} onBookBy={actions.onBookBy} />
         <h3 className="mt-0.5 text-[22px] leading-tight font-extrabold tracking-tight">{booking.what}</h3>
         <p className="mt-1 font-medium text-muted">{[booking.forWhen, booking.costTotal ? null : 'No price yet'].filter(Boolean).join(', ')}{booking.costTotal ? <>{booking.forWhen ? ', about ' : 'About '}<Amount trip={trip} amount={booking.costTotal} currency={booking.currency} /></> : null}</p>
@@ -204,7 +205,7 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
       {ctx.cautions.map((c) => <p key={c} className="rounded-card border-2 border-sun bg-card px-4 py-3 text-sm leading-snug font-semibold">{c}</p>)}
 
       {/* One obvious next step. Everything else is a tap away. */}
-      {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" onClick={() => !other && actions.onClaim(booking, true)} className={`${btn} bg-hot text-white`}><Icon name="link" size={18} />Open the booking site</a>}
+      {booking.link && <a href={booking.link} target="_blank" rel="noreferrer" onClick={() => !other && actions.onClaim(booking, true)} className={`${btn} bg-teal text-on-teal`}><Icon name="link" size={18} />Open the booking site</a>}
       {ctx.flightSearch && <FlightLinks search={ctx.flightSearch} />}
 
       {ctx.codes.map(({ person, code }) => (
@@ -215,8 +216,8 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
       ))}
 
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => actions.onClaim(booking, !mine)} className={`${btn} border-2 border-line text-sm`}>{mine ? "I've stopped" : "I'm booking this"}</button>
-        <button onClick={() => setClaude(!claude)} aria-expanded={claude} className={`${btn} border-2 border-line text-sm`}><Icon name="spark" size={16} />Book with Claude</button>
+        <button onClick={() => actions.onClaim(booking, !mine)} className={`${btn} border border-line text-sm`}>{mine ? "I've stopped" : "I'm booking this"}</button>
+        <button onClick={() => setClaude(!claude)} aria-expanded={claude} className={`${btn} border border-line text-sm`}><Icon name="spark" size={16} />Book with Claude</button>
       </div>
       {claude && (
         <div className="rounded-card bg-card p-4 text-sm leading-snug">
@@ -246,10 +247,10 @@ function Card({ trip, booking, who, now, actions, onDone }: { trip: Trip; bookin
           {!hasOfflineDoc(trip, booking.id) && (
             <p className="rounded-card border-2 border-sun bg-card px-4 py-2.5 text-sm font-semibold">No offline confirmation file yet. Upload a PDF or photo so it opens with no signal.</p>
           )}
-          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className={`${btn} border-2 border-teal text-sm text-teal`}><Icon name="upload" size={16} />Add the confirmation as a document</button>
+          <button type="button" onClick={() => actions.onAddDoc(booking.id)} className={`${btn} border border-teal text-sm text-teal`}><Icon name="upload" size={16} />Add the confirmation as a document</button>
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setSaving(true)} className={`${btn} border-2 border-line text-sm`}>Edit details</button>
-            <button onClick={() => actions.onUnbook(booking)} className={`${btn} border-2 border-line text-sm`}><Icon name="undo" size={16} />Undo booking</button>
+            <button onClick={() => setSaving(true)} className={`${btn} border border-line text-sm`}>Edit details</button>
+            <button onClick={() => actions.onUnbook(booking)} className={`${btn} border border-line text-sm`}><Icon name="undo" size={16} />Undo booking</button>
           </div>
         </div>
       ) : !saving ? (
@@ -295,7 +296,7 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
       )}
     >
       <div className="mb-3 h-2 overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full bg-gradient-to-r from-teal to-sun transition-[width] duration-500" style={{ width: `${trip.bookings.length ? Math.max((booked / trip.bookings.length) * 100, 2) : 0}%` }} />
+        <div className="h-full rounded-full bg-teal transition-[width] duration-500" style={{ width: `${trip.bookings.length ? Math.max((booked / trip.bookings.length) * 100, 2) : 0}%` }} />
       </div>
       {stamp && (
         <div role="status" className="enter mb-3 grid gap-2 rounded-card bg-teal px-4 py-3 text-on-teal">
@@ -326,7 +327,7 @@ export function BookFlow({ trip, who, now, startId, actions, onClose }: { trip: 
           <p className="text-2xl font-extrabold">Everything's booked</p>
           <p className="mt-1 text-muted">Free cancellation dates and the trip itself will show up in Alerts.</p>
           {missingDocs.length > 0 && (
-            <div className="mt-4 grid gap-2 border-t-2 border-dashed border-line pt-3 text-left">
+            <div className="mt-4 grid gap-2 border-t border-line pt-3 text-left">
               <p className="text-sm font-bold text-hot">{missingDocs.length} booked without an offline confirmation file</p>
               {missingDocs.map((b) => (
                 <button key={b.id} type="button" onClick={() => actions.onAddDoc(b.id)} className="press flex min-h-11 items-center justify-between gap-2 rounded-xl bg-paper px-3 text-sm font-bold text-teal">

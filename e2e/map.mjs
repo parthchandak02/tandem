@@ -29,13 +29,13 @@ const swipe = async (x, from, to) => {
 const mapReady = () => page.waitForFunction(() => window.tandemMap?.getSource('pins') && window.tandemMap.areTilesLoaded(), null, { timeout: 30000 })
 const sheetTop = async () => (await page.locator('[data-sheet-header]').boundingBox()).y
 
-await page.goto(`${base}/?debug&now=${planNow}`)
+await page.goto(`${base}/?debug&now=${planNow}#Map`)
 await page.getByRole('button', { name: who }).click()
 await mapReady()
 await page.waitForTimeout(1200)
 const tabs = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
-check('one tab bar, with the map as the Trip tab', ['Trip', 'Plan', 'To do', 'Wallet', 'Money'].every((t) => tabs.includes(t)), tabs.join(','))
-check('before the trip it opens on a day sheet', await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).isVisible())
+check('four tabs, and the map belongs to the Plan', tabs.map((t) => t.replace(/\d+/g, '')).join(',') === 'Plan,Bookings,Lists,Money', tabs.join(','))
+check('before the trip it opens on a day sheet', await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().isVisible())
 await page.screenshot({ path: `${out}/map-plan.png` })
 
 const peekTop = await sheetTop()
@@ -44,7 +44,8 @@ await page.waitForTimeout(700)
 const halfTop = await sheetTop()
 check('dragging the sheet up lifts it', halfTop < peekTop - 200, `${Math.round(peekTop)} to ${Math.round(halfTop)}`)
 
-await page.locator('[data-sheet-header]').getByRole('button', { name: 'Next day' }).click()
+await page.getByRole('button', { name: /^Day 2, / }).first().click()
+await page.waitForTimeout(400)
 const shown = await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().textContent()
 await page.reload()
 await page.locator('[data-sheet-header]').getByText(/^Day \d+ · /).first().waitFor()
@@ -53,7 +54,7 @@ check('before the trip it reopens on the day you left', (await page.locator('[da
 await page.goto(`${base}/?debug&now=${tripNow}#Map`)
 await mapReady()
 await page.waitForTimeout(1200)
-check('during the trip it opens on today', await page.locator('[data-sheet-header]').getByRole('button', { name: 'Back to today' }).count() === 0)
+check('during the trip it opens on today', await page.locator('[data-sheet-header]').getByText(/^Day 2 · /).first().isVisible())
 await page.screenshot({ path: `${out}/map-trip.png` })
 
 // A pin that is really drawn and not under the sheet or a button: querySourceFeatures also returns

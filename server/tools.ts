@@ -582,7 +582,7 @@ export function createTools(store: Store, lines?: LineBuilder, issuer = 'http://
     link: checkLink.optional(),
   }
   server.registerTool('add_packing_items', {
-    description: 'Add things to the packing list on the Wear tab, many at once. Read the checklist section with get_trip first so nothing is added twice. Change or tick one with update_checklist_item.',
+    description: 'Add things to the packing list under Lists, many at once. Read the checklist section with get_trip first so nothing is added twice. Change or tick one with update_checklist_item.',
     inputSchema: { trip_id: tripId, items: z.array(z.object({ item: z.string().min(1).max(80).describe('A few words, like Rain jacket'), ...packFields })).min(1).max(100) },
     annotations: writes,
   }, ({ trip_id, items }) => {

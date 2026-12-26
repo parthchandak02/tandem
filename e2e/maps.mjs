@@ -13,19 +13,19 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const ready = () => page.waitForFunction(() => window.tandemMap?.getSource('pins') && window.tandemMap.areTilesLoaded(), null, { timeout: 30000 })
 
-await page.goto(`${base}/?debug&now=2027-03-01T00:00:00Z`)
+await page.goto(`${base}/?debug&now=2027-03-01T00:00:00Z#Map`)
 await page.getByRole('button', { name: 'Alex' }).click()
 await ready()
-await page.getByRole('button', { name: /^Day 2,/ }).click()
+await page.getByRole('button', { name: /^Day 2,/ }).first().click()
 await page.waitForTimeout(2000)
 const times = await page.evaluate(() => window.tandemMap.queryRenderedFeatures({ layers: ['route-times'] }).map((f) => f.properties.time))
 // A fresh test server may not have fetched any road shapes yet, and without them there are no times.
 const roads = Object.keys(await (await fetch(`${base}/api/trips/sample/lines`)).json()).length
 if (roads) check('the day shows drive times on its route', times.length > 0, times.join(', '))
 else console.log('SKIP  drive times: no road shapes fetched on this test server yet')
-check('the key shows while planning', await page.getByRole('region', { name: 'Map key' }).or(page.getByLabel('Map key')).isVisible())
 
 await page.getByRole('button', { name: 'Map style' }).click()
+check('the key sits with the map styles', await page.getByLabel('Map key').isVisible())
 await page.getByRole('menuitemradio', { name: /Topo/ }).click()
 await page.waitForFunction(() => window.tandemMap.getLayer('hillshade') && window.tandemMap.getLayer('contour-lines'), null, { timeout: 20000 }).then(() => check('Topo adds hill shading and contours', true)).catch(() => check('Topo adds hill shading and contours', false))
 await page.waitForTimeout(2500)
@@ -69,13 +69,14 @@ if (await spot.isVisible()) {
   check('a searched place goes into the plan with its pin', !!place && d.tabs.Itinerary.some((r) => r.Plan === name && r['Place ID'] === place.ID), name)
 } else check('search finds a new place', false, 'no results from Photon')
 
-await page.goto(`${base}/?debug&now=2027-04-12T00:00:00Z`)
+await page.goto(`${base}/?debug&now=2027-04-12T00:00:00Z#Map`)
 await ready()
 await page.waitForTimeout(800)
 check('Trip mode leads with the next stop and its directions', await page.locator('[data-sheet-header]').getByRole('link', { name: 'Directions' }).first().isVisible())
 await page.screenshot({ path: 'local/shots/nextstop.png' })
 
-await page.getByRole('button', { name: 'Profile' }).click()
+await page.getByRole('button', { name: /^Menu/ }).click()
+await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^Display/ }).click()
 await page.getByRole('checkbox', { name: 'Open the map where I left it' }).uncheck()
 check('remembering can be turned off', await page.evaluate(() => localStorage.getItem('rememberMap') === 'false' && !localStorage.getItem('mapView')))
 check('no page errors', !errors.length, errors.join('; '))

@@ -16,9 +16,10 @@ const openDay2 = async () => {
 const rowHeight = (day, name) => day.getByRole('listitem').filter({ hasText: name }).first().evaluate((el) => el.getBoundingClientRect().height)
 const free = (day) => day.getByText(/^\d+h( \d+m)? free$|^\d+m free$/).count()
 const pick = async (style) => {
-  await page.getByRole('button', { name: 'Profile' }).first().click()
-  await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: style }).click()
-  await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: /^Menu/ }).first().click()
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^Display/ }).click()
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('radio', { name: style }).click()
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close' }).click()
   await page.waitForTimeout(800)
 }
 
@@ -27,7 +28,7 @@ await page.getByRole('button', { name: 'Alex' }).click()
 let day = await openDay2()
 check('compact is the default: a plain list with no free-time gaps', (await free(day)) === 0 && (await rowHeight(day, 'Fushimi Inari')) < 80)
 
-await pick('Expanded')
+await pick('By time')
 check('expanded spaces plans by the clock, with free time between them', (await free(day)) > 0 && (await rowHeight(day, 'Fushimi Inari')) > 100)
 // The key sits behind the i at the end of the date bar (Parth, 16 Dec 2026), and names the colours
 // only when cards are expanded.
@@ -38,16 +39,17 @@ const colourKey = async () => {
   await i.click()
   return shown > 0
 }
-check('the i explains the colours with expanded cards', await colourKey())
+check('the i explains the colours with days spaced by time', await colourKey())
 await page.reload()
 day = await openDay2()
 check('the choice stays after a reload', (await free(day)) > 0)
-await page.getByRole('button', { name: 'Profile' }).first().click()
-const expanded = page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Expanded' })
-check('the profile shows Expanded as chosen, its preview stretched', (await expanded.getAttribute('aria-pressed')) === 'true' && (await expanded.locator('.bar').nth(1).evaluate((el) => el.getBoundingClientRect().height)) > 10)
-await page.getByRole('dialog', { name: 'Profile' }).getByRole('button', { name: 'Close' }).click()
+await page.getByRole('button', { name: /^Menu/ }).first().click()
+await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^Display/ }).click()
+const expanded = page.getByRole('dialog', { name: 'Menu' }).getByRole('radio', { name: 'By time' })
+check('the menu shows By time as chosen', (await expanded.getAttribute('aria-checked')) === 'true')
+await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close' }).click()
 await page.waitForTimeout(400)
-await pick('Compact')
+await pick('Even')
 check('compact brings the plain list back', (await free(day)) === 0)
 check('and the i leaves the colours out again', !(await colourKey()))
 check('no page errors', !errors.length, errors.join(' | '))
