@@ -115,8 +115,9 @@ export function createView({ store, lines, weather, dataDir, distDir = 'dist', l
   }
   // A phone with the app installed updates it while signed out too: the gate sends it the app's
   // own /sw.js, which loads push-sw.js and saves the manifest. Here they were missing, so every
-  // update failed and the phone kept its old copy (Parth, 17 Dec 2026). Neither holds trip data.
-  for (const file of ['push-sw.js', 'manifest.webmanifest']) {
+  // update failed and the phone kept its old copy (Parth, 17 Dec 2026). version.json is saved the
+  // same way, and tells an open page that a newer version is out. None of them hold trip data.
+  for (const file of ['push-sw.js', 'manifest.webmanifest', 'version.json']) {
     app.get(`/${file}`, serveStatic({ path: path.join(distDir, file) }))
   }
 

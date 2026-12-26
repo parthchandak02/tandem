@@ -30,17 +30,10 @@ export const setRememberMap = (on: boolean) => {
 export const savedView = (): MapView | null => (rememberMap() ? read<MapView | null>('mapView', null) : null)
 export const saveView = (view: MapView) => rememberMap() && write('mapView', view)
 
-/** The day last shown on the Trip tab, for opening there again when it isn't a trip day. */
+/** The day last shown on the map, for opening there again when it isn't a trip day. */
 export const lastTripDay = () => read<number | null>('tripDay', null)
 export const setLastTripDay = (day: number) => {
   try { write('tripDay', day) } catch { /* storage blocked: it opens on the first day next time */ }
-}
-
-/** Days whose map is open on the Plan, by day ID. Closed unless opened, then kept until closed. */
-export const openDayMaps = () => read<string[]>('dayMaps', [])
-export const setDayMapOpen = (dayId: string, open: boolean) => {
-  const rest = openDayMaps().filter((id) => id !== dayId)
-  try { write('dayMaps', open ? [...rest, dayId] : rest) } catch { /* storage full or blocked: it just won't be remembered */ }
 }
 
 export const basemap = () => read<Basemap>('basemap', 'map')
@@ -94,4 +87,23 @@ export const onCardStyle = (fn: (s: CardStyle) => void) => {
   const listen = (e: Event) => fn((e as CustomEvent<CardStyle>).detail)
   window.addEventListener(CARD_STYLE_EVENT, listen)
   return () => window.removeEventListener(CARD_STYLE_EVENT, listen)
+}
+
+/** What sits at the top of a day (Parth, 24 Dec 2026): its drawing, a real photo that opens the
+ * photos of every place that day, or only words. */
+export type DayCard = 'drawing' | 'photos' | 'text'
+const DAY_CARD_EVENT = 'tandem:daycard'
+export const dayCard = (): DayCard => {
+  const saved = read<string>('dayCard', 'drawing')
+  return saved === 'photos' || saved === 'text' ? saved : 'drawing'
+}
+export const setDayCard = (c: DayCard) => {
+  try { write('dayCard', c) } catch { /* private mode: the choice lasts this visit only */ }
+  window.dispatchEvent(new CustomEvent(DAY_CARD_EVENT, { detail: c }))
+}
+/** Calls back when the day card is changed in the profile. */
+export const onDayCard = (fn: (c: DayCard) => void) => {
+  const listen = (e: Event) => fn((e as CustomEvent<DayCard>).detail)
+  window.addEventListener(DAY_CARD_EVENT, listen)
+  return () => window.removeEventListener(DAY_CARD_EVENT, listen)
 }

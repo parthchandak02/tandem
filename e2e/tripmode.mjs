@@ -1,5 +1,5 @@
-// The Trip tab: the map and one day sheet. Days by swipe or arrows, Wallet and spending one tap away,
-// Done then a quick rating. Since 25 Nov 2026 there are no modes: one tab bar, always there.
+// On the trip: the Plan's map and today's sheet. Days by the date bar or a swipe, Done then a quick
+// rating. There are no modes: four tabs, always there.
 // Run with: sh scripts/e2e.sh tripmode
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
@@ -31,19 +31,23 @@ await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Map`) // 9 AM in Kyoto on Day
 await page.getByRole('button', { name: 'Alex' }).click()
 const header = page.locator('[data-sheet-header]')
 await header.getByText(/^Day 2 · /).waitFor()
-check('the Trip tab opens on today, with the tab bar there', await page.getByRole('navigation', { name: 'Main' }).isVisible())
+check('the map opens on today, with the tab bar there', await page.getByRole('navigation', { name: 'Main' }).isVisible())
 check('the sheet leads with now or next and directions', (await header.getByText(/^(Now|Next)/).first().isVisible()) && (await header.getByRole('link', { name: 'Directions' }).isVisible()))
 const directions = header.getByRole('link', { name: 'Directions' })
 check('online Directions opens the maps app', ((await directions.getAttribute('href')) ?? '').includes('maps.apple.com') && (await directions.getAttribute('target')) === '_blank')
 
-await header.getByRole('button', { name: 'Next day' }).click()
-check('the arrow moves to the next day', await header.getByText(/^Day 3 · /).isVisible())
-await header.getByRole('button', { name: 'Back to today' }).click()
-check('Back to today returns', await header.getByText(/^Day 2 · /).isVisible())
+const pickDay = (n) => page.getByRole('button', { name: new RegExp(`^Day ${n}, `) }).first().click()
+await pickDay(3)
+await page.waitForTimeout(300)
+check('the date bar changes the day', await header.getByText(/^Day 3 · /).isVisible())
+await pickDay(2)
+await page.waitForTimeout(300)
+check('and today is one tap back', await header.getByText(/^Day 2 · /).isVisible())
 const box = await header.boundingBox()
 await swipe(340, box.y + 40, 60, box.y + 46)
 check('a sideways swipe changes the day', await header.getByText(/^Day 3 · /).isVisible())
-await swipe(60, box.y + 40, 340, box.y + 46)
+const box3 = await header.boundingBox() // Day 3 has a shorter header, so the sheet sits lower.
+await swipe(60, box3.y + 40, 340, box3.y + 46)
 check('and swiping back returns', await header.getByText(/^Day 2 · /).isVisible())
 
 // Tonight shows the stay's booking state, a Book button while unbooked, and its confirmation file.
@@ -58,18 +62,6 @@ await tonight.getByRole('button', { name: 'Hotel Kyoto confirmation' }).click()
 check('the stay confirmation opens from Tonight', await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).isVisible())
 await page.getByRole('dialog', { name: 'Hotel Kyoto confirmation' }).getByRole('button', { name: 'Close' }).first().click()
 await page.waitForTimeout(400)
-
-await header.getByRole('button', { name: 'Wallet' }).click()
-await page.getByRole('dialog', { name: 'Wallet' }).waitFor()
-check('Wallet opens over the map', await page.getByRole('heading', { name: 'Wallet' }).isVisible())
-await page.getByRole('button', { name: 'Back to trip' }).click()
-check('and closes back to it', !(await page.getByRole('dialog', { name: 'Wallet' }).count()))
-
-await header.getByRole('button', { name: 'Log spending' }).click()
-const add = page.getByRole('dialog', { name: 'Add' })
-await add.waitFor()
-check('Spend opens the spending form', (await add.getByRole('button', { name: 'Spending' }).getAttribute('aria-pressed')) === 'true')
-await add.getByRole('button', { name: 'Close' }).click()
 
 const hero = (await header.locator('[data-hero]').textContent()) ?? ''
 const heroId = (await doc()).tabs.Itinerary.find((r) => hero.includes(r.Plan))?.ID
@@ -92,12 +84,14 @@ await sheet.getByLabel('Review').fill('Worth the climb')
 await sheet.getByLabel('Review').blur()
 check('a note saves as the review', (await waitRow(heroId, (r) => r?.Review === 'Worth the climb'))?.Review === 'Worth the climb')
 await page.keyboard.press('Escape'); await page.waitForTimeout(400)
-await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Trip' }).click()
-await header.getByText(/^Day 2 · /).waitFor()
-check('the Trip tab takes you back to today', true)
+await pickDay(3)
+await page.waitForTimeout(700)
+await page.getByRole('link', { name: 'Map', exact: true }).click()
+await header.getByText(/^Day 3 · /).waitFor()
+check('the map opens on the day the list was on', true)
+await pickDay(2)
 const tabs = await page.getByRole('navigation', { name: 'Main' }).getByRole('link').allTextContents()
-check('one tab bar has every screen', ['Trip', 'Plan', 'To do', 'Wallet', 'Money'].every((t) => tabs.includes(t)), tabs.join(','))
-check('there is no Plan or Trip switch any more', !(await page.getByRole('group', { name: 'Mode' }).count()))
+check('four tabs, no more', tabs.map((t) => t.replace(/\d+/g, '')).join(',') === 'Plan,Bookings,Lists,Money', tabs.join(','))
 
 await ctx.setOffline(true)
 await page.evaluate(() => window.dispatchEvent(new Event('offline')))

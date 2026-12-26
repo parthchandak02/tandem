@@ -222,7 +222,7 @@ sh scripts/e2e.sh <name>
 
 `<name>` is the basename of a file under `e2e/` without `.mjs` (for example `cards`, `view`, `looks`). `package.json` has no npm script for it. Playwright must be installed (it is a devDependency) and its Chromium browser available.
 
-CLAUDE.md asks for these named checks before a screen change ships: `features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`, `tripmode`, `expanded`, `wear`, `nightline`. For design screenshots run `looks` and inspect files under `local/shots/`. Run `view` before deploying so the passwordless view-only copy still works.
+CLAUDE.md asks for these named checks before a screen change ships: `features`, `cards`, `trip`, `offline`, `search`, `optional`, `view`, `tripmode`, `expanded`, `wear`, `nightline`, `topbar`, `daystrip`, `daycard`, `nightlink`. For design screenshots run `looks` and inspect files under `local/shots/`. Run `view` before deploying so the passwordless view-only copy still works.
 
 ### Ports and folders
 

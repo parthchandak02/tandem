@@ -7,9 +7,10 @@ import { dayLabel, localDate } from '../../shared/time'
 import type { Booking, Trip } from '../../shared/trip'
 import { Amount } from './Amount'
 import { Icon } from './Icon'
+import { ui } from './ui'
 import { VIEW } from '../lib/view'
 
-const btn = 'press flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold whitespace-nowrap'
+const btn = ui.secondary
 
 export function BookingFacts({ trip, booking, now }: { trip: Trip; booking: Booking; now: number }) {
   const [copied, setCopied] = useState(false)
@@ -23,7 +24,7 @@ export function BookingFacts({ trip, booking, now }: { trip: Trip; booking: Book
     }).catch(() => {})
   }
   return (
-    <section aria-label="Booking" className="mt-3 grid gap-2 rounded-2xl border-2 border-line p-3">
+    <section aria-label="Booking" className="mt-3 grid gap-2 rounded-xl bg-paper p-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
         <span className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold ${booking.booked ? 'bg-ok text-on-ok' : 'border-2 border-hot text-hot'}`}>{booking.booked ? <><Icon name="check" size={13} />Booked</> : 'Not booked yet'}</span>
         {booking.confirmation && !VIEW && (

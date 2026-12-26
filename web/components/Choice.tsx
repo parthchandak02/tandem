@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
+import { segBox, segItem } from './ui'
 
 export interface Option {
   value: string
@@ -46,9 +47,9 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
     return (
       <div>
         {heading}
-        <div role="radiogroup" aria-label={label} className="grid gap-1 rounded-xl bg-paper p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        <div role="radiogroup" aria-label={label} className={segBox} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
           {options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-11 truncate rounded-lg px-2 text-sm font-bold ${o.value === current ? 'bg-teal text-on-teal' : 'text-muted'}`}>{o.label}</button>
+            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={segItem(o.value === current)}><span className="truncate">{o.label}</span></button>
           ))}
         </div>
         {name && <input type="hidden" name={name} value={current} />}
@@ -62,7 +63,7 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
         {heading}
         <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
           {options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-11 rounded-full border-2 px-3.5 text-sm font-bold ${o.value === current ? 'border-teal bg-teal text-on-teal' : 'border-line text-muted'}`}>{o.label}</button>
+            <button key={o.value} type="button" role="radio" aria-checked={o.value === current} onClick={() => choose(o.value)} className={`press min-h-11 rounded-xl border px-3 text-sm font-bold ${o.value === current ? 'border-teal bg-card text-ink shadow-[inset_0_0_0_1px_var(--teal)]' : 'border-line text-muted'}`}>{o.label}</button>
           ))}
         </div>
         {name && <input type="hidden" name={name} value={current} />}
@@ -73,9 +74,9 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
   return (
     <div>
       {heading}
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${chosen?.label ?? placeholder ?? 'choose'}`} className="press flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-line bg-paper px-3 text-left text-base font-semibold text-ink">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label}: ${chosen?.label ?? placeholder ?? 'choose'}`} className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 text-left text-[15px] font-semibold text-ink">
         <span className={`min-w-0 truncate ${chosen ? '' : 'text-muted'}`}>{chosen ? chosen.label : placeholder ?? 'Choose'}{chosen?.hint ? <span className="font-medium text-muted">, {chosen.hint}</span> : null}</span>
-        <Icon name="arrow" size={16} />
+        <span className="shrink-0 text-muted"><Icon name="chevron" size={16} /></span>
       </button>
       {name && <input type="hidden" name={name} value={current} />}
       {open && createPortal(
@@ -84,7 +85,7 @@ export function Choice({ label, name, value, defaultValue, options, onChange, va
         <Sheet title={label} onClose={() => setOpen(false)}>
           <ul role="listbox" aria-label={label} className="shadow-card rounded-card bg-card">
             {options.map((o) => (
-              <li key={o.value} className="border-b-2 border-dashed border-line last:border-b-0">
+              <li key={o.value} className="border-b border-line last:border-b-0">
                 <button type="button" role="option" aria-selected={o.value === current} onClick={() => { choose(o.value); setOpen(false) }} className="press flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
                   <span className="min-w-0 flex-1"><span className="block font-semibold">{o.label}</span>{o.hint && <span className="block truncate text-[13px] font-medium text-muted">{o.hint}</span>}</span>
                   {o.value === current && <span className="text-teal"><Icon name="check" size={20} /></span>}

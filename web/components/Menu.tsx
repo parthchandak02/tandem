@@ -1,21 +1,25 @@
-// Who's on this phone, their trips and how the app looks. Opens from the initial at the top of every screen.
-// Four groups, each with a short label: this phone's readiness, the trip, you, and settings. Anything
-// long (travel details, clothes, Claude, versions) is a slim row that opens.
-import { useEffect, useState, type ReactNode } from 'react'
+// Everything that isn't a place in the trip, behind your initial at the top of every screen: what
+// needs you, then one list of rows that open. Only one is open at a time.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SIGN_OUT } from '../lib/view'
 import { cacheDocFile, hasSavedDoc } from '../../shared/documents'
-import { agoLabel, dayLabel } from '../../shared/time'
+import { agoLabel, dayLabel, localDate } from '../../shared/time'
 import type { Trip } from '../../shared/trip'
 import { getReadiness, postReadiness, type TripChoice } from '../lib/sync'
 import { mapState, type MapState } from '../lib/offlineMap'
 import { pushState, type PushState } from '../lib/push'
 import { isStandalone, otherPhoneReadiness, phoneReadiness, type ReadinessRowSummary, type ReadinessSummary } from '../lib/readiness'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
-import { cardStyle, rememberMap, setCardStyle, setRememberMap } from '../lib/prefs'
-import { usePeople } from '../lib/people'
+import { cardStyle, type CardStyle, dayCard, rememberMap, setCardStyle, setDayCard, setRememberMap, type DayCard } from '../lib/prefs'
 import { blankPerson, DEFAULT_WEAR, type Person } from '../../shared/people'
+import type { AlertOptions } from '../../shared/alerts'
+import { validate } from '../../shared/validate'
+import { NeedsYou, Notifications } from './Alerts'
+import { Choice } from './Choice'
 import { Icon } from './Icon'
 import { Info } from './Info'
+import { Sheet } from './Sheet'
+import { ui } from './ui'
 import { tripEvents, tripIcs } from '../../shared/ics'
 
 declare const __BUILT__: string
@@ -23,12 +27,7 @@ declare const __BUILT__: string
 /** The Claude connector lives on this same address. */
 const connectorUrl = () => `${location.origin}/mcp`
 const THEMES: [Theme, string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
-const section = 'border-t-2 border-dashed border-line py-4'
-const label = 'font-hand mb-2 text-teal'
-/** A tiny day for the card style preview: a short drive, a long hike, lunch, an afternoon walk. */
-const PREVIEW = [5, 16, 4, 11]
-const segment = 'grid gap-1 rounded-xl bg-paper p-1'
-const seg = (on: boolean) => `press min-h-10 rounded-lg px-1 text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'text-muted'}`
+const DAY_CARDS: [DayCard, string][] = [['drawing', 'Drawing'], ['photos', 'Photos'], ['text', 'Text']]
 const tick = <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ok text-on-ok"><Icon name="check" size={13} /></span>
 const bang = <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-hot/15 text-[13px] leading-none font-extrabold text-hot">!</span>
 
@@ -47,42 +46,35 @@ function useClients() {
   return list
 }
 
-/** A slim row that opens its details underneath (docs/DESIGN.md, "Lists are slim rows that open"). */
-function Opener({ title, sub, icon, warn, children }: { title: string; sub: string; icon: string; warn?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+export type MenuPart = 'all' | 'notifications' | 'offline' | 'trip' | 'travel' | 'clothes' | 'display' | 'claude' | 'version'
+
+const lead = (name: string) => <span aria-hidden="true" className="flex w-6 shrink-0 justify-center text-muted"><Icon name={name} size={19} /></span>
+
+/** A row that opens its details underneath (docs/DESIGN.md, "Lists are slim rows that open"). */
+function Opener({ title, sub, icon, warn, open, onToggle, children }: { title: string; sub: string; icon: string; warn?: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const box = useRef<HTMLLIElement>(null)
+  // Opened low on the screen, its details would sit under the fold.
+  useEffect(() => { if (open) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open])
   return (
-    <div className="rounded-xl bg-paper">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="press flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left">
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card text-teal"><Icon name={icon} size={17} /></span>
+    <li ref={box} className={ui.row}>
+      <button onClick={onToggle} aria-expanded={open} className="press flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left">
+        {lead(icon)}
         <span className="min-w-0 flex-1">
-          <span className="block font-bold leading-snug">{title}</span>
-          <span className={`block truncate text-[13px] font-medium leading-snug ${warn ? 'text-hot' : 'text-muted'}`}>{sub}</span>
+          <span className="block text-[15px] leading-snug font-semibold">{title}</span>
+          <span className={`block truncate text-[13px] leading-snug font-medium ${warn ? 'text-hot' : 'text-muted'}`}>{sub}</span>
         </span>
         <span className={`text-muted transition-transform ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={16} /></span>
       </button>
-      {open && <div className="enter px-3 pb-3">{children}</div>}
-    </div>
-  )
-}
-
-/** One setting on one line: a short name on the left, its control on the right. */
-function Setting({ name, info, children }: { name: string; info?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3">
-      <span className="flex min-h-12 min-w-0 flex-1 items-center text-[15px] font-semibold">
-        {name}
-        {info && <span className="ml-1 inline-flex"><Info label={`About ${name.toLowerCase()}`}>{info}</Info></span>}
-      </span>
-      {children}
-    </div>
+      {open && <div className="enter px-3.5 pb-4">{children}</div>}
+    </li>
   )
 }
 
 function PromptButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true) }} className="press flex min-h-11 w-full items-start gap-2 rounded-xl bg-card px-3 py-2 text-left text-sm leading-snug font-semibold">
-      <span className="min-w-0 flex-1">{text}</span><span className="shrink-0 text-xs font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+    <button onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true) }} className="press flex min-h-11 w-full items-start gap-2 rounded-xl bg-paper px-3 py-2 text-left text-sm leading-snug font-semibold">
+      <span className="min-w-0 flex-1">{text}</span><span className="shrink-0 text-xs font-bold text-muted">{copied ? 'Copied' : 'Copy'}</span>
     </button>
   )
 }
@@ -92,15 +84,10 @@ function Clothes({ person, onSave }: { person: Person; onSave: (p: Person) => Pr
   const [error, setError] = useState('')
   const wear = person.wear ?? DEFAULT_WEAR
   const save = async (next: Partial<Person['wear']>) => setError((await onSave({ ...person, wear: { ...wear, ...next } })) ?? '')
-  const pill = (on: boolean) => `press min-h-10 rounded-lg text-sm font-bold ${on ? 'bg-teal text-on-teal' : 'text-muted'}`
   return (
-    <div>
-      <div role="radiogroup" aria-label="Cut" className="grid grid-cols-2 gap-1 rounded-xl bg-card p-1">
-        {(['mens', 'womens'] as const).map((c) => <button key={c} role="radio" aria-checked={wear.cut === c} onClick={() => void save({ cut: c })} className={pill(wear.cut === c)}>{c === 'mens' ? "Men's" : "Women's"}</button>)}
-      </div>
-      <div role="radiogroup" aria-label="Style" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-card p-1">
-        {(['casual', 'smart', 'dressy'] as const).map((s) => <button key={s} role="radio" aria-checked={wear.style === s} onClick={() => void save({ style: s })} className={pill(wear.style === s)}>{STYLE[s]}</button>)}
-      </div>
+    <div className="grid gap-2">
+      <Choice label="Cut" hideLabel value={wear.cut} onChange={(c) => void save({ cut: c as Person['wear']['cut'] })} options={[{ value: 'mens', label: "Men's" }, { value: 'womens', label: "Women's" }]} />
+      <Choice label="Style" hideLabel value={wear.style} onChange={(c) => void save({ style: c as Person['wear']['style'] })} options={(['casual', 'smart', 'dressy'] as const).map((v) => ({ value: v, label: STYLE[v] }))} />
       {error && <p className="mt-2 text-sm font-semibold text-hot">{error}</p>}
     </div>
   )
@@ -112,7 +99,7 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState('')
   const save = async (next: Person) => setError((await onSave(next)) ?? '')
-  const field = 'min-h-11 w-full rounded-xl border-2 border-line bg-card px-3 text-base font-medium text-ink'
+  const field = ui.field
   return (
     <div>
       <label className="block text-sm text-muted">
@@ -122,13 +109,13 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
       <p className="mt-3 text-sm text-muted">Discount codes and memberships</p>
       <ul className="mt-1 grid gap-2">
         {person.codes.map((c) => (
-          <li key={c.id} className="flex items-center gap-2 rounded-xl bg-card px-3 py-2">
+          <li key={c.id} className="flex items-center gap-2 rounded-xl bg-paper px-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-semibold text-muted">{c.label}</p>
               <p className="font-mono font-medium select-text">{c.code}</p>
               {c.notes && <p className="text-[13px] text-muted">{c.notes}</p>}
             </div>
-            <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-11 px-1 text-sm font-bold text-teal">{copied === c.id ? 'Copied' : 'Copy'}</button>
+            <button onClick={() => { void navigator.clipboard?.writeText(c.code); setCopied(c.id) }} className="press min-h-11 px-1 text-sm font-bold text-muted">{copied === c.id ? 'Copied' : 'Copy'}</button>
             <button onClick={() => void save({ ...person, codes: person.codes.filter((x) => x.id !== c.id) })} aria-label={`Remove ${c.label}`} className="press flex size-11 items-center justify-center text-muted"><Icon name="close" size={16} /></button>
           </li>
         ))}
@@ -145,7 +132,7 @@ function TravelDetails({ person, onSave }: { person: Person; onSave: (p: Person)
         <input name="label" required aria-label="What the code is for" placeholder="What it's for, like Avis AWD" autoComplete="off" className={field} />
         <div className="flex gap-2">
           <input name="code" required aria-label="Code" placeholder="Code" autoComplete="off" className={`${field} min-w-0 flex-1 font-mono`} />
-          <button className="press min-h-11 shrink-0 rounded-xl bg-hot px-4 text-sm font-bold text-white">Add</button>
+          <button className="press min-h-11 shrink-0 rounded-xl border border-line px-4 text-sm font-bold">Add</button>
         </div>
         <input name="notes" aria-label="Notes" placeholder="Notes (optional)" autoComplete="off" className={field} />
       </form>
@@ -169,7 +156,7 @@ function Calendar({ trip }: { trip: Trip }) {
   return (
     <div className="mt-2">
       <div className="flex items-center gap-1">
-        <button onClick={save} className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+        <button onClick={save} className="press flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-bold text-muted">
           <Icon name="calendar" size={18} />Add to calendar
         </button>
         <Info label="About the calendar file">Booked flights, stays and plans go in. No codes or costs.</Info>
@@ -211,13 +198,32 @@ const PROMPTS = [
   'Look at the weather for our trip in Tandem and suggest swaps for any rough days.',
 ]
 
-export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onSwitch, unit, onUnit, onAlerts }: { trip: Trip; trips: TripChoice[]; who: string; synced: string | null; queued: number; onClose: () => void; onTrip: (id: string) => void; onSwitch: () => void; unit: 'F' | 'C'; onUnit: (u: 'F' | 'C') => void; onAlerts: () => void }) {
+export function Menu({ trip, trips, who, start, synced, queued, opts, people, onSave, onClose, onTrip, onSwitch, unit, onUnit }: {
+  trip: Trip
+  trips: TripChoice[]
+  who: string
+  /** A row to open straight away. */
+  start: MenuPart
+  synced: string | null
+  queued: number
+  opts: AlertOptions
+  people: Person[]
+  onSave: (p: Person) => Promise<string | null>
+  onClose: () => void
+  onTrip: (id: string) => void
+  onSwitch: () => void
+  unit: 'F' | 'C'
+  onUnit: (u: 'F' | 'C') => void
+}) {
+  const [part, setPart] = useState<MenuPart>(start)
+  const row = (p: MenuPart) => ({ open: part === p, onToggle: () => setPart(part === p ? 'all' : p) })
   const [map, setMap] = useState<MapState | null>(null)
   const [push, setPush] = useState<PushState | null>(null)
   const [copied, setCopied] = useState(false)
   const [remember, setRemember] = useState(rememberMap)
   const [cards, setCards] = useState(cardStyle)
-  const [people, savePerson] = usePeople()
+  const [top, setTop] = useState(dayCard)
+  const [theme, pickTheme] = useState(getTheme)
   const [online, setOnline] = useState(navigator.onLine)
   const [others, setOthers] = useState<Record<string, ReadinessSummary> | null>(null)
   const files = useSavedFiles(trip)
@@ -255,19 +261,21 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
   const me = people.find((p) => p.name === who) ?? blankPerson(who)
   const wear = me.wear ?? DEFAULT_WEAR
   const oldPhones = clients.filter(isOld)
+  const problems = validate(trip, localDate(now, trip.timeZone)).length
+  const fixes = rows.filter((r) => r.status !== 'ok').length
+  const pages = [
+    { name: 'Plan checks', icon: 'info', n: problems, hash: 'Lists/Checks' },
+    { name: 'Deleted', icon: 'undo', n: trip.deleted.length, hash: 'Lists/Deleted' },
+  ].filter((p) => p.n > 0)
   return (
-    <div className="scrim fixed inset-0 z-40 flex flex-col justify-end bg-black/50 md:items-end md:justify-start" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()} className="sheet pb-safe scroller max-h-[88dvh] mx-auto w-full max-w-xl rounded-t-sheet bg-card px-4 pt-2.5 md:m-3 md:px-5 md:max-h-[calc(100dvh-24px)] md:w-96 md:rounded-sheet">
-        <div className="flex items-center justify-between pb-2">
-          <div>
-            <h2 className="text-xl font-extrabold tracking-tight">{who}</h2>
-            <button onClick={onSwitch} className="press min-h-11 text-sm font-bold text-teal">Not you? Switch</button>
-          </div>
-          <button onClick={onClose} aria-label="Close" className="press -mr-2 flex size-11 items-center justify-center"><Icon name="close" size={20} /></button>
-        </div>
-
-        <section aria-label="Ready for no signal" className={section}>
-          <h3 className={label}>Ready for no signal</h3>
+    <Sheet title={who} label="Menu" onClose={onClose}>
+      <div className="grid gap-4">
+        {part !== 'notifications' && <NeedsYou trip={trip} person={me} opts={opts} onGo={go} />}
+        <ul aria-label="More" className={ui.card}>
+          <Opener title="Notifications" icon="bell" sub={push === null ? 'Checking' : push === 'on' ? 'On for this phone' : push === 'unsupported' ? 'Not in this browser' : 'Off on this phone'} {...row('notifications')}>
+            <Notifications who={who} person={me} onSave={onSave} />
+          </Opener>
+          <Opener title="Ready for no signal" icon="offline" warn={ready && fixes > 0} sub={!ready ? 'Checking' : fixes ? `${fixes} ${fixes === 1 ? 'thing' : 'things'} to fix` : 'All saved on this phone'} {...row('offline')}>
           {!ready ? (
             <div className="shimmer h-11 rounded-xl" />
           ) : allReady ? (
@@ -294,11 +302,11 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                       </div>
                     </div>
                     {r.action === 'files' ? (
-                      <button data-edit onClick={() => void files.save()} disabled={!online || files.busy} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal disabled:opacity-50">
+                      <button data-edit onClick={() => void files.save()} disabled={!online || files.busy} className="press min-h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-bold disabled:opacity-50">
                         {r.actionLabel}
                       </button>
                     ) : r.action && (
-                      <button onClick={() => (r.action === 'map' ? go('Map') : onAlerts())} className="press min-h-11 shrink-0 rounded-xl border-2 border-line px-3 text-sm font-bold text-teal">
+                      <button onClick={() => (r.action === 'map' ? go('Map') : setPart('notifications'))} className="press min-h-11 shrink-0 rounded-xl border border-line px-3 text-sm font-bold">
                         {r.actionLabel}
                       </button>
                     )}
@@ -347,36 +355,40 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
               </p>
             )
           })}
-        </section>
-
-        <section aria-label="Trip" className={section}>
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="font-hand text-teal">{trips.length > 1 ? 'Trips' : 'Trip'}</h3>
-            <Info label="About new trips">To start a new trip, ask Claude to plan it in Tandem.</Info>
-          </div>
-          <ul className="grid gap-2">
+          </Opener>
+          <Opener title={trips.length > 1 ? 'Trips and calendar' : 'Calendar'} icon="calendar" sub={trip.name} {...row('trip')}>
+          {trips.length > 1 && <ul className="mb-2 grid gap-2">
             {trips.map((t) => (
               <li key={t.id}>
-                <button onClick={() => { onTrip(t.id); onClose() }} aria-current={t.id === trip.id ? 'true' : undefined} className={`press flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ${t.id === trip.id ? 'bg-teal text-on-teal' : 'bg-paper'}`}>
+                <button onClick={() => { onTrip(t.id); onClose() }} aria-current={t.id === trip.id ? 'true' : undefined} className={`press flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ${t.id === trip.id ? 'bg-paper shadow-[inset_0_0_0_2px_var(--teal)]' : 'bg-paper'}`}>
                   <span className="min-w-0"><span className="block truncate font-bold">{t.name}</span><span className="block text-[13px] font-semibold opacity-80">{t.startDate && t.endDate ? `${dayLabel(t.startDate)} to ${dayLabel(t.endDate)}` : ''}</span></span>
                   {t.id === trip.id && <Icon name="check" size={18} />}
                 </button>
               </li>
             ))}
-          </ul>
-          <Calendar trip={trip} />
-        </section>
-
-        <section aria-label="You" className={section}>
-          <h3 className={label}>You</h3>
-          <div className="grid gap-2">
-            <Opener title="Travel details" icon="car" sub={[me.rentalCar || 'No rental company', me.codes.length ? `${me.codes.length} code${me.codes.length === 1 ? '' : 's'}` : 'No codes'].join(' · ')}>
-              <TravelDetails person={me} onSave={savePerson} />
-            </Opener>
-            <Opener title="Clothes" icon="shirt" sub={`${wear.cut === 'womens' ? "Women's" : "Men's"} · ${STYLE[wear.style] ?? 'Casual'}`}>
-              <Clothes person={me} onSave={savePerson} />
-            </Opener>
-            <Opener title="Plan with Claude" icon="spark" sub="Connect Claude, then ask">
+          </ul>}
+            <Calendar trip={trip} />
+            <p className="mt-2 text-[13px] text-muted">To start a new trip, ask Claude to plan it in Tandem.</p>
+          </Opener>
+          <Opener title="Travel details" icon="car" sub={[me.rentalCar || 'No rental company', me.codes.length ? `${me.codes.length} code${me.codes.length === 1 ? '' : 's'}` : 'No codes'].join(' · ')} {...row('travel')}>
+            <TravelDetails person={me} onSave={onSave} />
+          </Opener>
+          <Opener title="Clothes style" icon="shirt" sub={`${wear.cut === 'womens' ? "Women's" : "Men's"} · ${STYLE[wear.style] ?? 'Casual'}`} {...row('clothes')}>
+            <Clothes person={me} onSave={onSave} />
+          </Opener>
+          <Opener title="Display" icon="view" sub={`${THEMES.find(([t]) => t === theme)?.[1] ?? 'Auto'} theme · °${unit}`} {...row('display')}>
+            <div className="grid gap-3">
+              <Choice label="Theme" value={theme} onChange={(t) => { setTheme(t as Theme); pickTheme(t as Theme) }} options={THEMES.map(([value, label]) => ({ value, label }))} />
+              <Choice label="Top of each day" value={top} onChange={(c) => { setDayCard(c as DayCard); setTop(c as DayCard) }} options={DAY_CARDS.map(([value, label]) => ({ value, label }))} />
+              <Choice label="Space between plans" value={cards} onChange={(c) => { setCardStyle(c as CardStyle); setCards(c as CardStyle) }} options={[{ value: 'compact', label: 'Even' }, { value: 'expanded', label: 'By time' }]} />
+              <Choice label="Temperature" value={unit} onChange={(u) => onUnit(u as 'F' | 'C')} options={[{ value: 'F', label: '°F' }, { value: 'C', label: '°C' }]} />
+              <label className="flex min-h-12 items-center justify-between gap-3 text-[15px] font-semibold">
+                Open the map where I left it
+                <input type="checkbox" checked={remember} onChange={(e) => { setRememberMap(e.target.checked); setRemember(e.target.checked) }} className="size-6 accent-[var(--teal)]" />
+              </label>
+            </div>
+          </Opener>
+          <Opener title="Plan with Claude" icon="spark" sub="Connect Claude, then ask" {...row('claude')}>
               <ol className="list-decimal space-y-1 pl-5 text-sm leading-snug text-muted">
                 <li>In Claude: Settings, Connectors, Add custom connector.</li>
                 <li>Paste this address. Sign in with the Tandem passphrase{otherTravellers[0] ? ` (${otherTravellers[0]} has it)` : ''}.</li>
@@ -387,55 +399,16 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
                   void navigator.clipboard?.writeText(connectorUrl())
                   setCopied(true)
                 }}
-                className="press mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-card px-3 text-left text-sm font-semibold"
+                className="press mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-paper px-3 text-left text-sm font-semibold"
               >
-                <span className="min-w-0 truncate">{connectorUrl()}</span><span className="shrink-0 font-bold text-teal">{copied ? 'Copied' : 'Copy'}</span>
+                <span className="min-w-0 truncate">{connectorUrl()}</span><span className="shrink-0 font-bold text-muted">{copied ? 'Copied' : 'Copy'}</span>
               </button>
               <p className="mt-3 text-sm text-muted">Things to ask</p>
               <ul className="mt-1 grid gap-1.5">
                 {PROMPTS.map((p) => <li key={p}><PromptButton text={p} /></li>)}
               </ul>
-            </Opener>
-          </div>
-        </section>
-
-        <section aria-label="Settings" className={section}>
-          <h3 className={label}>Settings</h3>
-          <Setting name="Theme" info="Auto follows this device.">
-            <div className={`${segment} w-full grid-cols-3 min-[360px]:w-56`}>
-              {THEMES.map(([value, name]) => <button key={value} onClick={() => value !== getTheme() && setTheme(value)} aria-pressed={value === getTheme()} className={seg(value === getTheme())}>{name}</button>)}
-            </div>
-          </Setting>
-          <Setting name="Plan cards" info="Expanded spaces plans by how long they take.">
-            {/* Each choice shows a tiny day. Expanded's rows stretch to their lengths on hover or once chosen. */}
-            <div className={`${segment} w-full grid-cols-2 min-[360px]:w-56`}>
-              {(['compact', 'expanded'] as const).map((s) => (
-                <button key={s} onClick={() => { setCardStyle(s); setCards(s) }} aria-pressed={s === cards} className={`card-preview ${s} ${seg(s === cards)} flex items-center justify-center gap-1.5`}>
-                  <span aria-hidden="true" className="flex w-3.5 shrink-0 flex-col gap-[2px]">
-                    {PREVIEW.map((h, i) => <span key={i} className="bar block rounded-full bg-current" style={{ '--h': `${Math.round(h * 0.7)}px` } as React.CSSProperties} />)}
-                  </span>
-                  {s === 'expanded' ? 'Expanded' : 'Compact'}
-                </button>
-              ))}
-            </div>
-          </Setting>
-          <Setting name="Temperature">
-            <div className={`${segment} w-full grid-cols-2 min-[360px]:w-56`}>
-              {(['F', 'C'] as const).map((u) => <button key={u} onClick={() => onUnit(u)} aria-pressed={u === unit} className={seg(u === unit)}>°{u}</button>)}
-            </div>
-          </Setting>
-          <label className="flex min-h-12 items-center justify-between gap-3 text-[15px] font-semibold">
-            Open the map where I left it
-            <input type="checkbox" checked={remember} onChange={(e) => { setRememberMap(e.target.checked); setRemember(e.target.checked) }} className="size-6 accent-[var(--teal)]" />
-          </label>
-          <button onClick={onAlerts} className="press flex min-h-12 w-full items-center justify-between gap-3 text-left text-[15px] font-semibold">
-            Alerts and notifications
-            <span className="text-teal"><Icon name="bell" size={20} /></span>
-          </button>
-        </section>
-
-        <div className={`${section} grid gap-3`}>
-          <Opener title="Phones and version" icon="info" warn={oldPhones.length > 0} sub={oldPhones.length ? `${oldPhones.map((c) => c.name).join(', ')}: old version` : `${agoLabel(synced, now)}`}>
+          </Opener>
+          <Opener title="Phones and version" icon="info" warn={oldPhones.length > 0} sub={oldPhones.length ? `${oldPhones.map((c) => c.name).join(', ')}: old version` : agoLabel(synced, now)} {...row('version')}>
             <ul aria-label="Phones" className="grid gap-1.5 text-sm">
               {clients.map((p) => (
                 <li key={p.name} className="flex items-center justify-between gap-3">
@@ -448,10 +421,20 @@ export function Profile({ trip, trips, who, synced, queued, onClose, onTrip, onS
             </ul>
             <p className="mt-2 text-xs font-semibold text-muted">{agoLabel(synced, now)}. Tandem, built {__BUILT__}</p>
           </Opener>
+          {pages.map((p) => (
+            <li key={p.name} className={ui.row}>
+              <button onClick={() => go(p.hash)} className="press flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-[15px] font-semibold">
+                {lead(p.icon)}<span className="flex-1">{p.name}</span><span className="text-muted tabular-nums">{p.n}</span><span className="-rotate-90 text-muted"><Icon name="chevron" size={16} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={onSwitch} className={ui.secondary}>Not {who}?</button>
           {/* Ends the password sign-in on this browser; the site comes back view-only. */}
-          <a href={SIGN_OUT} className="press mb-3 flex min-h-11 w-full items-center justify-center rounded-xl border-2 border-line text-sm font-bold text-ink">Sign out</a>
+          <a href={SIGN_OUT} className={ui.secondary}>Sign out</a>
         </div>
       </div>
-    </div>
+    </Sheet>
   )
 }

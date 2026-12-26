@@ -168,7 +168,7 @@ MVP is everything we need on the NZ trip; it must be field-tested by 10 Jan 2027
 | MCP server for Claude | v1 | Should | See How Claude works with the app |
 | Read-only share link | Later | Could | For family following along |
 | Trip journal and photos after the trip | Later | Could | Turns the trip into a log |
-| Calendar export (.ics) | v1 | Could | Profile, Add to calendar: booked flights, stays and plans, built on the phone |
+| Calendar export (.ics) | v1 | Could | Menu, Calendar: booked flights, stays and plans, built on the phone |
 
 ## Screens and UX
 
@@ -350,6 +350,7 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 
 | Date | Decision | Why | Alternatives rejected |
 | --- | --- | --- | --- |
+| 26 Dec 2026 | Four places (Plan, Bookings, Lists, Money) and one menu behind your initial. The Trip map is a view of the Plan, Wallet is the Booked half of Bookings, Wear and Packing are Lists, and the bell and floating + are gone | Parth: too many menus, inconsistent, hard to get from one page to the next | Keeping seven tabs and only restyling them |
 | 9 Nov 2026 | Money shows every cost as a line, grouped by the To do groups or by day (Parth's choice, remembered per phone), each with one bar split into booked, to book and day to day, per person amounts, things with no price counted, optional plans kept apart, and how much of what's booked is refundable today. Stays spread over their nights in the day view; food and fuel spread evenly | The old page had three blunt buckets and couldn't say what was booked | A budget cap (Parth: just show the plan), a table, one big bar |
 | 8 Nov 2026 | Book next: one booking at a time, most pressing first, with "I'm booking this" shown on the other phone for 3 hours, and Booked by recorded. Claude gets next_bookings, start_booking, stop_booking and a richer log_booking, and books with Claude in Chrome but stops before payment | Two people booking from two phones can double-book; the deadline list alone didn't get anything booked | A shared lock that never expires, letting Claude pay |
 | 8 Nov 2026 | Reminders come from one set of rules in shared/alerts.ts: the bell lists them and the Mac mini pushes the same ones (Web Push, VAPID keys in .env). Morning reminders at 9 AM in the phone's own zone, Today at 7:30 AM, Tomorrow at 7 PM, an hour before booked plans, and a note to the other person when someone books. Each person picks the kinds in their profile | One source means the list and the notifications never disagree; the phone's zone keeps reminders sensible at home and abroad | Storing reminders as rows, email reminders, a native app for notifications |
@@ -377,6 +378,7 @@ Every real decision gets a row here, newest first, so future-us and Claude know 
 | 1 Nov 2026 | A new version waits for a tap: the sync pill says so, and the app checks when reopened and every 30 minutes | A reload should never land mid-edit or at a counter, and a Home Screen app can stay open for days | Silent automatic reload |
 | 1 Nov 2026 | Delete moves items, checklist entries and spending to a Deleted list with Restore, and most changes offer Undo; search covers everything, labelling stays not chosen and skipped ideas | Safer with two people editing, and nothing should be hard to find | Permanent delete |
 | 1 Nov 2026 | Tandem stays for two people with no login; anything new must not block opening it to others later (see Path to more people) | Only Parth and Sam use it now | Clerk or Google login now |
+| 24 Dec 2026 | Plans with a start time, or a part of the day like Evening, always run by the clock. Only plans without either have a drag handle, and Order places just those. Replaces the 1 Nov choice that a dragged order beats start times | A 1 PM lunch sat below a 5:30 PM kayak because the day had once been dragged | Keeping the dragged order with a warning; changing times by dragging |
 | 1 Nov 2026 | A day can be dragged into its own order, kept in an Order column; Checks warns when that order contradicts start times. Places come from a pasted Google or Apple Maps link or a pin dropped on the map | Planning by hand should be as easy as planning with Claude | Reorder by editing times |
 | 2 Nov 2026 | Each traveller has Travel details across trips: rental car company (Avis by default) and discount codes and memberships, editable in the profile and by Claude (get_travellers, update_traveller); matching codes show on bookings. No passport, licence or card numbers | Bookings should use the right company and codes without remembering them | Codes in booking notes |
 | 2 Nov 2026 | Times show in 12-hour form (9:30 AM, 9:30 to 10:30 AM); an item in another time zone names it (India time, Singapore time) and flight times carry their airport (11:35 PM BOM time). Stored times stay 24-hour | Easier to read, and a flight can't be misread across time zones | 24-hour display |

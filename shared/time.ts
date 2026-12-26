@@ -111,29 +111,35 @@ export function plannedStatus(trip: Trip, item: Item): string {
   return booking?.booked ? 'Booked' : booking ? 'To book' : 'No booking'
 }
 
-/** The day's timeline. Optional plans are left out; they have their own list. */
+/** Only a plan with no time can be put anywhere in its day. A start time, or a part of the day like
+ * Evening, decides where the rest go. */
+export const canReorder = (item: Item): boolean => startMinutes(item) === null
+
+/** The day's timeline. Optional plans are left out; they have their own list.
+ * Plans with a time, or a part of the day, always run by the clock; a saved Order only places the
+ * rest. A dragged day used to keep its order whatever the times said, so a 1 PM lunch sat below a
+ * 5:30 PM kayak (Day 2, 24 Dec 2026). */
 export function dayItems(trip: Trip, day: number): Item[] {
-  // Stable sort on instants keeps sheet order for untimed items.
   const items = trip.items.filter((i) => i.day === day && i.status !== 'Skip' && !isOptional(i))
-  const placed = items.map((item, index) => ({ item, index, at: itemStart(trip, item) }))
+  const dragged = items.some((i) => i.order !== null)
+  const free = (i: Item) => canReorder(i) && i.order !== null
+  // Untimed plans stay after the one they are listed with, or go last on a day someone has dragged.
   let last = -Infinity
-  for (const p of placed) {
-    if (p.at === null) p.at = last
-    else last = p.at
-  }
-  const byTime = placed.sort((a, b) => (a.at as number) - (b.at as number) || a.index - b.index).map((p) => p.item)
-  // A day someone has dragged into order keeps that order. A plan added since (no Order yet) slots
-  // in by its time among them, not at the end: a 9:30 AM drive added after the day was dragged
-  // once sat below the 10 PM stargazing (Day 3, 26 Nov 2026). An untimed one still goes last.
-  if (!items.some((i) => i.order !== null)) return byTime
-  const when = new Map(placed.map((p) => [p.item.id, itemStart(trip, p.item)]))
-  const ordered = byTime.map((item, at) => ({ item, at })).filter((x) => x.item.order !== null).sort((a, b) => (a.item.order as number) - (b.item.order as number) || a.at - b.at).map((x) => x.item)
-  const out = [...ordered]
-  for (const item of byTime.filter((i) => i.order === null)) {
-    const at = when.get(item.id)
-    const before = at === null || at === undefined ? -1 : out.findIndex((o) => { const t = when.get(o.id); return t !== null && t !== undefined && t > at })
-    if (before < 0) out.push(item)
-    else out.splice(before, 0, item)
+  const placed = items.filter((i) => !free(i)).map((item, index) => {
+    const start = itemStart(trip, item)
+    if (start !== null) last = start
+    return { item, index, at: start ?? (dragged ? Infinity : last) }
+  })
+  const out = placed
+    .sort((a, b) => (a.at === b.at ? (a.item.order ?? Infinity) - (b.item.order ?? Infinity) || a.index - b.index : a.at - b.at))
+    .map((p) => p.item)
+  // Each dragged untimed plan follows the plan it was dropped after, even if that one's time has changed.
+  for (const item of items.filter(free).sort((a, b) => a.order! - b.order!)) {
+    let after = -1
+    out.forEach((o, at) => {
+      if (o.order !== null && o.order <= item.order! && (after < 0 || o.order >= out[after].order!)) after = at
+    })
+    out.splice(after + 1, 0, item)
   }
   return out
 }

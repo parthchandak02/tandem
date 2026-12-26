@@ -118,28 +118,100 @@ export function packingList(days: { pieces: string[] }[]): { piece: string; days
   return [...count].map(([piece, days]) => ({ piece, days })).sort((a, b) => b.days - a.days || a.piece.localeCompare(b.piece))
 }
 
-/** What kind of clothing a piece is, for its icon. */
-export type WearKind = 'jacket' | 'layer' | 'shoe' | 'swim' | 'hat' | 'smart' | 'bottom' | 'top'
+/** The broad kinds of clothing, for grouping. */
+export type WearKind = 'jacket' | 'layer' | 'shoe' | 'swim' | 'hat' | 'smart' | 'bottom' | 'top' | 'under'
 
-const KINDS: [WearKind, RegExp][] = [
-  ['swim', /\b(swim|bikini|trunks|towel)/i],
-  ['jacket', /\b(jacket|raincoat|coat|parka|poncho|shell|puffer)\b/i],
-  ['shoe', /\b(boots?|shoes?|socks|sneakers|trainers|runners|sandals|slip-ons?|flats|heels|loafers)\b/i],
-  ['hat', /\b(hat|cap|beanie|gloves|sunglasses|scarf|buff)\b/i],
-  ['smart', /\b(blazer|dress|collared|chinos|smart|suit|heels)\b/i],
-  ['layer', /\b(fleece|quarter-zip|vest|base top|sweater|jumper|merino|cardigan|hoodie|overshirt|layers?|thermal)\b/i],
-  ['bottom', /\b(pants|trousers|leggings|jeans|shorts|joggers|skirt)\b/i],
-]
+// Every type of clothing with its own icon (web/components/clothes.ts): its kind, a word or two for
+// the day card, and how to spot it. The first match wins, so a more exact type sits above a looser
+// one, and within a kind the most telling comes first.
+const TYPES = {
+  trunks: ['swim', 'Swim', /\b(trunks|board ?shorts|swim shorts)\b/i],
+  swimsuit: ['swim', 'Swim', /\b(swim\w*|bikini|wetsuit)\b/i],
+  towel: ['swim', 'Towel', /\btowels?\b/i],
+  vest: ['layer', 'Vest', /\b(vest|gilet)\b/i],
+  rain: ['jacket', 'Rain jacket', /\b(rain ?(jacket|coat|shell)|raincoat|waterproof (jacket|coat)|poncho)\b/i],
+  puffer: ['jacket', 'Puffer', /\b(puffer|down (jacket|coat)|parka)\b/i],
+  quarterzip: ['layer', 'Quarter-zip', /\b(quarter|half)[- ]zip\b/i],
+  fleece: ['layer', 'Fleece', /\bfleece\b/i],
+  coat: ['jacket', 'Jacket', /\b(jacket|coat|shell|windbreaker)\b/i],
+  dress: ['smart', 'Dress', /\bdress(es)?\b(?! (shoes|shirt))/i],
+  boots: ['shoe', 'Boots', /\b(boots?|gumboots|wellies)\b/i],
+  trail: ['shoe', 'Trail shoes', /\b(trail (runners|shoes)|hiking shoes)\b/i],
+  sandals: ['shoe', 'Sandals', /\b(sandals?|water shoes|shoes that can get wet)\b/i],
+  flipflops: ['shoe', 'Flip-flops', /\b(flip[- ]?flops|jandals)\b/i],
+  heels: ['shoe', 'Heels', /\bheels\b/i],
+  sneakers: ['shoe', 'Sneakers', /\b(sneakers|trainers|runners|(walking|running|tennis) shoes)\b/i],
+  slipons: ['shoe', 'Shoes', /\b(slip-ons?|loafers|flats|shoes?)\b/i],
+  socks: ['under', 'Socks', /\bsocks?\b/i],
+  beanie: ['hat', 'Beanie', /\b(beanie|(warm|wool|woolly) hat)\b/i],
+  gloves: ['hat', 'Gloves', /\b(gloves?|mittens?)\b/i],
+  cap: ['hat', 'Cap', /\bcaps?\b/i],
+  sunhat: ['hat', 'Sun hat', /\bhats?\b/i],
+  sunglasses: ['hat', 'Sunglasses', /\bsunglasses\b/i],
+  scarf: ['hat', 'Scarf', /\b(scarf|scarves|buff|neck (gaiter|warmer)|shawl)\b/i],
+  umbrella: ['hat', 'Umbrella', /\bumbrella\b/i],
+  blazer: ['smart', 'Blazer', /\b(blazer|suit)\b/i],
+  collared: ['smart', 'Smart shirt', /\b(collared|dress shirt|button[- ](up|down)|polo|smart)\b/i],
+  sportsbra: ['under', 'Sports bra', /\bsports bras?\b/i],
+  bra: ['under', 'Bra', /\bbras?\b/i],
+  underwear: ['under', 'Underwear', /\b(underwear|boxers|briefs|knickers)\b/i],
+  pyjamas: ['under', 'Pyjamas', /\b(pyjamas|pajamas|sleep (set|shirt)|sleepwear)\b/i],
+  leggings: ['bottom', 'Leggings', /\b(leggings|tights|long johns)\b/i],
+  base: ['layer', 'Base layer', /\b(base (top|layer)|thermals?|merino (top|tee|base))\b/i],
+  hoodie: ['layer', 'Hoodie', /\bhoodie\b/i],
+  sweater: ['layer', 'Sweater', /\b(sweater|jumper|pullover|cardigan|knit|merino|layers?|overshirt)\b/i],
+  joggers: ['bottom', 'Joggers', /\b(joggers|sweatpants|track ?pants)\b/i],
+  jeans: ['bottom', 'Jeans', /\bjeans\b/i],
+  hiking: ['bottom', 'Hiking trousers', /\b(hiking|cargo) (pants|trousers)\b/i],
+  trousers: ['bottom', 'Trousers', /\b(pants|trousers|chinos|slacks)\b/i],
+  skirt: ['bottom', 'Skirt', /\bskirt\b/i],
+  shorts: ['bottom', 'Shorts', /\bshorts\b/i],
+  clothes: ['top', 'Spare clothes', /\bclothes\b/i],
+  tank: ['top', 'Tank top', /\b(tank|cami(sole)?)\b/i],
+  sunshirt: ['top', 'Sun shirt', /\b(sun shirt|sun hoody|rash ?(guard|vest))\b/i],
+  longsleeve: ['top', 'Long sleeves', /\blong[- ]sleeves?\b/i],
+  tee: ['top', 'Tee', /\b(tees?|t-?shirts?|tops?)\b/i],
+} satisfies Record<string, [WearKind, string, RegExp]>
 
-export const kindOf = (piece: string): WearKind => KINDS.find(([, re]) => re.test(piece))?.[0] ?? 'top'
+export type WearType = keyof typeof TYPES
+const TYPE_LIST = Object.keys(TYPES) as WearType[]
 
-/** The few kinds worth showing on a day's chip, most telling first: what sets the day apart. */
-export function chipKinds(pieces: string[], max = 3): WearKind[] {
-  const order: WearKind[] = ['jacket', 'swim', 'layer', 'hat', 'smart', 'shoe', 'bottom', 'top']
-  const kinds = new Set(pieces.map(kindOf))
+/** The type of clothing a piece is, or null when it doesn't read as clothing. Plain "swimwear" is
+ * trunks for a men's cut. */
+export function typeOf(piece: string, cut: Wear['cut'] = ''): WearType | null {
+  if (cut === 'mens' && /\bswimwear\b/i.test(piece)) return 'trunks'
+  return TYPE_LIST.find((t) => TYPES[t][2].test(piece)) ?? (/\b(shirt|blouse)\b/i.test(piece) ? 'collared' : null)
+}
+
+export const kindOf = (piece: string): WearKind => {
+  const type = typeOf(piece)
+  // A plain shirt has the collared icon but is still an everyday top.
+  return type && TYPES[type][2].test(piece) ? TYPES[type][0] : 'top'
+}
+
+/** A kind's own icon and words, for when the travellers wear different types of it. */
+const KIND_CHIP: Record<WearKind, WearChip> = {
+  jacket: { type: 'coat', word: 'Jacket' }, layer: { type: 'sweater', word: 'Layers' }, shoe: { type: 'sneakers', word: 'Good shoes' },
+  swim: { type: 'swimsuit', word: 'Swim' }, hat: { type: 'sunhat', word: 'Hat' }, smart: { type: 'collared', word: 'Smart' },
+  bottom: { type: 'trousers', word: 'Trousers' }, top: { type: 'tee', word: 'Everyday clothes' }, under: { type: 'underwear', word: 'Underwear' },
+}
+
+export interface WearChip { type: WearType; word: string }
+
+/**
+ * What a day calls for, most telling first, one per kind. It names the exact type when everyone wears
+ * it (Rain jacket, Beanie), and the kind when they differ: a fleece and a quarter-zip are Layers.
+ */
+export function dayChips(rows: string[][], max = 6): WearChip[] {
+  const order: WearKind[] = ['jacket', 'swim', 'layer', 'hat', 'smart', 'shoe']
+  const worn = rows.filter((r) => r.length)
+  const shown = order.filter((k) => worn.some((r) => r.some((p) => kindOf(p) === k))).slice(0, max)
   // Everyday tops and bottoms only show when the day calls for nothing else.
-  const shown = order.filter((k) => kinds.has(k) && k !== 'top' && k !== 'bottom').slice(0, max)
-  return shown.length ? shown : ['top']
+  if (!shown.length) return [KIND_CHIP.top]
+  return shown.map((k) => {
+    const type = TYPE_LIST.find((t) => TYPES[t][0] === k && worn.every((r) => r.some((p) => typeOf(p) === t)))
+    return type ? { type, word: TYPES[type][1] } : KIND_CHIP[k]
+  })
 }
 
 /**

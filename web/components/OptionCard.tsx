@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Research } from '../../shared/trip'
 import { Icon } from './Icon'
 import { Info } from './Info'
+import { PhotoStrip } from './PhotoStrip'
 
 export const KIND_ICON: Record<string, string> = {
   Hotel: 'hotel', Motel: 'motel', Lodge: 'lodge', 'B&B': 'bnb', Apartment: 'apartment', 'Holiday home': 'house', Resort: 'resort',
@@ -32,7 +33,6 @@ export function siteOf(link: string): { host: string; name: string } | null {
 
 function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowId: string; kind: string; research: Research; name: string }) {
   const [google, setGoogle] = useState<{ src: string; credit: string }[] | null>(null)
-  const [at, setAt] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const saved = research.photos.map((src) => ({ src, credit: research.photoCredit }))
   // Only asks Google when nothing is saved, and only once the card is on screen.
@@ -49,29 +49,10 @@ function Gallery({ tripId, rowId, kind, research, name }: { tripId: string; rowI
     return () => seen.disconnect()
   }, [saved.length, google, tripId, rowId])
   const photos = saved.length ? saved : (google ?? [])
-  const go = (i: number) => {
-    const el = box.current?.querySelector('[data-strip]') as HTMLElement | null
-    el?.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
-  }
+  if (photos.length) return <PhotoStrip photos={photos} name={name} />
   return (
-    <div ref={box} className={`relative w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b ${photos.length || google === null && !saved.length ? 'aspect-[16/9]' : 'h-14'}`}>
-      {photos.length > 0 ? (
-        <div data-strip onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="flex size-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" aria-label={`Photos of ${name}`}>
-          {photos.map((p, i) => <img key={p.src} src={p.src} alt={i === 0 ? name : ''} loading="lazy" decoding="async" className="size-full shrink-0 snap-center object-cover" />)}
-        </div>
-      ) : (
-        <div className="flex size-full items-center justify-end pr-4 text-white/70"><Icon name={KIND_ICON[kind] ?? 'flag'} size={photos.length || google === null ? 44 : 26} /></div>
-      )}
-      {photos.length > 1 && (
-        <>
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
-            {photos.map((p, i) => <span key={p.src} className={`size-1.5 rounded-full ${i === at ? 'bg-white' : 'bg-white/50'}`} />)}
-          </div>
-          {at > 0 && <button onClick={() => go(at - 1)} aria-label="Previous photo" className="press absolute top-1/2 left-2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white md:flex"><span className="rotate-90"><Icon name="chevron" size={18} /></span></button>}
-          {at < photos.length - 1 && <button onClick={() => go(at + 1)} aria-label="Next photo" className="press absolute top-1/2 right-2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white md:flex"><span className="-rotate-90"><Icon name="chevron" size={18} /></span></button>}
-        </>
-      )}
-      {photos[at]?.credit && <span className="absolute right-2 bottom-1.5 max-w-[60%] truncate text-[10px] font-medium text-white/80 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">{photos[at].credit}</span>}
+    <div ref={box} className={`relative w-full overflow-hidden bg-gradient-to-br from-photo-a to-photo-b ${google === null ? 'aspect-[16/9]' : 'h-14'}`}>
+      <div className="flex size-full items-center justify-end pr-4 text-white/70"><Icon name={KIND_ICON[kind] ?? 'flag'} size={google === null ? 44 : 26} /></div>
     </div>
   )
 }
@@ -110,7 +91,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
   const site = siteOf(link)
   const [logo, setLogo] = useState(true)
   return (
-    <article data-row={rowId} aria-label={name} className={`flex flex-col overflow-hidden rounded-card bg-card ${full ? 'w-full border-2 border-line' : 'shadow-card w-[80vw] max-w-[20rem] shrink-0 snap-start sm:w-[20rem] md:w-auto md:max-w-none md:shrink'} ${pick ? 'ring-2 ring-sun' : ''}`}>
+    <article data-row={rowId} aria-label={name} className={`flex flex-col overflow-hidden rounded-card bg-card ${full ? 'w-full border border-line' : 'shadow-card w-[80vw] max-w-[20rem] shrink-0 snap-start sm:w-[20rem] md:w-auto md:max-w-none md:shrink'} ${pick ? 'ring-2 ring-sun' : ''}`}>
       <div className="relative">
         <Gallery tripId={tripId} rowId={rowId} kind={kind} research={research} name={name} />
         <span className="absolute top-2 left-2 inline-flex h-7 items-center gap-1 rounded-full bg-card/90 px-2.5 text-[12px] font-bold text-ink backdrop-blur">
@@ -123,7 +104,7 @@ export function OptionCard({ tripId, rowId, name, kind, link, research, why, rat
         <div className="flex items-start gap-2">
           <h3 className="min-w-0 flex-1 text-[17px] leading-snug font-extrabold">{name}</h3>
           {site && logo && (
-            <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg border-2 border-line bg-white">
+            <a href={link} target="_blank" rel="noreferrer" title={`Open on ${site.name}`} aria-label={`Open on ${site.name}`} className="press mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-white">
               <img src={api(`/api/logo/${site.host}`)} alt="" width={18} height={18} onError={() => setLogo(false)} />
             </a>
           )}

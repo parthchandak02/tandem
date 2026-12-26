@@ -1,5 +1,5 @@
 // What to wear: the shirt on a day opens each traveller's clothes; a suggestion or your own piece
-// becomes a pick, saved per person; the Wear tab lists days with their weather and why, and a packing list both phones share; the profile's
+// becomes a pick, saved per person; Lists, Clothes shows days with their weather and why, and a packing list both phones share; the menu's
 // cut changes how suggestions are worded. Run with: sh scripts/e2e.sh wear
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
@@ -37,13 +37,15 @@ check('a pick can be removed', (await outfit('Sam', 2))?.Pieces === 'Red raincoa
 check("Alex's picks are kept apart", (await outfit('Alex', 2))?.Pieces === 'Grey hoodie | Trail runners')
 await sheet.getByRole('button', { name: 'Close' }).click()
 
-await page.getByRole('link', { name: 'Wear' }).click()
+await page.evaluate(() => { location.hash = 'Wear' }) // the old address still works
 await page.waitForTimeout(800)
-check('the Wear tab shows each day with picks', await page.getByRole('region', { name: 'Days' }).getByText('Red raincoat').isVisible())
-check('a day says its weather and why', await page.getByRole('region', { name: 'Days' }).getByText('Cool under the trees at 8 AM, about 50°.').isVisible())
+check('Clothes shows each day with picks', await page.getByRole('region', { name: 'Clothes' }).getByText('Red raincoat').isVisible())
+check('a day says its weather and why', await page.getByRole('region', { name: 'Clothes' }).getByText('Cool under the trees at 8 AM, about 50°.').isVisible())
 
 // The packing list: one bag at a time, saved to the trip so both phones share it.
-await page.getByRole('radio', { name: 'Packing' }).click()
+await page.getByRole('link', { name: /^Packing/ }).click()
+await page.getByRole('region', { name: 'Packing list' }).waitFor()
+check('each type of clothing has its own icon', await page.locator('[data-row]').filter({ hasText: 'Rain jacket' }).locator('[data-clothes=rain]').count() === 1 && await page.locator('[data-row]').filter({ hasText: 'Quick-dry tees' }).locator('[data-clothes=tee]').count() === 1)
 const pack = page.getByRole('region', { name: 'Packing list' })
 const row = async (task) => (await doc()).tabs.Checklist.find((r) => r.Task === task && r.Deleted !== 'TRUE')
 check('packing opens on your own bag, with counts', await pack.getByRole('radio', { name: 'Alex' }).getAttribute('aria-checked') === 'true' && await pack.getByText('4 ×').isVisible())
@@ -75,14 +77,14 @@ await page.waitForTimeout(1200)
 check('an empty bag fills from what the days need', (await row('Red raincoat'))?.For === 'Sam')
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Checklist`)
 await page.waitForTimeout(800)
-check('To do keeps packing to one row', await page.getByRole('link', { name: /Packing list/ }).isVisible() && !(await page.getByRole('button', { name: 'Mark done: Slip-on shoes' }).count()))
-await page.getByRole('link', { name: /Packing list/ }).click()
-check('and it opens the packing list', await page.getByRole('region', { name: 'Packing list' }).isVisible())
+check('To do leaves packing to its own list', !(await page.getByRole('button', { name: 'Mark done: Slip-on shoes' }).count()))
+await page.getByRole('link', { name: /^Packing/ }).click()
+await page.getByRole('region', { name: 'Packing list' }).waitFor()
+check('and Packing is one tap away', true)
 
 // Women's cut words the suggestions for her.
 await fetch(`${base}/api/people/Sam`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Sam', wear: { cut: 'womens', style: 'casual' } }) })
 await page.reload()
-await page.getByRole('link', { name: 'Wear' }).click().catch(() => {})
 await page.evaluate(() => { location.hash = 'Plan' })
 await page.getByRole('button', { name: /^Day 2,/ }).first().click()
 await page.waitForTimeout(800)

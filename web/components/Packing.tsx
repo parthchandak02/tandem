@@ -3,15 +3,17 @@
 import { useEffect, useState } from 'react'
 import type { ChecklistItem, Trip } from '../../shared/trip'
 import { countOf, ownerOf, packGroups, packItems, SHARED } from '../../shared/packing'
-import { packingList } from '../../shared/wear'
+import { packingList, typeOf, type WearType } from '../../shared/wear'
 import { tempsIn } from '../../shared/weather'
+import { usePeople } from '../lib/people'
 import { useTripWeather } from '../lib/weather'
 import { lastReveal, REVEAL_EVENT } from '../lib/reveal'
 import { Choice } from './Choice'
-import { Icon } from './Icon'
+import { ClothesIcon, Icon } from './Icon'
 import { Info } from './Info'
-import { PackTick } from './ItemRow'
+import { Tick } from './ItemRow'
 import { Progress } from './Progress'
+import { ui } from './ui'
 
 export interface PackActions {
   onPack: (c: ChecklistItem) => void
@@ -22,22 +24,23 @@ export interface PackActions {
   onAdd: (tasks: string[], who: string) => void
 }
 
-const GROUP_ICON: Record<string, string> = {
-  Everyday: 'shirt', 'Warm days': 'shirt', 'Cold and mountain': 'layer', Water: 'swim', 'Travel and dinners': 'smart',
-  'Sleep and underwear': 'moon', Accessories: 'hat', Shoes: 'shoe', Gear: 'bag', Toiletries: 'spa',
+const GROUP_CLOTHES: Record<string, WearType> = {
+  Everyday: 'tee', 'Warm days': 'shorts', 'Cold and mountain': 'puffer', Water: 'swimsuit', 'Travel and dinners': 'collared',
+  'Sleep and underwear': 'pyjamas', Accessories: 'cap', Shoes: 'sneakers',
 }
 
-const small = 'press flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-line px-3 text-sm font-bold'
+const small = ui.secondary.replace('px-4 text-[15px]', 'px-3 text-sm')
 
-function PackRow({ item, open, onToggle, actions }: { item: ChecklistItem; open: boolean; onToggle: () => void; actions: PackActions }) {
+function PackRow({ item, icon, open, onToggle, actions }: { item: ChecklistItem; icon: WearType | null; open: boolean; onToggle: () => void; actions: PackActions }) {
   const { unit } = useTripWeather()
   return (
-    <li data-row={item.id} className="border-b-2 border-dashed border-line last:border-b-0">
+    <li data-row={item.id} className="border-b border-line last:border-b-0">
       <div className="flex min-h-12 items-stretch">
-        <PackTick packed={item.done} label={item.task} onTick={() => actions.onPack(item)} />
+        <Tick words={['Mark packed', 'Mark not packed']} done={item.done} label={item.task} onTick={() => actions.onPack(item)} />
         <button type="button" data-open onClick={onToggle} aria-expanded={open} className="press flex min-w-0 flex-1 items-center gap-2 py-2 pr-3 text-left">
+          {icon && <span className="shrink-0 text-muted"><ClothesIcon type={icon} size={20} /></span>}
           <span className="min-w-0 flex-1">
-            <span className={`block text-[15px] leading-snug font-semibold ${item.done ? 'text-muted line-through decoration-2' : ''}`}>
+            <span className={`block text-[15px] leading-snug font-semibold ${item.done ? 'text-muted' : ''}`}>
               {item.count > 1 && <span className="mr-1.5 font-extrabold tabular-nums">{item.count} ×</span>}{item.task}
             </span>
             {item.notes && <span className="block text-[13px] leading-snug font-medium text-muted">{tempsIn(item.notes, unit)}</span>}
@@ -48,7 +51,7 @@ function PackRow({ item, open, onToggle, actions }: { item: ChecklistItem; open:
       </div>
       {open && (
         <div data-edit className="enter flex flex-wrap items-center gap-2 pb-3 pl-12">
-          <span className="flex items-center rounded-xl border-2 border-line" role="group" aria-label={`How many: ${item.task}`}>
+          <span className="flex items-center rounded-xl border border-line" role="group" aria-label={`How many: ${item.task}`}>
             <button type="button" disabled={item.count < 2} onClick={() => actions.onCount(item, item.count - 1)} aria-label="One fewer" className="press flex size-11 items-center justify-center disabled:opacity-30"><Icon name="minus" size={18} /></button>
             <span className="min-w-6 text-center text-[15px] font-bold tabular-nums">{item.count}</span>
             <button type="button" onClick={() => actions.onCount(item, item.count + 1)} aria-label="One more" className="press flex size-11 items-center justify-center"><Icon name="plus" size={18} /></button>
@@ -66,7 +69,7 @@ function AddRow({ who, onAdd }: { who: string; onAdd: (task: string) => void }) 
   const [text, setText] = useState('')
   return (
     <form data-edit onSubmit={(e) => { e.preventDefault(); if (text.trim()) onAdd(text.trim()); setText('') }} className="flex gap-2">
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={who === SHARED ? 'Add something shared' : `Add for ${who}`} aria-label={who === SHARED ? 'Add something shared' : `Add for ${who}`} autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-dashed border-muted bg-card px-3 font-medium text-ink placeholder:text-muted" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={who === SHARED ? 'Add something shared' : `Add for ${who}`} aria-label={who === SHARED ? 'Add something shared' : `Add for ${who}`} autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-card px-3 font-medium text-ink placeholder:text-muted" />
       {text.trim() && <button className="press min-h-11 rounded-xl bg-teal px-4 font-bold text-on-teal">Add</button>}
     </form>
   )
@@ -98,17 +101,18 @@ export function Packing({ trip, who, days, actions }: { trip: Trip; who: string;
   const packed = countOf(mine.filter((c) => c.done))
   const toBuy = mine.filter((c) => c.toBuy && !c.done)
   const shopping = buying && toBuy.length > 0
+  const [people] = usePeople()
+  const cut = people.find((p) => p.name === bag)?.wear.cut
   const groups = packGroups(trip, shopping ? toBuy : mine)
   const fromDays = bag === SHARED ? [] : packingList(days.map((d) => ({ pieces: d.find((r) => r.who === bag)?.pieces ?? [] }))).map((p) => p.piece)
   return (
     <section aria-label="Packing list" className="grid gap-3">
-      <h2 className="font-hand hidden items-center gap-1 px-1 text-teal md:flex">Packing list</h2>
       <Choice label="Whose bag" hideLabel value={bag} onChange={(b) => { setBag(b); setOpen(''); setBuying(false) }} options={[...trip.travellers, SHARED].map((t) => ({ value: t, label: t }))} />
       {mine.length > 0 && (
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1"><Progress done={packed} total={total} label={packed === total ? 'All packed' : `${packed} of ${total} packed`} /></div>
           {toBuy.length > 0 && (
-            <button type="button" onClick={() => setBuying(!buying)} aria-pressed={shopping} className={`press min-h-11 shrink-0 rounded-full border-2 border-hot px-3.5 text-sm font-bold ${shopping ? 'bg-hot text-white' : 'text-hot'}`}>To buy <span className="tabular-nums">{countOf(toBuy)}</span></button>
+            <button type="button" onClick={() => setBuying(!buying)} aria-pressed={shopping} className={`press min-h-11 shrink-0 rounded-xl border px-3 text-sm font-bold ${shopping ? 'border-hot bg-hot/12 text-hot' : 'border-line bg-card text-ink'}`}>To buy <span className="tabular-nums">{countOf(toBuy)}</span></button>
           )}
           <Info label="About the packing list">Ticks are shared, so both phones show what is packed. Tap a row to change how many, or to mark what still has to be bought.</Info>
         </div>
@@ -119,16 +123,18 @@ export function Packing({ trip, who, days, actions }: { trip: Trip; who: string;
           {fromDays.length > 0 && <button data-edit type="button" onClick={() => actions.onAdd(fromDays, bag)} className="press min-h-11 rounded-xl bg-teal px-4 font-bold text-on-teal">Fill from the days</button>}
         </div>
       )}
+      <div className={`${ui.columns} empty:hidden`}>
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
-          <h3 className="mb-1 flex items-center gap-1.5 px-1 text-[15px] font-bold">
-            <span className="text-teal"><Icon name={GROUP_ICON[g.label] ?? 'bag'} size={17} /></span>{g.label}<span className="font-semibold text-muted tabular-nums">{g.total}</span>
+          <h3 className={`${ui.label} mb-1.5 flex items-center gap-1.5`}>
+            <span>{GROUP_CLOTHES[g.label] ? <ClothesIcon type={GROUP_CLOTHES[g.label]} size={19} /> : <Icon name={g.label === 'Toiletries' ? 'spa' : 'bag'} size={17} />}</span>{g.label}<span className="font-semibold text-muted tabular-nums">{g.total}</span>
           </h3>
           <ul className="shadow-card rounded-card bg-card">
-            {g.items.map((c) => <PackRow key={c.id} item={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? '' : c.id)} actions={actions} />)}
+            {g.items.map((c) => <PackRow key={c.id} item={c} icon={GROUP_CLOTHES[g.label] ? typeOf(c.task, cut) ?? GROUP_CLOTHES[g.label] : null} open={open === c.id} onToggle={() => setOpen(open === c.id ? '' : c.id)} actions={actions} />)}
           </ul>
         </section>
       ))}
+      </div>
       <AddRow who={bag} onAdd={(task) => actions.onAdd([task], bag)} />
     </section>
   )

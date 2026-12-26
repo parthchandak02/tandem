@@ -64,7 +64,7 @@ function useSpots(trip: Trip, query: string): Hit[] {
 function Row({ hit, query, active, onPick }: { hit: Hit; query: string; active: boolean; onPick: () => void }) {
   return (
     <button data-hit={hit.key} onClick={onPick} aria-current={active ? 'true' : undefined} className={`press flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left ${active ? 'bg-paper' : ''}`}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-line text-teal"><Icon name={iconFor(hit)} size={18} /></span>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-teal"><Icon name={iconFor(hit)} size={18} /></span>
       <span className="min-w-0 flex-1">
         <span className="block leading-snug font-semibold"><Marked text={hit.title} query={query} /></span>
         <span className="block truncate text-[13px] font-semibold text-muted">{hit.note}</span>
@@ -83,7 +83,7 @@ function Row({ hit, query, active, onPick }: { hit: Hit; query: string; active: 
 function Empty({ icon, children }: { icon: string; children: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-muted">
-      <span className="flex size-11 items-center justify-center rounded-full border-2 border-line"><Icon name={icon} size={18} /></span>
+      <span className="flex size-11 items-center justify-center rounded-full border border-line"><Icon name={icon} size={18} /></span>
       <p className="max-w-sm text-sm font-medium text-balance">{children}</p>
     </div>
   )
@@ -143,7 +143,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
     <div role="dialog" aria-modal="true" aria-label="Search" className="scrim fixed inset-0 z-40 flex flex-col bg-paper md:items-center md:bg-black/50 md:px-6 md:pt-[10vh]" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="enter pt-safe flex min-h-0 w-full flex-1 flex-col md:max-h-[min(78dvh,720px)] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-sheet md:border md:border-line md:bg-paper md:pt-0 md:shadow-2xl" onKeyDown={onKey}>
         <div className={`flex shrink-0 items-center gap-2 pt-3 pb-2 md:pt-4 ${pad}`}>
-          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border-2 border-line bg-card px-3.5 focus-within:border-teal">
+          <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-card px-3.5 focus-within:border-teal">
             <span className="text-muted"><Icon name="search" size={18} /></span>
             <input
               autoFocus value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search this trip" placeholder="Search this trip"
@@ -172,7 +172,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
               <section aria-label="Recent">
                 <h2 className="mb-1.5 flex items-center justify-between px-1 text-sm font-bold text-muted">Recent<button onClick={() => { clearSearches(); setRecent([]) }} className="press -mr-1 min-h-11 px-1 text-sm font-bold text-teal">Clear</button></h2>
                 <div className="flex flex-wrap gap-2">
-                  {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press tap-44 flex h-9 items-center gap-1.5 rounded-full border-2 border-line bg-card px-3 text-[13px] font-bold"><Icon name="undo" size={14} />{r}</button>)}
+                  {recent.map((r) => <button key={r} onClick={() => setQuery(r)} className="press tap-44 flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-[13px] font-bold"><Icon name="undo" size={14} />{r}</button>)}
                 </div>
               </section>
             ) : <Empty icon="search">Plans, stays, bookings, codes, notes or a new place</Empty>)}
@@ -181,7 +181,7 @@ export function Search({ trip, onPick, onClose }: { trip: Trip; onPick: (hit: Hi
                 {!only && <h2 className="mb-1.5 flex items-center gap-1.5 px-1 text-sm font-bold text-muted"><Icon name={GROUP_ICON[group] ?? 'flag'} size={14} />{group}</h2>}
                 <ul className="shadow-card overflow-hidden rounded-card bg-card">
                   {hits.map((h) => (
-                    <li key={h.key} id={`hit-${h.key}`} className="border-b-2 border-dashed border-line last:border-b-0">
+                    <li key={h.key} id={`hit-${h.key}`} className="border-b border-line last:border-b-0">
                       <Row hit={h} query={query} active={order[at] === h} onPick={() => pick(h)} />
                     </li>
                   ))}

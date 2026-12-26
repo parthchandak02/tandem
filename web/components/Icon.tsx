@@ -1,3 +1,5 @@
+import { CLOTHES } from './clothes'
+
 const PATHS: Record<string, string> = {
   today: 'M12 3v2M12 19v2M5.6 5.6 7 7M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   trip: 'M3 20 9 8l4 7 3-4 5 9H3Z',
@@ -70,6 +72,7 @@ const PATHS: Record<string, string> = {
   tub: 'M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-3ZM6 12V5a2 2 0 0 1 3.5-1.3M6 20l-1 2M18 20l1 2',
   spa: 'M12 20c-4 0-8-3-8-8 3 0 6 1.5 8 4 2-2.5 5-4 8-4 0 5-4 8-8 8ZM12 16c-2-3-2-7 0-11 2 4 2 8 0 11Z',
   view: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  photos: 'M7 3h14v14H7V3ZM7 14l4-4 4 4 2.5-2.5L21 15M17 7h.01M17 21H3V7',
   laundry: 'M5 2h14a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1ZM12 18a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM8 6h.01M11 6h.01',
   wifi: 'M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.5h.01',
   pool: 'M2 17c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M8 15V5a2 2 0 0 1 4 0M16 15V5a2 2 0 0 0-4 0M8 9h8',
@@ -81,14 +84,6 @@ const PATHS: Record<string, string> = {
   drop: 'M12 3c3.5 4 6 7 6 10.5a6 6 0 0 1-12 0C6 10 8.5 7 12 3Z',
   // A t-shirt, for what to wear.
   shirt: 'M9 3 4 5.5 2.5 10l3 1.5L7 10v11h10V10l1.5 1.5 3-1.5L20 5.5 15 3c0 1.7-1.3 3-3 3S9 4.7 9 3Z',
-  // Clothing kinds, for what to wear: coat, sweater, boot, swimwear, sun hat, bow tie.
-  jacket: 'M8 3h8l4 4v14h-5v-8h-6v8H4V7l4-4ZM12 3v10',
-  layer: 'M9 4 5 6 3 12l3 1v7h12v-7l3-1-2-6-4-2c-.5 1.5-1.7 2.5-3 2.5S9.5 5.5 9 4ZM6 17h12',
-  shoe: 'M7 3h5v9l7 3c1 .5 2 1.5 2 3v2H4v-3l3-1V3ZM4 17h17',
-  swim: 'M4 6h16v5l-2 8h-4l-2-6-2 6H6l-2-8V6ZM4 9h16',
-  hat: 'M2 16c3 2 17 2 20 0M6 15.5c0-5 2.5-8.5 6-8.5s6 3.5 6 8.5',
-  smart: 'M10 12 3 8v8l7-4Zm4 0 7-4v8l-7-4ZM10 10.5h4v3h-4Z',
-  trousers: 'M6 3h12l1 18h-5l-2-11-2 11H5L6 3ZM6 7h12',
   cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8ZM6 2v2M10 2v2M14 2v2',
 }
 
@@ -96,6 +91,15 @@ export function Icon({ name, size = 22, filled = false }: { name: string; size?:
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />
+    </svg>
+  )
+}
+
+/** A type of clothing. These carry more detail than the other icons, so their line is a little finer. */
+export function ClothesIcon({ type, size = 18 }: { type: keyof typeof CLOTHES; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-clothes={type}>
+      <path d={CLOTHES[type]} />
     </svg>
   )
 }

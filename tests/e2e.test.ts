@@ -13,6 +13,10 @@ const namedChecks = [
   'expanded',
   'wear',
   'nightline',
+  'topbar',
+  'daystrip',
+  'daycard',
+  'nightlink',
 ]
 
 describe('browser e2e', () => {

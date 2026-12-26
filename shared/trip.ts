@@ -3,6 +3,7 @@
 import { parseList } from './changes'
 import { canonical, toBool, toIsoDate, toNumber, toTime, type Row, type TripDoc } from './doc'
 import type { DataTab } from './format'
+import { readPlacePhotos, type Photo } from './placePhotos'
 
 export interface Audit {
   updatedAt: string
@@ -51,7 +52,7 @@ export interface Item extends Audit {
   planB: string
   done: boolean
   placeId: string
-  /** Set once someone drags the day into an order of their own. */
+  /** Set when someone drags the day. It places plans with no time; the clock places the rest. */
   order: number | null
   /** Travel, Adventure, Explore or Relax, as set; empty means work it out from the kind. */
   mix: string
@@ -183,6 +184,8 @@ export interface Place extends Audit {
   /** One real photo of the place; a day shows its main plan's place photo. */
   photo?: string
   photoCredit?: string
+  /** Every photo of the place, the main one first, each with its own credit. */
+  photos?: Photo[]
 }
 
 export interface TripDocument extends Audit {
@@ -441,7 +444,7 @@ export function parseTrip(doc: TripDoc): Trip {
       const lat = toNumber(r.Lat)
       const lng = toNumber(r.Lng)
       if (lat === null || lng === null) return []
-      return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked), photo: r.Photo ?? '', photoCredit: r['Photo credit'] ?? '' }]
+      return [{ ...audit(r), id: r.ID, name: r.Name ?? '', lat, lng, kind: r.Kind ?? '', source: r.Source ?? '', checked: toBool(r.Checked), photo: r.Photo ?? '', photoCredit: r['Photo credit'] ?? '', photos: readPlacePhotos(r) }]
     }),
     documents: (t.Documents ?? []).filter(live).map((r) => ({
       ...audit(r),

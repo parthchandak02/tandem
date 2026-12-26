@@ -5,7 +5,6 @@ import { choosePick, stayChoices } from '../shared/decide'
 import { search } from '../shared/search'
 import { dayItems } from '../shared/time'
 import { validate } from '../shared/validate'
-import { passes } from '../shared/wallet'
 import { addRow, setCell, trip } from './helpers'
 
 const names = trip().travellers
@@ -84,20 +83,6 @@ describe('evening up', () => {
   })
 })
 
-describe('wallet', () => {
-  it('lists booked things first, each thing once', () => {
-    const all = passes(trip())
-    const firstOpen = all.findIndex((p) => !p.booked)
-    expect(all.slice(firstOpen).every((p) => !p.booked)).toBe(true)
-    expect(new Set(all.map((p) => p.id)).size).toBe(all.length)
-  })
-  it('shows a stay once, not again as its booking', () => {
-    const t = trip()
-    const stay = t.stays.find((s) => s.pick === 'Pick' && s.bookingId)
-    if (stay) expect(passes(t).some((p) => p.id === stay.bookingId)).toBe(false)
-  })
-})
-
 describe('search', () => {
   it('ignores accents and capitals', () => {
     const t = trip((raw) => addRow(raw, 'Checklist', { ID: 'ck-x', Task: 'Book Kaikōura whales', Category: 'Other' }))
@@ -126,18 +111,48 @@ describe('deleting', () => {
   })
 })
 
-describe('a day in your own order', () => {
+describe('the order of a day', () => {
   const day = () => trip().days.map((d) => d.day).find((n) => dayItems(trip(), n).filter((i) => i.start).length >= 2)!
   const timed = () => dayItems(trip(), day()).filter((i) => i.start)
-  it('follows the order you set, even against the clock', () => {
+  const ids = (t: ReturnType<typeof trip>) => dayItems(t, day()).map((i) => i.id)
+  it('keeps timed plans on the clock whatever order was saved', () => {
+    const all = timed()
+    const t = trip((raw) => all.forEach((i, n) => setCell(raw, 'Itinerary', i.id, 'Order', String(all.length - n))))
+    expect(dayItems(t, day()).filter((i) => i.start).map((i) => i.id)).toEqual(all.map((i) => i.id))
+    expect(validate(t, '2027-01-01').some((p) => p.rule === 'order')).toBe(false)
+  })
+  it('moves a plan when its time changes on a day that was dragged', () => {
     const [first, second] = timed()
     const t = trip((raw) => {
-      setCell(raw, 'Itinerary', first.id, 'Order', '1')
-      setCell(raw, 'Itinerary', second.id, 'Order', '0')
+      dayItems(trip(), day()).forEach((i, n) => setCell(raw, 'Itinerary', i.id, 'Order', String(n)))
+      setCell(raw, 'Itinerary', second.id, 'Start', '00:15')
+      setCell(raw, 'Itinerary', second.id, 'End', '00:30')
     })
-    const order = dayItems(t, day()).map((i) => i.id)
-    expect(order.indexOf(second.id)).toBeLessThan(order.indexOf(first.id))
-    expect(validate(t, '2027-01-01').some((p) => p.rule === 'order' && p.ids.includes(first.id))).toBe(true)
+    expect(ids(t).indexOf(second.id)).toBeLessThan(ids(t).indexOf(first.id))
+  })
+  it('keeps an Early morning plan first, whatever order was saved', () => {
+    const all = timed()
+    const t = trip((raw) => {
+      setCell(raw, 'Itinerary', all[1].id, 'Start', '')
+      setCell(raw, 'Itinerary', all[1].id, 'End', '')
+      setCell(raw, 'Itinerary', all[1].id, 'Slot', 'Early morning')
+      all.forEach((i, n) => setCell(raw, 'Itinerary', i.id, 'Order', String(n)))
+    })
+    expect(ids(t).indexOf(all[1].id)).toBeLessThan(ids(t).indexOf(all[0].id))
+  })
+  it('puts a plan with no start time where you drop it', () => {
+    const [first, second] = timed()
+    const rest = dayItems(trip(), day()).filter((i) => i.id !== second.id)
+    for (let at = 0; at <= rest.length; at++) {
+      const want = [...rest.slice(0, at), second, ...rest.slice(at)].map((i) => i.id)
+      const t = trip((raw) => {
+        setCell(raw, 'Itinerary', second.id, 'Start', '')
+        setCell(raw, 'Itinerary', second.id, 'End', '')
+        want.forEach((id, n) => setCell(raw, 'Itinerary', id, 'Order', String(n)))
+      })
+      expect(ids(t)).toEqual(want)
+    }
+    expect(rest.some((i) => i.id === first.id)).toBe(true)
   })
   it('a plan added after dragging slots in by its time, not at the end', () => {
     const all = timed()

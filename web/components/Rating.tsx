@@ -25,7 +25,7 @@ export function RateIt({ item, onRate, onReview }: { item: Item; onRate: (stars:
     return item.rating ? <p className="flex items-center gap-2 text-sm font-semibold text-muted"><Stars value={item.rating} size={16} />{WORDS[item.rating]}</p> : null
   }
   return (
-    <section aria-label="How was it?" className="rounded-2xl border-2 border-dashed border-line p-3">
+    <section aria-label="How was it?" className="rounded-xl border border-line p-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">How was it?</h3>
         {item.rating ? <span className="text-sm font-semibold text-muted">{WORDS[item.rating]}</span> : null}
@@ -49,7 +49,7 @@ export function RateIt({ item, onRate, onReview }: { item: Item; onRate: (stars:
           placeholder="A line about it"
           aria-label="Review"
           onBlur={(e) => e.target.value.trim() !== item.review && onReview(e.target.value.trim())}
-          className="mt-1 min-h-11 w-full rounded-xl border-2 border-line bg-paper px-3 font-medium text-ink"
+          className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-3 font-medium text-ink"
         />
       ) : (
         <button onClick={() => setNote(true)} className="press min-h-11 text-sm font-bold text-teal">Add a note</button>
