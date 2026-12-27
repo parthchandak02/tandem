@@ -2,15 +2,16 @@
 // the codes and files to show at a counter. Both halves work with no signal.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
-import { BOOKING_GROUPS, bookingGroup, deadlineTag, groupOfChip, CATEGORIES, type Category } from '../../shared/booking'
+import { BOOKING_GROUPS, bookingGroup, deadlineTag, groupOfChip, CATEGORIES, type Category, type Tag } from '../../shared/booking'
 import { stayCost } from '../../shared/budget'
 import { docsFor, hasOfflineDoc, onDocCacheChange, savedDocFiles } from '../../shared/documents'
 import { bookingFlights, flightSearch } from '../../shared/links'
 import { driveTime, optionLegs, type Lines } from '../../shared/map'
 import { codesFor } from '../../shared/people'
+import { money } from '../../shared/money'
 import { dayLabel, localDate } from '../../shared/time'
 import type { Booking, Flight, Stay, Trip, TripDocument } from '../../shared/trip'
-import { bookingRows, flightTime, walletSubtitle, type BookingRow } from '../../shared/wallet'
+import { bookingRows, flightTime, rowTitle, type BookingRow } from '../../shared/wallet'
 import { Amount } from '../components/Amount'
 import { BookingFacts } from '../components/BookingFacts'
 import { BookingTag } from '../components/BookingTag'
@@ -19,7 +20,6 @@ import { FlightLinks } from '../components/FlightLinks'
 import { Icon } from '../components/Icon'
 import { StateCircle } from '../components/ItemRow'
 import { Chip, KIND_ICON, OptionCard } from '../components/OptionCard'
-import { Progress } from '../components/Progress'
 import { Page, Parts, ui } from '../components/ui'
 import { db } from '../lib/db'
 import { usePeople } from '../lib/people'
@@ -165,7 +165,7 @@ export function Booked({ trip, row, cachedFiles, now, actions }: { trip: Trip; r
       {booking && <BookingFacts trip={trip} booking={booking} now={now} />}
       {!code && !VIEW && (
         <label data-edit className="text-sm text-muted">Confirmation number
-          <input aria-label={`Confirmation number for ${titleOf(row)}`} autoComplete="off" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => e.target.value.trim() && actions.onConfirm({ bookingId: booking?.id ?? '', flightId: flights[0]?.id ?? '', title: titleOf(row) }, e.target.value.trim())} className={`mt-1 ${ui.field}`} />
+          <input aria-label={`Confirmation number for ${rowTitle(row)}`} autoComplete="off" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => e.target.value.trim() && actions.onConfirm({ bookingId: booking?.id ?? '', flightId: flights[0]?.id ?? '', title: rowTitle(row) }, e.target.value.trim())} className={`mt-1 ${ui.field}`} />
         </label>
       )}
       <Legs flights={flights} code={booking?.confirmation} />
@@ -181,20 +181,24 @@ export function Booked({ trip, row, cachedFiles, now, actions }: { trip: Trip; r
   )
 }
 
-const titleOf = (r: BookingRow) => (r.town && !r.booked ? (r.stay ? `${r.town.base}: ${r.stay.place}` : `${r.town.base}: choose a stay`) : r.stay?.place ?? r.booking?.what ?? (r.flights[0] ? `${r.flights[0].flightNumber} ${r.flights[0].from} to ${r.flights[0].to}` : ''))
 const iconOf = (r: BookingRow) => KIND_ICON[r.stay?.kind || r.booking?.kind || { Stays: 'Stay', Flights: 'Flight', Car: 'Car', Dining: 'Dining', Activities: '', 'Visas and insurance': '' }[r.group]] ?? 'flag'
 
+const isOptional = (r: BookingRow) => !r.booked && r.booking?.priority === 'Optional'
+
 /** One slim line per thing, with the Plan's status circle. Tap it to open the details underneath. */
-function Row({ row, sub, code, open, onToggle, children }: { row: BookingRow; sub: ReactNode; code?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+function Row({ row, sub, code, tag, open, onToggle, children }: { row: BookingRow; sub: string; code?: string; tag?: Tag | null; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <li data-row-ids={row.ids.join(' ')} className={`scroll-mt-20 ${ui.row}`}>
       <button data-open onClick={onToggle} aria-expanded={open} className="press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left">
-        <StateCircle state={row.booked ? 'booked' : row.booking?.priority === 'Optional' ? 'optional' : 'todo'} icon={iconOf(row)} />
+        <StateCircle state={row.booked ? 'booked' : isOptional(row) ? 'optional' : 'todo'} icon={iconOf(row)} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-snug font-semibold">{titleOf(row)}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-medium text-muted">{sub}</span>
+          <span className={`block text-[15px] leading-snug font-semibold ${open ? '' : 'truncate'}`}>{rowTitle(row)}</span>
+          <span className="mt-0.5 flex items-baseline justify-between gap-3 text-[13px] font-medium text-muted">
+            <span className="min-w-0 truncate">{sub}</span>
+            {code && <span className="max-w-[60%] shrink-0 truncate font-mono font-bold text-ink">{code}</span>}
+          </span>
         </span>
-        {code && <span className="max-w-28 shrink-0 truncate font-mono text-sm font-bold">{code}</span>}
+        {tag && <span className="shrink-0"><BookingTag tag={tag} /></span>}
         <span className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={18} /></span>
       </button>
       {open && <div className="px-2 pb-3">{children}</div>}
@@ -224,7 +228,6 @@ export function Bookings({ trip, who, now, booked, openId, actions, cachedFiles 
   const rows = all.filter((r) => (booked ? r.booked : !r.booked || justBooked.includes(r.id)))
   const [open, setOpen] = useState<Set<string>>(new Set())
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n })
-  const allOpen = rows.length > 0 && rows.every((r) => open.has(r.id))
 
   // A night in the Plan, an alert or a search leads to one row: show its half, open it, light it up.
   useEffect(() => {
@@ -237,7 +240,7 @@ export function Bookings({ trip, who, now, booked, openId, actions, cachedFiles 
       } else if ((CATEGORIES as readonly string[]).includes(id)) {
         const group = groupOfChip(id as Category)
         if (!rows.some((r) => r.group === group) && all.some((r) => r.group === group)) location.replace(`#Bookings/${booked ? 'ToBook' : 'Booked'}/${id}`)
-        setTimeout(() => document.querySelector(`[data-group="${group}"]`)?.scrollIntoView({ block: 'start' }), 100)
+        setTimeout(() => (document.querySelector(`[data-group="${group}"]`) ?? document.querySelector('[data-group="Optional"]'))?.scrollIntoView({ block: 'start' }), 100)
       }
     }
     if (openId) show(openId, true)
@@ -247,13 +250,24 @@ export function Bookings({ trip, who, now, booked, openId, actions, cachedFiles 
     return () => removeEventListener(REVEAL_EVENT, ask)
   }, [openId, booked, all.map((r) => `${r.id}${r.booked}`).join()]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The one line under a name: when, how long, and what it costs in the home currency. The local
+  // amount is on the opened card.
   const sub = (r: BookingRow) => {
-    const nights = r.town ? nightsWord(r.town.nights) : ''
-    const cost = r.booking?.costTotal ? <Amount trip={trip} amount={r.booking.costTotal} currency={r.booking.currency} /> : null
-    if (r.booked) return <span>{[r.when ? dayLabel(r.when) : r.booking?.forWhen, nights].filter(Boolean).join(', ')}</span>
     const options = r.town?.options.length ?? 0
-    const price = options > 1 ? null : cost
-    return <>{r.booking && !r.town && <BookingTag tag={deadlineTag(r.booking, today, now)} />}<span>{r.town ? [dayLabel(r.when), nights, options > 1 && `${options} options`].filter(Boolean).join(', ') : r.booking?.forWhen}</span>{price}</>
+    const cost = !r.booked && options <= 1 && r.booking?.costTotal ? money(trip, r.booking.costTotal, r.booking.currency).main : ''
+    return [
+      r.when ? dayLabel(r.when) : r.booking?.forWhen,
+      r.town && nightsWord(r.town.nights),
+      !r.booked && options > 1 && `${options} options`,
+      r.flights.map((f) => f.flightNumber).join(', '),
+      cost,
+    ].filter(Boolean).join(' · ')
+  }
+  // Two dates on one row need telling apart, so the deadline says By. Something optional is never late.
+  const tag = (r: BookingRow): Tag | null => {
+    const t = r.booked || !r.booking ? null : deadlineTag(r.booking, today, now)
+    if (t?.tone === 'late' && isOptional(r)) return null
+    return t?.tone === 'later' ? { ...t, text: `By ${t.text}` } : t
   }
   const detail = (r: BookingRow) => {
     if (r.booked) return <Booked trip={trip} row={r} cachedFiles={saved} now={now} actions={actions} />
@@ -269,19 +283,16 @@ export function Bookings({ trip, who, now, booked, openId, actions, cachedFiles 
     if (r.booking) return <ToBook trip={trip} booking={r.booking} now={now} actions={actions} onMark={() => { setJustBooked((j) => [...j, r.id]); actions.onBooked(r.booking!) }} />
     return <Booked trip={trip} row={r} cachedFiles={saved} now={now} actions={actions} />
   }
-  const groups = BOOKING_GROUPS.map((group) => ({ group, rows: rows.filter((r) => r.group === group) })).filter((g) => g.rows.length)
+  // What you might book waits at the end, so the groups above are only what still has to be done.
+  const groups = [
+    ...BOOKING_GROUPS.map((group) => ({ group, rows: rows.filter((r) => r.group === group && !isOptional(r)) })),
+    { group: 'Optional', rows: rows.filter(isOptional) },
+  ].filter((g) => g.rows.length)
   const left = all.length - done
   return (
     <Page title="Bookings" parts={<Parts label="Bookings" parts={[{ label: 'To book', href: '#Bookings', on: !booked, count: left }, { label: 'Booked', href: '#Bookings/Booked', on: booked, count: done }]} />}>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          {booked ? <p className="px-1 text-sm font-semibold text-muted">{walletSubtitle(done, all.length, trip.documents, saved, VIEW)}</p>
-            : <Progress done={done} total={all.length} label={left ? `${done} of ${all.length} booked` : 'All booked'} />}
-        </div>
-        {rows.length > 1 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(rows.map((r) => r.id)))} aria-pressed={allOpen} className={`${ui.quiet} shrink-0`}>{allOpen ? 'Collapse all' : 'Expand all'}</button>}
-      </div>
       {!booked && trip.bookings.some((b) => !b.booked) && (
-        <button data-edit onClick={() => actions.onBookFlow()} className={`${ui.primary} min-h-12 justify-between md:justify-self-start`}>Book next, one at a time<Icon name="arrow" size={20} /></button>
+        <button data-edit onClick={() => actions.onBookFlow()} className={`${ui.primary} min-h-12 md:justify-self-start`}>Book next<Icon name="arrow" size={20} /></button>
       )}
       {!rows.length && <p className="py-6 text-center font-medium text-muted">{booked ? 'Nothing booked yet' : 'Everything is booked'}</p>}
       <div className={ui.columns}>
@@ -289,7 +300,7 @@ export function Bookings({ trip, who, now, booked, openId, actions, cachedFiles 
           <section key={group} aria-label={group} data-group={group} className="grid scroll-mt-16 gap-1.5">
             <h2 className={ui.label}>{group} <span className="font-medium tabular-nums">{list.length}</span></h2>
             <ul className={ui.card}>
-              {list.map((r) => <Row key={r.id} row={r} sub={sub(r)} code={r.booked ? r.booking?.confirmation || r.flights[0]?.confirmation : ''} open={open.has(r.id)} onToggle={() => toggle(r.id)}>{detail(r)}</Row>)}
+              {list.map((r) => <Row key={r.id} row={r} sub={sub(r)} tag={tag(r)} code={r.booked ? r.booking?.confirmation || r.flights[0]?.confirmation : ''} open={open.has(r.id)} onToggle={() => toggle(r.id)}>{detail(r)}</Row>)}
             </ul>
           </section>
         ))}

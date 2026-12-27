@@ -2,9 +2,8 @@
 
 import { BOOKING_GROUPS, bookingGroup, type BookingGroup } from './booking'
 import { stayChoices, type StayChoice } from './decide'
-import { docOfflineStatus } from './documents'
 import { clock, dayLabel } from './time'
-import type { Booking, Flight, Stay, Trip, TripDocument } from './trip'
+import type { Booking, Flight, Stay, Trip } from './trip'
 import type { CellEdit } from './decide'
 
 /** A flight time is local to its airport, so it can carry the airport code to say so. */
@@ -60,6 +59,16 @@ export function bookingRows(trip: Trip): BookingRow[] {
   return out.sort((a, b) => BOOKING_GROUPS.indexOf(a.group) - BOOKING_GROUPS.indexOf(b.group) || (a.when || '9999').localeCompare(b.when || '9999'))
 }
 
+/** A row's name. A ticket for one journey is named by where it goes, and a name doesn't repeat what
+ * the circle and the group already say, like "(optional)". */
+export function rowTitle(r: BookingRow): string {
+  if (r.town && !r.booked) return r.stay ? `${r.town.base}: ${r.stay.place}` : `${r.town.base}: choose a stay`
+  const first = r.flights[0], last = r.flights[r.flights.length - 1]
+  const oneWay = first && r.flights.every((f, i) => !i || (f.from === r.flights[i - 1].to && Date.parse(f.depart.slice(0, 10)) - Date.parse(r.flights[i - 1].arrive.slice(0, 10)) <= 86_400_000))
+  if (oneWay && first.from !== last.to) return `${first.from} to ${last.to}`
+  return (r.stay?.place ?? r.booking?.what ?? '').replace(/\s*\(optional[^)]*\)/i, '')
+}
+
 /** The cells a confirmation code changes: a booking becomes booked by `who`
  * and its claim clears; a flight with no booking row just keeps the code. */
 export function confirmEdits(pass: { bookingId: string; flightId: string }, code: string, who: string): CellEdit[] {
@@ -68,31 +77,4 @@ export function confirmEdits(pass: { bookingId: string; flightId: string }, code
     return [cell('Confirmation', code), cell('Booked', 'TRUE'), cell('Booked by', who), cell('Started by', ''), cell('Started at', '')]
   }
   return pass.flightId ? [{ tab: 'Flights', rowId: pass.flightId, column: 'Confirmation', value: code }] : []
-}
-
-/** The line over what's booked: how much is booked and whether every document works with no signal. */
-export function walletSubtitle(
-  booked: number,
-  total: number,
-  docs: Pick<TripDocument, 'file' | 'link'>[],
-  cachedFiles: ReadonlySet<string> | null,
-  view = false,
-): string {
-  const base = `${booked} of ${total} booked`
-  if (view) return base
-  let checking = false
-  let uncached = 0
-  let linkOnly = 0
-  for (const d of docs) {
-    const s = docOfflineStatus(d, cachedFiles)
-    if (s === 'checking') checking = true
-    else if (s === 'uncached') uncached++
-    else if (s === 'link-only') linkOnly++
-  }
-  if (checking) return base
-  const notes = [
-    uncached > 0 ? `${uncached} ${uncached === 1 ? 'file' : 'files'} not saved` : '',
-    linkOnly > 0 ? `${linkOnly} ${linkOnly === 1 ? 'link needs' : 'links need'} signal` : '',
-  ].filter(Boolean)
-  return notes.length ? `${base}, ${notes.join(', ')}` : `${base}, all saved for no signal`
 }

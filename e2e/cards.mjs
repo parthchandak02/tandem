@@ -4,6 +4,7 @@ import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT ?? 8796}`
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${extra}`); if (!ok) process.exitCode = 1 }
 const doc = async () => (await fetch(`${base}/api/trips/sample`)).json()
+const expandAll = async (p) => { const closed = p.locator('[data-row-ids] > button[aria-expanded=false]'); while (await closed.count()) await closed.first().click() }
 const browser = await chromium.launch()
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 await ctx.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
@@ -51,7 +52,7 @@ await page.waitForTimeout(350)
 
 await page.goto(`${base}/?now=2027-03-01T00:00:00Z#Bookings`)
 await page.getByRole('heading', { name: 'Bookings' }).waitFor()
-await page.getByRole('button', { name: 'Expand all' }).click()
+await expandAll(page)
 await page.getByRole('button', { name: /^Like / }).first().click()
 // Like writes through sync; poll like the booking tick below.
 let liked = false
@@ -233,7 +234,7 @@ check('the split updates', await page.getByRole('region', { name: 'Even up' }).g
 
 await page.goto(`${base}/?now=2027-04-12T00:00:00Z#Bookings`)
 await page.getByRole('heading', { name: 'Bookings' }).waitFor()
-await page.getByRole('button', { name: 'Expand all' }).click()
+await expandAll(page)
 await page.getByRole('button', { name: /^Mark booked:/ }).first().click()
 const box = page.getByRole('textbox').first()
 const label = await box.getAttribute('aria-label')

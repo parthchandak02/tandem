@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packingList, splitShared, suggestWear, wearing } from '../shared/wear'
+import { packingList, suggestWear, wearing } from '../shared/wear'
 import type { WeatherReading } from '../shared/weather'
 import { setCell, trip } from './helpers'
 
@@ -96,16 +96,5 @@ describe('clothing kinds for the mini icons', () => {
       .toEqual(['Rain jacket', 'Layers', 'Gloves', 'Trail shoes'])
     expect(words([['Hiking pants', 'Hiking boots', 'Rain jacket', 'Sun hat', 'Fleece']], 3)).toEqual(['Rain jacket', 'Fleece', 'Sun hat'])
     expect(words([['Linen shirt and shorts']])).toEqual(['Everyday clothes'])
-  })
-})
-
-describe('Wear tab helpers', () => {
-  it('shows what both wear once and only the differences per person', () => {
-    const r = splitShared([
-      { who: 'A', pieces: ['Rain jacket', 'Hiking boots', 'Chinos'] },
-      { who: 'B', pieces: ['Hiking boots', 'Rain jacket', 'Dress'] },
-    ])
-    expect(r.shared).toEqual(['Rain jacket', 'Hiking boots'])
-    expect(r.own).toEqual([{ who: 'A', pieces: ['Chinos'] }, { who: 'B', pieces: ['Dress'] }])
   })
 })

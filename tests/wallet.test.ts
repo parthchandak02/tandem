@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { dayLabel } from '../shared/time'
-import { bookingRows, flightTime, walletSubtitle } from '../shared/wallet'
+import { bookingRows, flightTime, rowTitle } from '../shared/wallet'
 import { Bookings } from '../web/screens/Bookings'
 import { addRow, setCell, trip } from './helpers'
 
@@ -88,9 +88,11 @@ describe('the booked half', () => {
   it('shows the same count in both halves', () => {
     const t = trip((raw) => setCell(raw, 'Bookings', 'bk-0004', 'Booked', 'TRUE'))
     const rows = bookingRows(t)
-    const count = `${rows.filter((r) => r.booked).length} of ${rows.length} booked`
-    expect(render(t, false)).toContain(count)
-    expect(render(t, true)).toContain(count)
+    const done = rows.filter((r) => r.booked).length
+    for (const half of [false, true]) {
+      const text = render(t, half).replace(/<[^>]+>/g, '')
+      expect(text).toContain(`To book${rows.length - done}Booked${done}`)
+    }
   })
 
   it('shows the code on the row, ready for the counter', () => {
@@ -102,27 +104,22 @@ describe('the booked half', () => {
     expect(render(t, false)).not.toContain('RYO1')
   })
 
-  it('says which documents work with no signal', () => {
+  it('names a one way ticket by where it goes, and keeps the name of a return', () => {
+    const leg = (from: string, to: string, depart: string, arrive: string) => ({ from, to, depart, arrive, flightNumber: 'NZ1', confirmation: '' })
+    const row = (flights: unknown[], what = 'Flights') => ({ booked: true, booking: { what }, flights }) as unknown as Parameters<typeof rowTitle>[0]
+    const out = leg('SEA', 'AKL', '2027-02-06 20:30', '2027-02-08 06:30'), on = leg('AKL', 'CHC', '2027-02-08 09:00', '2027-02-08 10:30')
+    expect(rowTitle(row([out, on]))).toBe('SEA to CHC')
+    expect(rowTitle(row([out, leg('AKL', 'LAX', '2027-02-18 20:00', '2027-02-18 12:00')], 'Out and home'))).toBe('Out and home')
+    expect(rowTitle(row([], 'Whale watch (optional alternative)'))).toBe('Whale watch')
+  })
+
+  it('says which documents are not saved', () => {
     const t = trip((raw) => {
       addRow(raw, 'Documents', { ID: 'dc-pass', Title: 'Boarding pass', Kind: 'Ticket', File: '/files/sample/pass.pdf', 'Linked to': 'bk-0001' })
       addRow(raw, 'Documents', { ID: 'dc-ins', Title: 'Travel insurance', Kind: 'Insurance', File: '/files/sample/ins.pdf', 'Linked to': '' })
     })
     const html = render(t, true)
-    expect(html).toContain('booked, 1 file not saved, 1 link needs signal')
-    for (const text of ['Boarding pass', 'Travel insurance', 'Offline', 'Not saved', 'Needs signal']) expect(html).toContain(text)
-  })
-})
-
-describe('the line over what is booked', () => {
-  it('agrees with document offline status', () => {
-    const cached = new Set(['/files/a.pdf', '/files/b.pdf'])
-    expect(walletSubtitle(2, 4, [{ file: '/files/a.pdf', link: '' }], cached)).toBe('2 of 4 booked, all saved for no signal')
-    expect(walletSubtitle(2, 4, [], cached)).toBe('2 of 4 booked, all saved for no signal')
-    expect(walletSubtitle(2, 4, [{ file: '/files/a.pdf', link: '' }], null)).toBe('2 of 4 booked')
-    expect(walletSubtitle(2, 4, [{ file: '/files/missing.pdf', link: '' }], cached)).toBe('2 of 4 booked, 1 file not saved')
-    expect(walletSubtitle(2, 4, [{ file: '/files/m1.pdf', link: '' }, { file: '/files/m2.pdf', link: '' }], cached)).toBe('2 of 4 booked, 2 files not saved')
-    expect(walletSubtitle(2, 4, [{ file: '', link: 'https://example.com' }], cached)).toBe('2 of 4 booked, 1 link needs signal')
-    expect(walletSubtitle(2, 4, [{ file: '', link: 'https://a.example' }, { file: '', link: 'https://b.example' }], cached)).toBe('2 of 4 booked, 2 links need signal')
-    expect(walletSubtitle(2, 4, [{ file: '/files/missing.pdf', link: '' }], cached, true)).toBe('2 of 4 booked')
+    expect(html).toContain('All documents')
+    expect(html).toContain('1 not saved')
   })
 })

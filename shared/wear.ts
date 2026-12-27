@@ -213,13 +213,3 @@ export function dayChips(rows: string[][], max = 6): WearChip[] {
     return type ? { type, word: TYPES[type][1] } : KIND_CHIP[k]
   })
 }
-
-/**
- * A day's clothes with the overlap pulled out: what everyone wears once, then only what each
- * traveller wears that the others don't. Order follows the first traveller's list.
- */
-export function splitShared(rows: { who: string; pieces: string[] }[]): { shared: string[]; own: { who: string; pieces: string[] }[] } {
-  if (rows.length < 2) return { shared: [], own: rows }
-  const shared = rows[0].pieces.filter((p) => rows.every((r) => r.pieces.includes(p)))
-  return { shared, own: rows.map((r) => ({ who: r.who, pieces: r.pieces.filter((p) => !shared.includes(p)) })) }
-}

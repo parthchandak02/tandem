@@ -73,7 +73,7 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   check(`${w}: tapping a plan opens nothing`, !(await p.getByRole('dialog').count()))
   check(`${w}: the private booking code is nowhere on the page`, !(await p.content()).includes('TEA9921'))
   const tabs = await p.locator('a[href^="#"]:visible').allTextContents()
-  check(`${w}: only the Plan, as a list or a map`, tabs.join(',') === 'List,Map' && !(await p.getByRole('navigation', { name: 'Main' }).count()), tabs.join(','))
+  check(`${w}: only the Plan, as a list or a map`, tabs.join(',') === (w === 'phone' ? 'Map' : 'List,Map') && !(await p.getByRole('navigation', { name: 'Main' }).count()), tabs.join(','))
   await p.evaluate(() => { location.hash = 'Money' }); await p.waitForTimeout(600)
   check(`${w}: an old link to Money lands on the plan`, await p.getByRole('region', { name: 'Day 2' }).count() > 0 && !(await p.getByText('Private in the view-only copy').isVisible()))
   check(`${w}: no search or clothes chips`, !(await p.getByRole('button', { name: 'Search', exact: true }).isVisible()) && !(await p.getByRole('button', { name: /^What to wear/ }).first().isVisible()))

@@ -164,13 +164,24 @@ export function AddDoc({ trip, linkTo = '', onSave, onClose }: { trip: Trip; lin
 /** Every document, each on a slim row that says what it belongs to. */
 export function DocList({ trip, cachedFiles, onOpen, onAdd }: { trip: Trip; cachedFiles?: ReadonlySet<string> | null; onOpen: (d: TripDocument) => void; onAdd: () => void }) {
   const owner = (d: TripDocument) => d.linkedTo.map((id) => trip.bookings.find((b) => b.id === id)?.what ?? trip.checklist.find((c) => c.id === id)?.task ?? trip.items.find((i) => i.id === id)?.plan).filter(Boolean).join(', ')
+  const [open, setOpen] = useState(false)
   if (VIEW) return null
+  const unsaved = trip.documents.filter((d) => docOfflineStatus(d, cachedFiles ?? null) === 'uncached').length
   return (
     <section aria-label="Documents" className="grid gap-1.5">
       <h2 className={`${ui.label} flex items-center justify-between`}>Documents<button data-edit onClick={onAdd} aria-label="Add a document" className={ui.quiet}><Icon name="plus" size={16} />Add</button></h2>
       {trip.documents.length ? (
         <ul className={ui.card}>
-          {trip.documents.map((d) => {
+          {/* Each document is already on its own booking, so the whole list waits behind one row. */}
+          <li className={ui.row}>
+            <button data-open onClick={() => setOpen(!open)} aria-expanded={open} className="press flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left">
+              <span className="text-muted"><Icon name="doc" size={20} /></span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">All documents <span className="font-medium text-muted tabular-nums">{trip.documents.length}</span></span>
+              {unsaved > 0 && <span className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-semibold ${DOC_STATUS_META.uncached.style}`}><Icon name="offline" size={13} />{unsaved} not saved</span>}
+              <span className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}><Icon name="chevron" size={18} /></span>
+            </button>
+          </li>
+          {open && trip.documents.map((d) => {
             const status = docOfflineStatus(d, cachedFiles ?? null)
             const meta = status === 'cached' || status === 'uncached' || status === 'link-only' ? DOC_STATUS_META[status] : null
             return (

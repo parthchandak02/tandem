@@ -3,7 +3,7 @@
 import '../server/sqliteWarning.mjs'
 import { chromium } from 'playwright'
 // To book rows are slim until opened (26 Nov 2026); tests open them all, as a person would.
-const expandAll = async (p) => { const b = p.getByRole('button', { name: 'Expand all' }); if (await b.count()) await b.first().click() }
+const expandAll = async (p) => { const closed = p.locator('[data-row-ids] > button[aria-expanded=false]'); while (await closed.count()) await closed.first().click() }
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -82,7 +82,7 @@ await menu.getByRole('button', { name: 'Close' }).click()
 
 // Book next (on Bookings)
 await page.evaluate(() => { location.hash = 'Bookings' })
-await page.getByRole('button', { name: /Book next, one at a time/ }).first().click()
+await page.getByRole('button', { name: 'Book next' }).first().click()
 const flow = page.getByRole('dialog', { name: 'Book next' })
 const first = await flow.locator('article h3').textContent()
 // Return flights were due 1 Feb and still aren't booked, so they lead.
@@ -149,8 +149,8 @@ for (let i = 0; i < 20 && removedRow.Deleted !== 'TRUE'; i++) {
   await page.waitForTimeout(200)
   removedRow = await row('Bookings', 'bk-0005')
 }
-check('removing saves Deleted=TRUE and drops the booking from the list and left-to-book count', removedRow.Deleted === 'TRUE' && !(await railCard.isVisible()) && await page.getByRole('group', { name: '1 of 4 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 3' }).isVisible())
-await page.getByRole('button', { name: /Book next, one at a time/ }).click()
+check('removing saves Deleted=TRUE and drops the booking from the list and left-to-book count', removedRow.Deleted === 'TRUE' && !(await railCard.isVisible()) && await page.getByRole('link', { name: 'To book 3' }).isVisible())
+await page.getByRole('button', { name: 'Book next' }).click()
 await flow.waitFor()
 check('removed booking is gone from Book next and its count', await flow.getByText('1 of 4 booked, 3 to go').isVisible())
 await flow.getByRole('button', { name: 'Close' }).click()
@@ -168,7 +168,7 @@ for (let i = 0; i < 20 && restoredRow.Deleted === 'TRUE'; i++) {
 }
 await page.getByRole('link', { name: 'Bookings' }).click()
 await page.locator('[data-row-ids~="bk-0005"]').waitFor({ timeout: 3000 }).catch(() => {})
-check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await page.locator('[data-row-ids~="bk-0005"]').isVisible() && await page.getByRole('group', { name: '1 of 5 booked' }).isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
+check('Restore brings the booking back to To book', restoredRow.Deleted !== 'TRUE' && await page.locator('[data-row-ids~="bk-0005"]').isVisible() && await page.getByRole('link', { name: 'To book 4' }).isVisible())
 
 // Stays say whether they're booked, and book from right there.
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Stays`)
@@ -186,6 +186,7 @@ await page.screenshot({ path: `${out}/stays.png` })
 
 // Documents
 await page.goto(`${base}/?now=2027-03-01T18:00:00Z#Lists/Docs`)
+await page.getByRole('button', { name: /^All documents/ }).click()
 check('the sample document is listed', await page.getByRole('button', { name: /Hotel Kyoto confirmation/ }).isVisible())
 await page.getByRole('button', { name: 'Add a document' }).first().click()
 const add = page.getByRole('dialog', { name: 'Add a document' })
@@ -294,9 +295,9 @@ check('temperatures switch to Celsius', /20°\s*\/\s*11°/.test(temps), temps)
 // Booked shows the documents, and which work with no signal. The old Wallet address still works.
 await trip.goto(`${base}/?now=2027-04-12T00:00:00Z#Wallet`)
 await trip.waitForTimeout(600)
+await trip.getByRole('button', { name: /^All documents/ }).click()
 check('Booked shows a ticket\'s document', await trip.getByRole('button', { name: /Tea ticket/ }).isVisible())
 check('Booked shows offline status for cached and link-only documents', await trip.getByRole('button', { name: /Tea ticket.*Offline/ }).isVisible() && await trip.getByRole('button', { name: /Hotel Kyoto confirmation.*Needs signal/ }).isVisible())
-check('its header agrees with link-only document status', await trip.getByText(/2 links need signal/).isVisible())
 await trip.screenshot({ path: `${out}/wallet.png` })
 
 // Wide screen
@@ -305,7 +306,7 @@ await wide.addInitScript(() => localStorage.setItem('seenIntro', 'true'))
 const w = await wide.newPage()
 await w.goto(`${base}/?now=2027-03-01T18:00:00Z#Bookings`)
 await w.getByRole('button', { name: 'Alex' }).click()
-await w.getByRole('button', { name: /Book next, one at a time/ }).click()
+await w.getByRole('button', { name: 'Book next' }).click()
 await w.waitForTimeout(500)
 await w.screenshot({ path: `${out}/wide-book-next.png` })
 const box = await w.getByRole('dialog', { name: 'Book next' }).boundingBox()

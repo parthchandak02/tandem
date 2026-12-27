@@ -13,7 +13,7 @@ change uses these parts as they are; if a part doesn't fit, change it here first
 
 | Place | Holds |
 |---|---|
-| **Plan** | Every day, as a **List** or a **Map** of the same day. The switch and the date bar are the same over both (`PlanHead`), and switching keeps the day. |
+| **Plan** | Every day, as a **List** or a **Map** of the same day. The date bar is the same over both (`PlanHead`), with the switch at its end: on a phone one tile names the other view, a wide screen shows both. Switching keeps the day. |
 | **Bookings** | Two halves: **To book** and **Booked** (codes, files and documents, ready for a counter). |
 | **Lists** | **To do** (with ideas at the bottom), **Packing**, **Clothes**. |
 | **Money** | What it costs, what's spent, who owes whom. |
@@ -75,8 +75,10 @@ use it. Nothing else draws a ring in that colour.
 
 ### Lists are slim rows that open
 A long list (To book, Booked, stays by town) is a list of slim rows: status circle, a short
-title, one muted line of facts (deadline tag, date, price, code), and a chevron. Tapping a row
-opens its full card underneath; an **Expand all / Collapse all** button sits at the top. Big
+title cut to one line, one muted line of facts (date, nights, price in the home currency, code), one
+tag at the end (Late, or By 5 Jan) and a chevron. Tapping a row shows its full name and opens its full
+card underneath. The switch already counts both halves, so nothing over the list says it again. Things you
+might book sit last, under Optional, and are never Late. The list of all documents is one row that opens. Big
 photo cards only appear when a row is opened or when choosing between options side by side.
 
 ### A day opens with its card
@@ -87,8 +89,8 @@ shows the date) on top, and the area (where) in small caps over a short title (w
 in one hand, made by `scripts/drawings.mjs` into `web/drawings/` (one palette, one ink line, one
 paper grain, a little gentle motion, only on the day in view; other days show the still copy); a day names one in its Drawing column, or links its own image
 there, which wins. New drawings join the same generator so the set stays cohesive. The trip's name sits above in Fraunces' soft
-italic (`.trip-title`), with the days to go; the key to the circles sits behind the i at
-the end of the date bar.
+italic (`.trip-title`), with no countdown (Parth, 27 Dec 2026); the key to the circles sits behind the i after
+the dates.
 
 Each person picks their day card in the menu, under Display (Parth, 24 Dec 2026), kept on that device:
 - **Drawing** (the default): as above.
@@ -109,6 +111,9 @@ same on the day, Clothes and the packing list. A day names the exact type when e
 (Rain jacket, Beanie) and the kind when they differ (Layers). Typical weather always says so. Rain odds from past years read "4 in 10 days";
 only a forecast gets a percentage. Notes write temperatures as 8°C and the app shows them in the
 reader's unit (`tempsIn`).
+
+Clothes (in Lists) is the same facts for every day, one slim row each: the date bar's tile, the title, the
+temperature and what the day calls for. Reasons and each person's clothes are in the sheet it opens.
 
 ### Packing is one bag at a time
 The packing list is its own part of Lists, not in To do: a bag per traveller and one Shared, grouped like a
@@ -147,6 +152,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-27: Parth: Bookings and Clothes "can be cleaned up and easier to use". Rows had grown to three-line
+  names, two currencies and codes cut in half, each count was said twice, and Clothes was a tall card per day that
+  repeated the sheet behind it. A row is a name and one line; the rest waits until it's opened.
 - 2026-12-26: Parth: "very hard to navigate from one page to the other", "too many menus". There were seven
   tabs, a bell, a profile and a floating button; one day was drawn in two tabs, bookings in two more with
   counts that disagreed, and alerts in three places. Parts that look alike had been added screen by screen.

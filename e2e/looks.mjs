@@ -53,7 +53,7 @@ for (const [name, viewport, scheme, now, hash] of shots) {
     await page.screenshot({ path: `${out}/phone-day-list-light.png` })
   }
   if (name === 'phone-tobook-light') {
-    await page.getByRole('button', { name: /Book next, one at a time/ }).click()
+    await page.getByRole('button', { name: 'Book next' }).click()
     await page.waitForTimeout(600)
     await page.screenshot({ path: `${out}/phone-book-next-light.png` })
   }

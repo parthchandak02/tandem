@@ -39,8 +39,13 @@ await sheet.getByRole('button', { name: 'Close' }).click()
 
 await page.evaluate(() => { location.hash = 'Wear' }) // the old address still works
 await page.waitForTimeout(800)
-check('Clothes shows each day with picks', await page.getByRole('region', { name: 'Clothes' }).getByText('Red raincoat').isVisible())
-check('a day says its weather and why', await page.getByRole('region', { name: 'Clothes' }).getByText('Cool under the trees at 8 AM, about 50°.').isVisible())
+const clothesDay = page.getByRole('region', { name: 'Clothes' }).getByRole('button', { name: /^Day 2,/ })
+const slim = await clothesDay.boundingBox()
+check('Clothes is one slim row a day, with what it calls for', slim.height <= 72 && /Rain jacket|Jacket/.test(await clothesDay.textContent()), await clothesDay.textContent())
+await clothesDay.click()
+await sheet.waitFor()
+check('a day opens to say why, with the picks', await sheet.getByText('Cool under the trees at 8 AM, about 50°.').isVisible() && await sheet.getByText('Red raincoat').isVisible())
+await sheet.getByRole('button', { name: 'Close' }).click()
 
 // The packing list: one bag at a time, saved to the trip so both phones share it.
 await page.getByRole('link', { name: /^Packing/ }).click()

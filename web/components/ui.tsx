@@ -8,7 +8,7 @@ export const ui = {
   primary: `${control} bg-teal text-on-teal`,
   /** Everything else you can do there. */
   secondary: `${control} border border-line bg-card text-ink`,
-  /** A quiet action in words, like Expand all. */
+  /** A quiet action in words. */
   quiet: 'press inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-bold text-muted',
   /** A square secondary button with only an icon. */
   icon: 'press inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink',
