@@ -279,7 +279,7 @@ check('the day warns about rough weather with the Plan B', await today.getByText
 check('the day says where you sleep', await today.getByRole('region', { name: 'Tonight' }).isVisible())
 await trip.screenshot({ path: `${out}/today.png`, fullPage: false })
 await trip.getByRole('button', { name: /^Day 3, / }).first().click()
-check('the next day is one tap away, marked typical', (await header.getByText(/^Day 3 · /).isVisible()) && (await header.getByText('Typical').isVisible()))
+check('the next day is one tap away, marked typical', (await header.getByText(/^Day 3 · /).isVisible()) && (await today.getByText(/^Typical for these dates/).isVisible()))
 await trip.screenshot({ path: `${out}/tomorrow.png` })
 await trip.getByRole('button', { name: /^Day 2, / }).first().click()
 
@@ -289,7 +289,7 @@ await trip.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^D
 await trip.getByRole('radio', { name: '°C' }).click()
 await trip.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close' }).click()
 await trip.waitForTimeout(400)
-const temps = (await header.textContent()) ?? ''
+const temps = (await today.textContent()) ?? ''
 check('temperatures switch to Celsius', /20°\s*\/\s*11°/.test(temps), temps)
 
 // Booked shows the documents, and which work with no signal. The old Wallet address still works.

@@ -1,5 +1,5 @@
-// The Plan's map view: one sheet that holds a day. Collapsed it says what's now or next, with
-// directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
+// The Plan's map view: one sheet that holds a day. Collapsed it names the day, or on the day itself
+// what's now or next, with directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
 // another day.
 import { useState, type ReactNode } from 'react'
 import { docsFor } from '../../shared/documents'
@@ -15,7 +15,6 @@ import { Icon } from './Icon'
 import { DoneFold, ItemRow, NightRow, nightHash } from './ItemRow'
 import { OptionalList } from './OptionalList'
 import { DayKit } from './Wear'
-import { DayWeather } from './Weather'
 
 export interface TripSheetActions {
   onOpen: (item: Item) => void
@@ -115,23 +114,20 @@ function WeatherWarning({ trip, day }: { trip: Trip; day: Day }) {
   )
 }
 
-/** What the collapsed sheet shows: the day, and the one thing to do next. */
+/** What the collapsed sheet shows: which day it is and, on the day itself, the one thing to do next.
+ * The weather and the first plan are the top of the list right under it, so they aren't said here. */
 export function TripHeader({ trip, day, now, actions }: { trip: Trip; day: Day; now: number; actions: TripSheetActions }) {
   const view = todayView(trip, now)
   const isToday = view.day?.day === day.day
   const items = dayItems(trip, day.day).filter((i) => i.kind !== 'Alternative')
-  // Today it's what's on now or next; another day it's the first thing that day.
-  const hero = isToday ? (view.now ?? view.next) : items.find((i) => !i.done) ?? null
+  const hero = isToday ? (view.now ?? view.next) : null
   const heroDay = hero && hero.day === day.day
-  const code = isToday && hero && heroDay ? confirmation(trip, hero) : ''
-  const docs = isToday && hero && heroDay ? docsFor(trip, ...heroDocIds(trip, hero)) : []
-  const label = !hero ? '' : isToday ? (view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`) : 'First up'
+  const code = hero && heroDay ? confirmation(trip, hero) : ''
+  const docs = hero && heroDay ? docsFor(trip, ...heroDocIds(trip, hero)) : []
+  const label = view.now ? 'Now' : `Next${view.nextAt ? `, ${countdown(view.nextAt - now)}` : ''}`
   return (
     <div className="px-(--gutter) md:px-4">
-      <div className="flex items-center justify-between gap-3 text-[13px] font-semibold text-muted">
-        <p className="min-w-0 truncate"><span className="text-ink">Day {day.day}</span>{[day.area, day.title].filter(Boolean).map((t) => ` · ${t}`)}</p>
-        <span className="shrink-0"><DayWeather date={day.date} note={day.weather} /></span>
-      </div>
+      <p className="truncate text-[13px] font-semibold text-muted">Day {day.day}{day.area && ` · ${day.area}`}</p>
       {isToday && <RateLast items={items} onRate={actions.onRate} />}
       {hero && heroDay ? (
         <div className="mt-2">
@@ -144,11 +140,11 @@ export function TripHeader({ trip, day, now, actions }: { trip: Trip; day: Day; 
           {actions.onDoc && docs.length > 0 && <div className="mt-2"><DocLinks docs={docs} onOpen={actions.onDoc} surface="card" /></div>}
           <div className="mt-2.5 flex gap-2">
             <Directions href={directionsUrl(trip, hero)} className={`${ui.primary} flex-1`} onStay={() => actions.onShow?.(pinForDirections(trip, hero.placeId), day.day)}><Icon name="directions" size={18} />Directions</Directions>
-            {isToday && <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={`${ui.secondary} flex-1`}><Icon name="check" size={18} />Done</button>}
+            <button data-edit onClick={() => actions.onTick(hero)} aria-label={`Done: ${hero.plan}`} className={`${ui.secondary} flex-1`}><Icon name="check" size={18} />Done</button>
           </div>
         </div>
       ) : (
-        <p className="mt-1 truncate text-[17px] font-bold">{items.length ? 'All done for the day' : 'Nothing planned'}</p>
+        <p className="text-[20px] leading-tight font-extrabold tracking-tight">{!items.length ? 'Nothing planned' : isToday ? 'All done for the day' : day.title || 'The plan'}</p>
       )}
     </div>
   )

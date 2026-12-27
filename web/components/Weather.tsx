@@ -1,7 +1,7 @@
 // Weather pieces: a sky icon, a gentle loading animation, a one-line chip and a fuller panel.
 // A typical reading always says "Typical", so it's never mistaken for a forecast.
 import { clock } from '../../shared/time'
-import { look, mainReading, rainOdds, temp, weatherLine, type TempUnit, type WeatherLook, type WeatherReading } from '../../shared/weather'
+import { look, rainOdds, temp, weatherLine, type TempUnit, type WeatherLook, type WeatherReading } from '../../shared/weather'
 import { useTripWeather } from '../lib/weather'
 import { Icon } from './Icon'
 import { Info } from './Info'
@@ -34,18 +34,6 @@ export function WeatherLoading({ label = 'Checking the weather' }: { label?: str
       </span>
       {label}
     </p>
-  )
-}
-
-/** "☀ 72° / 54°", with "Typical" when it isn't a forecast. */
-export function WeatherChip({ reading, unit, light = false }: { reading: WeatherReading; unit: TempUnit; light?: boolean }) {
-  const sky = look(reading)
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-bold ${light ? 'bg-black/25 text-white backdrop-blur-sm' : 'bg-paper'}`} title={weatherLine(reading, unit)}>
-      <SkyIcon kind={sky.look} size={16} />
-      {temp(reading.high, unit)}<span className="opacity-70">/ {temp(reading.low, unit)}</span>
-      {reading.kind === 'typical' && <span className="font-semibold opacity-75">Typical</span>}
-    </span>
   )
 }
 
@@ -94,13 +82,4 @@ export function WeatherPanel({ readings, unit, typicalYears }: { readings: Weath
       </p>
     </div>
   )
-}
-
-/** A day's weather on a photo header: the reading when there is one, a shimmer while it loads, else the note. */
-export function DayWeather({ date, note }: { date: string; note: string }) {
-  const { weather, loading, unit } = useTripWeather()
-  const r = mainReading(weather, date)
-  if (r) return <WeatherChip reading={r} unit={unit} light />
-  if (loading) return <span className="shimmer inline-block h-6 w-24 rounded-full opacity-60" />
-  return note ? <span>{note}</span> : null
 }

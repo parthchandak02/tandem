@@ -103,6 +103,12 @@ Each person picks their day card in the menu, under Display (Parth, 24 Dec 2026)
 Nothing on a day card changes size as the day changes; the day you're on lifts on its shadow alone.
 Signed out always shows the drawings.
 
+### The day's sheet over the map
+Closed, it says only which day it is: "Day 2 · Kyoto" over the title. On the day itself the title gives way
+to what's now or next, with its code, Directions and Done. Nothing in the list under it is repeated on top.
+A finger moves it from anywhere on it (`useSheetDrag`): up and down between map, half and whole day,
+sideways for another day; the list scrolls only once it's fully open. A tap on the handle does the same.
+
 ### Weather and clothes sit together
 Under the drawing is one slim card (`DayKit`): a line per place (sky, high and low, rain, name), then
 what the day calls for, an icon and a word each. One tap opens the reasons and each
@@ -152,6 +158,9 @@ dashes. Help sits behind an ⓘ; safety notes stay visible.
 - Deploy: `sh scripts/deploy.sh`.
 
 ## Lessons
+- 2026-12-27: Parth: swiping the map's card up and down "is not working". When a drag ended at the stop it began
+  from, the code cleared the card's position and React, seeing no change, never put it back, so it stuck
+  open. Only its top strip could be dragged, too. Anything moved by hand is put in its final place by hand.
 - 2026-12-27: Parth: Bookings and Clothes "can be cleaned up and easier to use". Rows had grown to three-line
   names, two currencies and codes cut in half, each count was said twice, and Clothes was a tall card per day that
   repeated the sheet behind it. A row is a name and one line; the rest waits until it's opened.

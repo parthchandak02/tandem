@@ -17,6 +17,7 @@ import { PlanHead } from '../components/PlanHead'
 import { Sheet } from '../components/Sheet'
 import { ui } from '../components/ui'
 import { planDay, setPlanDay } from '../lib/planDay'
+import { useSheetDrag, type Snap } from '../lib/useSheetDrag'
 import { MapView, type LegTap, type MapHandle } from '../components/MapView'
 import { db } from '../lib/db'
 import { mapSource, mapState, saveMap, type MapState } from '../lib/offlineMap'
@@ -44,8 +45,6 @@ export interface MapActions extends DocActions {
 const NO_LINES: Lines = {}
 const NAV = 54
 const NEW_PIN = 'new'
-/** How far a sideways swipe on the trip sheet must go to change the day. */
-const SWIPE = 60
 const SIDE = 404 // Room the docked panel takes on a wide screen.
 
 function useWide() {
@@ -58,7 +57,6 @@ function useWide() {
   }, [])
   return wide
 }
-type Snap = 'peek' | 'half' | 'tall'
 
 const size = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
 
@@ -321,37 +319,18 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
     return tripPins(trip).map((p) => p.place)
   }, [trip, activeDay, moving, arcs])
 
-  const drag = useRef<{ y: number; base: number; at: number; moved: boolean; id: number } | null>(null)
-  const down = (e: React.PointerEvent) => {
-    if (wide) return
-    drag.current = { y: e.clientY, base: offset, at: e.timeStamp, moved: false, id: e.pointerId }
-  }
-  const move = (e: React.PointerEvent) => {
-    const d = drag.current
-    if (!d || !sheet.current) return
-    const dy = e.clientY - d.y
-    if (!d.moved && Math.abs(dy) < 6) return
-    if (!d.moved) {
-      d.moved = true
-      header.current?.setPointerCapture(d.id)
-      sheet.current.style.transition = 'none'
-    }
-    sheet.current.style.transform = `translateY(${Math.min(Math.max(d.base + dy, 0), heights.tall - heights.peek)}px)`
-  }
-  const up = (e: React.PointerEvent) => {
-    const d = drag.current
-    drag.current = null
-    if (!d?.moved || !sheet.current) return
-    const dy = e.clientY - d.y
-    const speed = dy / Math.max(e.timeStamp - d.at, 1)
-    const goal = heights.tall - Math.min(Math.max(d.base + dy + speed * 180, 0), heights.tall - heights.peek)
-    const next = (['peek', 'half', 'tall'] as const).reduce((best, s) => (Math.abs(heights[s] - goal) < Math.abs(heights[best] - goal) ? s : best), 'peek' as Snap)
-    sheet.current.style.transition = ''
-    sheet.current.style.transform = ''
-    setSnap(next)
-  }
-
-  const swipe = useRef<{ x: number; y: number } | null>(null)
+  useSheetDrag(sheet, header, body, !moving, {
+    slides: !wide,
+    heights,
+    snap,
+    onSnap: setSnap,
+    onSide: (step) => {
+      const to = trip.days[trip.days.findIndex((d) => d.day === tripDay) + step]
+      if (to) setTripDay(to.day)
+    },
+  })
+  // The same as a swipe, for a tap: open the day, or go back to the map.
+  const toggle = () => setSnap(snap === 'tall' ? 'peek' : 'tall')
 
   const showDay = (day: number | null) => {
     if (day !== null) setTripDay(day)
@@ -415,7 +394,7 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
       <MapView ref={mapRef} trip={trip} lines={lines} activeDay={activeDay} fit={fit} padding={wide ? { top: 24, bottom: 48, left: moving ? 48 : SIDE + 48 } : { top: Math.round(Math.min(100, Math.max((height - shown) * 0.3, 16))), bottom: shown + 12 }} visible={visible} onPin={openPin} onLeg={setLeg} basemap={style} linzKey={linz} />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 md:left-[392px]">
-        <div className="pointer-events-auto mt-2 ml-3 inline-flex flex-col items-start gap-2">
+        <div className="pointer-events-auto mt-2 mr-16 ml-3 flex flex-wrap items-start gap-2">
           <BasemapMenu value={style} hasKey={!!linz} onPick={(b) => { setBasemap(b); setStyle(b) }} />
           {trips.length > 1 && (
             <div className="glass shadow-card w-56 rounded-xl"><Choice label="Trip" hideLabel variant="list" value={trip.id} onChange={onTrip} options={trips.map((t) => ({ value: t.id, label: t.name }))} /></div>
@@ -447,26 +426,14 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
       ) : (
         <div
           ref={sheet}
-          onPointerDownCapture={(e) => { swipe.current = { x: e.clientX, y: e.clientY } }}
-          onPointerUpCapture={(e) => {
-            const s = swipe.current
-            swipe.current = null
-            if (!s) return
-            const dx = e.clientX - s.x
-            const dy = e.clientY - s.y
-            if (Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 2) return
-            const at = trip.days.findIndex((d) => d.day === tripDay)
-            const to = trip.days[at + (dx < 0 ? 1 : -1)]
-            if (to) setTripDay(to.day)
-          }}
           className="absolute inset-x-0 bottom-0 z-[5] mx-auto flex max-w-xl flex-col rounded-t-sheet bg-paper shadow-sheet transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] md:top-3 md:right-auto md:bottom-3 md:left-3 md:mx-0 md:w-[380px] md:max-w-none md:rounded-sheet"
           style={wide ? undefined : { height: heights.tall || undefined, transform: `translateY(${offset}px)` }}
         >
-          <div ref={header} data-sheet-header onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="shrink-0 touch-none pb-2 md:pt-3">
-            <div className="flex justify-center pt-2 pb-1.5 md:hidden"><div className="h-1.5 w-11 rounded-full bg-line" /></div>
+          <div ref={header} data-sheet-header onClick={(e) => { if (!wide && !(e.target as Element).closest('a, button')) toggle() }} className="shrink-0 touch-none pb-3 md:pt-3">
+            <button onClick={toggle} aria-expanded={snap === 'tall'} aria-label={snap === 'tall' ? 'Show the map' : 'Show the whole day'} className="tap-44 flex h-6 w-full items-center justify-center md:hidden"><span className="h-1.5 w-11 rounded-full bg-ink/30" /></button>
             {tripDayRow && <TripHeader trip={trip} day={tripDayRow} now={now} actions={sheetActions} />}
           </div>
-          <div ref={body} data-sheet-body className="scroller min-h-0 flex-1 px-3 pt-1" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
+          <div ref={body} data-sheet-body className="scroller min-h-0 flex-1 px-(--gutter) pt-1 md:px-4" style={{ paddingBottom: wide ? 24 : NAV + 40 + (heights.tall - heights[snap]) }}>
             {/* An inner grid, because a height-limited grid would squash the cards instead of scrolling. */}
             <div className="grid gap-3">
             {tripDayRow && <TripBody trip={trip} day={tripDayRow} actions={sheetActions} />}
