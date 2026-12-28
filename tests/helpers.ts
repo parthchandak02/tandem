@@ -23,3 +23,7 @@ export function setCell(raw: RawValues, tab: DataTab, id: string, column: string
 export function addRow(raw: RawValues, tab: DataTab, cells: Record<string, string>) {
   raw[tab]!.push(COLUMNS[tab].map((c) => cells[c] ?? ''))
 }
+
+/** The offline mark on a document's pill in rendered HTML, or empty when it has none. */
+export const docMark = (html: string, title: string) =>
+  html.split('<button').find((b) => b.includes(`>${title}</span>`))?.match(/title="([^"]+)"/)?.[1] ?? ''

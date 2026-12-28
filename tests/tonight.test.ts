@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Tonight } from '../web/components/TripSheet'
-import { setCell, trip } from './helpers'
+import { addRow, docMark, setCell, trip } from './helpers'
 
 const day2 = (t: ReturnType<typeof trip>) => t.days.find((d) => d.day === 2)!
 const actions = { onDoc: () => {}, onBookFlow: () => {} }
@@ -13,6 +13,17 @@ describe('Tonight', () => {
     const t = trip()
     const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), actions }))
     expect(html).toContain('Hotel Kyoto confirmation')
+  })
+
+  it('marks each file as Offline, Not saved or Needs signal', () => {
+    const t = trip((raw) => {
+      addRow(raw, 'Documents', { ID: 'dc-0100', Title: 'Hotel voucher', Kind: 'Confirmation', File: '/files/sample/voucher.pdf', 'Linked to': 'bk-0003' })
+      addRow(raw, 'Documents', { ID: 'dc-0101', Title: 'Hotel map', Kind: 'Other', File: '/files/sample/map.pdf', 'Linked to': 'bk-0003' })
+    })
+    const html = renderToStaticMarkup(createElement(Tonight, { trip: t, day: day2(t), cachedFiles: new Set(['/files/sample/voucher.pdf']), actions }))
+    expect(docMark(html, 'Hotel Kyoto confirmation')).toBe('Needs signal')
+    expect(docMark(html, 'Hotel voucher')).toBe('Offline')
+    expect(docMark(html, 'Hotel map')).toBe('Not saved')
   })
 
   it('shows Not booked yet with a Book button when the stay is unbooked', () => {
