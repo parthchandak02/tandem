@@ -105,9 +105,14 @@ export function suggestWear(trip: Trip, day: Day, wear: Wear, readings: WeatherR
   return { hint, pieces: out, typical: reading?.kind === 'typical' }
 }
 
+/** Finds one traveller's outfit row for a day in the overlaid trip. */
+export function outfitRow(outfits: Outfit[], day: number, who: string): Outfit | undefined {
+  return outfits.find((o) => o.day === day && o.who === who)
+}
+
 /** The pieces a traveller wears on a day: their own picks when they have any, else the suggestions. */
 export function wearing(outfits: Outfit[], day: number, who: string, suggested: Piece[]): { pieces: string[]; picked: boolean } {
-  const own = outfits.find((o) => o.day === day && o.who === who)
+  const own = outfitRow(outfits, day, who)
   return own && own.pieces.length ? { pieces: own.pieces, picked: true } : { pieces: suggested.map((p) => p.piece), picked: false }
 }
 

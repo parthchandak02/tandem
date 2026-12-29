@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { packingList, suggestWear, wearing } from '../shared/wear'
+import { overlay } from '../shared/changes'
+import { parseTrip } from '../shared/trip'
+import { outfitRow, packingList, suggestWear, wearing } from '../shared/wear'
 import type { WeatherReading } from '../shared/weather'
-import { setCell, trip } from './helpers'
+import { doc, setCell, trip } from './helpers'
 
 const reading = (r: Partial<WeatherReading>): WeatherReading => ({ date: '2027-04-12', name: 'Kyoto', kind: 'forecast', code: null, high: 18, low: 9, rainChance: 10, rainMm: 0, wind: null, gusts: null, sunrise: '', sunset: '', uv: null, ...r })
 const pieces = (s: { pieces: { piece: string }[] }) => s.pieces.map((p) => p.piece)
@@ -59,6 +61,24 @@ describe('what to wear', () => {
   it('a traveller\'s own picks win over the suggestions', () => {
     expect(wearing(t.outfits, 2, 'Alex', [{ piece: 'Hiking boots', why: '' }])).toEqual({ pieces: ['Grey hoodie', 'Trail runners'], picked: true })
     expect(wearing(t.outfits, 2, 'Sam', [{ piece: 'Hiking boots', why: '' }])).toEqual({ pieces: ['Hiking boots'], picked: false })
+  })
+
+  it('finds a queued or cleared outfit row for follow-up edits, and skips deleted ones', () => {
+    const base = doc()
+    const queuedAdd = overlay(base, [
+      { op: 'add', id: 'c1', tripId: base.tripId, tab: 'Outfits', rowId: 'ou-sam1', row: { Day: 'Day 2', Who: 'Sam', Pieces: 'Hiking pants' }, at: '2027-01-05T10:00:01Z' },
+    ])
+    expect(outfitRow(parseTrip(queuedAdd).outfits, 2, 'Sam')?.id).toBe('ou-sam1')
+
+    const cleared = overlay(queuedAdd, [
+      { op: 'set', id: 'c2', tripId: base.tripId, tab: 'Outfits', rowId: 'ou-sam1', column: 'Pieces', oldValue: 'Hiking pants', newValue: '', at: '2027-01-05T10:00:02Z' },
+    ])
+    expect(outfitRow(parseTrip(cleared).outfits, 2, 'Sam')?.id).toBe('ou-sam1')
+
+    const removed = overlay(queuedAdd, [
+      { op: 'set', id: 'c3', tripId: base.tripId, tab: 'Outfits', rowId: 'ou-sam1', column: 'Deleted', oldValue: '', newValue: 'TRUE', at: '2027-01-05T10:00:03Z' },
+    ])
+    expect(outfitRow(parseTrip(removed).outfits, 2, 'Sam')).toBeUndefined()
   })
 
   it('the packing list counts the days each piece is worn', () => {

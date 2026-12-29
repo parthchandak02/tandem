@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { settle } from '../shared/budget'
-import { decide, mergeList, type SetChange } from '../shared/changes'
-import { choosePick, stayChoices } from '../shared/decide'
+import { decide, mergeList, overlay, type SetChange } from '../shared/changes'
+import { beforeEdits, choosePick, stayChoices } from '../shared/decide'
 import { search } from '../shared/search'
 import { dayItems } from '../shared/time'
+import { parseTrip } from '../shared/trip'
 import { validate } from '../shared/validate'
 import { addRow, setCell, trip } from './helpers'
 
@@ -60,6 +61,20 @@ describe('choosing a stay', () => {
   })
   it('does nothing for the stay already planned', () => {
     expect(choosePick(trip(), plan())).toEqual([])
+  })
+  it('captures prior offline edits for Undo instead of the un-overlaid server doc', () => {
+    const base = trip()
+    const first = base.stays.find((s) => s.base === plan().base && s.id !== plan().id)!
+    const edits1 = choosePick(base, first)
+    const queued = edits1.map((e, i) => ({
+      op: 'set' as const, id: `c-${i}`, tripId: base.id, tab: e.tab, rowId: e.rowId, column: e.column,
+      oldValue: base.doc.tabs[e.tab].find((r) => r.ID === e.rowId)?.[e.column] ?? '', newValue: e.value, at: `2027-01-05T10:00:0${i}Z`,
+    }))
+    const afterFirst = parseTrip(overlay(base.doc, queued))
+    const edits2 = choosePick(afterFirst, afterFirst.stays.find((s) => s.id === plan().id)!)
+    const undo = beforeEdits(afterFirst.doc, edits2)
+    expect(undo).toContainEqual({ tab: 'Stays', rowId: first.id, column: 'Pick', value: 'Pick' })
+    expect(undo).toContainEqual({ tab: 'Stays', rowId: plan().id, column: 'Pick', value: 'Backup' })
   })
 })
 

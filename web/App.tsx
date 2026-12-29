@@ -1,7 +1,7 @@
 import { SIGN_IN, VIEW } from './lib/view'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lazy, memo, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { choosePick, type CellEdit } from '../shared/decide'
+import { beforeEdits, choosePick, type CellEdit } from '../shared/decide'
 import { cacheDocFile } from '../shared/documents'
 import { bookByValue } from '../shared/booking'
 import type { Row } from '../shared/doc'
@@ -9,6 +9,7 @@ import type { Hit, Spot } from '../shared/search'
 import { dayLabel, plannedStatus, sheetItems, todayView } from '../shared/time'
 import { dayPhoto, dayPlacePhotos } from '../shared/dayPhoto'
 import { confirmEdits } from '../shared/wallet'
+import { outfitRow } from '../shared/wear'
 import type { Day, DeletedRow, Item } from '../shared/trip'
 import { db, getPref, setPref, type Conflict, type StoredDoc } from './lib/db'
 import { bootProblem, bootState, bootStep, onBoot, reloadFresh, within } from './lib/boot'
@@ -352,7 +353,7 @@ export function App() {
   const say = (text: string, undo?: () => void) => setToast({ text, undo, at: Date.now() })
   /** Makes the edits and offers one Undo that puts every cell back. */
   const change = (text: string, edits: CellEdit[]) => {
-    const before = edits.map((e) => ({ ...e, value: doc.tabs[e.tab].find((r) => r.ID === e.rowId)?.[e.column] ?? '' }))
+    const before = beforeEdits(trip.doc, edits)
     for (const e of edits) void setCell(doc, e.tab, e.rowId, e.column, e.value)
     say(text, () => {
       for (const e of before) void setCell(doc, e.tab, e.rowId, e.column, e.value)
@@ -375,8 +376,8 @@ export function App() {
   /** Moves an optional plan onto its day's timeline, with an Undo. */
   /** Saves one traveller's clothes for a day: one Outfits row each, so two people never collide. */
   const setOutfit = (day: number, who: string, pieces: string[]) => {
-    const row = doc.tabs.Outfits?.find((r) => r.Who === who && Number((r.Day ?? '').replace(/\D/g, '')) === day && r.Deleted !== 'TRUE')
-    if (row) void setCell(doc, 'Outfits', row.ID, 'Pieces', pieces.join(' | '))
+    const row = outfitRow(trip.outfits, day, who)
+    if (row) void setCell(doc, 'Outfits', row.id, 'Pieces', pieces.join(' | '))
     else addRow(doc.tripId, 'Outfits', { Day: `Day ${day}`, Who: who, Pieces: pieces.join(' | ') })
   }
   const planIn = (item: Item) => change(`${item.plan} added to Day ${item.day}`, [{ tab: 'Itinerary', rowId: item.id, column: 'Status', value: plannedStatus(trip, item) }])

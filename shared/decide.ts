@@ -1,6 +1,7 @@
 // The stays at each stop, and what changes when you pick a different one.
 
 import { nights, stayCost } from './budget'
+import type { TripDoc } from './doc'
 import type { DataTab } from './format'
 import type { Stay, Trip } from './trip'
 
@@ -52,4 +53,9 @@ export function choosePick(trip: Trip, stay: Stay): CellEdit[] {
     edits.push({ tab: 'Bookings', rowId: old.bookingId, column: 'Link', value: stay.link })
   }
   return edits
+}
+
+/** Reads each edited cell's current value from the overlaid trip doc so Undo reverses only this action. */
+export function beforeEdits(doc: TripDoc, edits: CellEdit[]): CellEdit[] {
+  return edits.map((e) => ({ ...e, value: doc.tabs[e.tab]?.find((r) => r.ID === e.rowId)?.[e.column] ?? '' }))
 }
