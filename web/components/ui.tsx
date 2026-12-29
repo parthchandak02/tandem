@@ -1,6 +1,7 @@
 // The shared look of everything you read and tap (docs/DESIGN.md, "One set of controls"). A screen
 // picks from these; it never draws its own button, field, list box or heading.
 import type { ReactNode } from 'react'
+import { stayOnSavedMap } from '../../shared/map'
 
 const control = 'press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-[15px] font-bold disabled:opacity-40'
 export const ui = {
@@ -53,5 +54,16 @@ export function Page({ title, parts, back, children }: { title: string; parts?: 
         <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
       </div>
     </main>
+  )
+}
+
+/** Online this opens the maps app. Offline it stays here and shows the place on the saved map. */
+export function Directions({ href, className, children, onStay }: { href: string; className: string; children: ReactNode; onStay?: () => void }) {
+  return (
+    <a data-full href={href} target="_blank" rel="noreferrer" className={className} onClick={(e) => {
+      if (!stayOnSavedMap(navigator.onLine)) return
+      e.preventDefault()
+      onStay?.()
+    }}>{children}</a>
   )
 }

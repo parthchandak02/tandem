@@ -286,6 +286,7 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
   useEffect(() => {
     const place = trip.places.find((p) => p.id === focus)
     if (!place || !visible) return
+    setSnap('peek')
     mapRef.current?.mark(place)
     onFocused()
     // eslint-disable-next-line react-hooks/exhaustive-deps

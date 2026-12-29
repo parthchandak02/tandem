@@ -6,7 +6,7 @@ import { BOOKING_GROUPS, bookingGroup, deadlineTag, groupOfChip, CATEGORIES, typ
 import { stayCost } from '../../shared/budget'
 import { docsFor, hasOfflineDoc, onDocCacheChange, savedDocFiles } from '../../shared/documents'
 import { bookingFlights, flightSearch } from '../../shared/links'
-import { driveTime, optionLegs, type Lines } from '../../shared/map'
+import { driveTime, optionLegs, pinForDirections, stayDirectionsUrl, type Lines } from '../../shared/map'
 import { codesFor } from '../../shared/people'
 import { money } from '../../shared/money'
 import { dayLabel, localDate } from '../../shared/time'
@@ -20,7 +20,7 @@ import { FlightLinks } from '../components/FlightLinks'
 import { Icon } from '../components/Icon'
 import { StateCircle } from '../components/ItemRow'
 import { Chip, KIND_ICON, OptionCard } from '../components/OptionCard'
-import { Page, Parts, ui } from '../components/ui'
+import { Directions, Page, Parts, ui } from '../components/ui'
 import { db } from '../lib/db'
 import { usePeople } from '../lib/people'
 import { lastReveal, reveal, REVEAL_EVENT } from '../lib/reveal'
@@ -29,7 +29,7 @@ import { VIEW } from '../lib/view'
 export interface BookingActions {
   onLike: (stay: Stay) => void
   onChoose: (stay: Stay) => void
-  onShow: (placeId: string) => void
+  onShow: (placeId: string | null) => void
   onBooked: (b: Booking) => void
   /** Saves a code. On a row with no booking of its own, a flight keeps it. */
   onConfirm: (row: { bookingId: string; flightId: string; title: string }, code: string) => void
@@ -158,7 +158,6 @@ export function Booked({ trip, row, cachedFiles, now, actions }: { trip: Trip; r
   const { booking, stay, flights } = row
   const code = booking?.confirmation || flights.find((f) => f.confirmation)?.confirmation || ''
   const docs = docsFor(trip, ...row.ids)
-  const place = stay && trip.places.find((p) => p.id === stay.placeId)
   const noFile = booking && !hasOfflineDoc(trip, booking.id)
   return (
     <div className="grid gap-3 px-1">
@@ -172,7 +171,7 @@ export function Booked({ trip, row, cachedFiles, now, actions }: { trip: Trip; r
       {stay?.address && <p className="text-[15px] font-medium select-text">{stay.address}</p>}
       <DocLinks docs={docs} onOpen={actions.onDoc} cachedFiles={cachedFiles} />
       <div className="flex flex-wrap gap-2">
-        {stay && <a data-full href={`https://maps.apple.com/?${place ? `ll=${place.lat},${place.lng}&` : ''}q=${encodeURIComponent(place ? stay.place : stay.address || `${stay.place} ${stay.base}`)}`} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="directions" size={17} />Directions</a>}
+        {stay && <Directions href={stayDirectionsUrl(trip, stay)} className={ui.secondary} onStay={() => actions.onShow(pinForDirections(trip, stay.placeId))}><Icon name="directions" size={17} />Directions</Directions>}
         {stay?.link && !booking?.link && <a href={stay.link} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="link" size={16} />Open booking</a>}
         {booking && noFile && <button data-edit onClick={() => actions.onAddDoc(booking.id)} className={ui.secondary}><Icon name="upload" size={16} />Add confirmation file</button>}
         {booking?.booked && <button data-edit onClick={() => actions.onBooked(booking)} className={`${ui.quiet} px-2`}><Icon name="undo" size={16} />Undo booking</button>}

@@ -1,16 +1,16 @@
 // The Plan's map view: one sheet that holds a day. Collapsed it names the day, or on the day itself
 // what's now or next, with directions; pulled up it has the whole day, the maybes and tonight's bed. Swipe sideways for
 // another day.
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { docsFor } from '../../shared/documents'
-import { directionsUrl, pinForDirections, stayOnSavedMap } from '../../shared/map'
+import { directionsUrl, pinForDirections, stayDirectionsUrl } from '../../shared/map'
 import { countdown, dayItems, optionalItems, todayView, whenLabel } from '../../shared/time'
 import type { Day, Item, Trip, TripDocument } from '../../shared/trip'
 import { rough } from '../../shared/weather'
 import { useDocCache } from '../lib/docCache'
 import { VIEW } from '../lib/view'
 import { useTripWeather } from '../lib/weather'
-import { ui } from './ui'
+import { Directions, ui } from './ui'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
 import { DoneFold, ItemRow, NightRow, nightHash } from './ItemRow'
@@ -29,17 +29,6 @@ export interface TripSheetActions {
   onBookFlow?: (bookingId?: string) => void
   /** Offline Directions: focus this pin, or the day's map when there is none. */
   onShow?: (placeId: string | null, day: number) => void
-}
-
-/** Online this opens the maps app. Offline it stays here and shows the place on the saved map. */
-function Directions({ href, className, children, onStay }: { href: string; className: string; children: ReactNode; onStay?: () => void }) {
-  return (
-    <a data-full href={href} target="_blank" rel="noreferrer" className={className} onClick={(e) => {
-      if (!stayOnSavedMap(navigator.onLine)) return
-      e.preventDefault()
-      onStay?.()
-    }}>{children}</a>
-  )
 }
 
 /** Right after something is done, one tap to say how it was. It goes once rated or waved away. */
@@ -159,8 +148,7 @@ export function Tonight({ trip, day, cachedFiles, actions }: { trip: Trip; day: 
   const stay = trip.stays.find((s) => s.id === day.nightAt)
   if (!stay) return null
   const booking = trip.bookings.find((b) => b.id === stay.bookingId)
-  const place = trip.places.find((p) => p.id === stay.placeId)
-  const where = place ? `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(stay.place)}` : `https://maps.apple.com/?q=${encodeURIComponent(stay.address || `${stay.place} ${stay.base}`)}`
+  const where = stayDirectionsUrl(trip, stay)
   const code = booking?.confirmation
   const unbooked = booking && !booking.booked && !code
   const docs = docsFor(trip, ...[stay.bookingId, stay.id].filter((x): x is string => Boolean(x)))

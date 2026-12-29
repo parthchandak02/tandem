@@ -2,7 +2,7 @@
 import { bookState } from './status'
 import { AIRPORTS } from './airports'
 import { localDate, dayItems, isOptional } from './time'
-import type { Item, Place, Trip } from './trip'
+import type { Item, Place, Stay, Trip } from './trip'
 
 export type Mode = 'plan' | 'trip'
 
@@ -171,6 +171,13 @@ export function directionsUrl(trip: Trip, item: Item): string {
   const place = trip.places.find((p) => p.id === item.placeId)
   if (place) return `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}`
   return `https://maps.apple.com/?q=${encodeURIComponent(item.where || item.plan)}`
+}
+
+/** Directions to a stay: pin coordinates when known, else the street address or town. */
+export function stayDirectionsUrl(trip: Trip, stay: Stay): string {
+  const place = trip.places.find((p) => p.id === stay.placeId)
+  if (place) return `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(stay.place)}`
+  return `https://maps.apple.com/?q=${encodeURIComponent(stay.address || `${stay.place} ${stay.base}`)}`
 }
 
 /** With no signal, Directions stays on the saved map. A missing reading counts as online. */

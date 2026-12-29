@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDoc } from '../shared/doc'
-import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, pinForDirections, stayOnSavedMap, tripLegs, tripPins } from '../shared/map'
+import { autoMode, dayStops, directionsUrl, driveTime, flightArcs, pinForDirections, stayDirectionsUrl, stayOnSavedMap, tripLegs, tripPins } from '../shared/map'
 import { parseMapLink } from '../shared/maplink'
 import { flightSearch } from '../shared/links'
 import { parseTrip } from '../shared/trip'
@@ -56,6 +56,12 @@ describe('route', () => {
     expect(pinForDirections(t, 'pl-fushimi')).toBe('pl-fushimi')
     expect(pinForDirections(t, undefined)).toBeNull()
     expect(pinForDirections(t, 'missing')).toBeNull()
+  })
+  it('builds stay directions from its pin when known, else its address or town', () => {
+    const t = trip()
+    const stay = t.stays[0]
+    expect(stayDirectionsUrl(t, stay)).toBe('https://maps.apple.com/?q=1%20Sample%20Street%2C%20Kyoto')
+    expect(stayDirectionsUrl(t, { ...stay, placeId: 'pl-gion' })).toBe('https://maps.apple.com/?ll=35.0037,135.7788&q=Hotel%20Kyoto%20Sample')
   })
 })
 

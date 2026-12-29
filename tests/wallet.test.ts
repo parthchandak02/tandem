@@ -1,9 +1,10 @@
-import { createElement } from 'react'
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dayLabel } from '../shared/time'
 import { bookingRows, flightTime, rowTitle } from '../shared/wallet'
-import { Bookings } from '../web/screens/Bookings'
+import { Directions } from '../web/components/ui'
+import { Booked, Bookings } from '../web/screens/Bookings'
 import { addRow, setCell, trip } from './helpers'
 
 describe('flightTime', () => {
@@ -121,5 +122,69 @@ describe('the booked half', () => {
     const html = render(t, true)
     expect(html).toContain('All documents')
     expect(html).toContain('1 not saved')
+  })
+
+  describe('stay Directions', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const findElement = (node: ReactNode, match: (el: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>> | null => {
+      if (Array.isArray(node)) {
+        for (const item of node) {
+          const hit = findElement(item, match)
+          if (hit) return hit
+        }
+        return null
+      }
+      if (!isValidElement<Record<string, unknown>>(node)) return null
+      if (match(node)) return node
+      return findElement(node.props.children as ReactNode, match)
+    }
+
+    const stayRow = (t: ReturnType<typeof trip>) => bookingRows(t).find((r) => r.stay?.id === 'st-0001')!
+
+    it('opens the maps app when online', () => {
+      const t = trip((raw) => {
+        setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+        setCell(raw, 'Stays', 'st-0001', 'Place ID', 'pl-gion')
+      })
+      const onShow = vi.fn()
+      const row = stayRow(t)
+      const html = renderToStaticMarkup(createElement(Booked, { trip: t, row, cachedFiles: null, now: Date.parse('2027-03-01'), actions: { ...actions, onShow } }))
+      expect(html).toContain('>Directions<')
+      expect(html).toContain('href="https://maps.apple.com/?ll=35.0037,135.7788&amp;q=Hotel%20Kyoto%20Sample"')
+      expect(html).toContain('target="_blank"')
+
+      vi.stubGlobal('navigator', { onLine: true })
+      const dir = findElement(Booked({ trip: t, row, cachedFiles: null, now: Date.parse('2027-03-01'), actions: { ...actions, onShow } }), (el) => el.type === Directions)!
+      const link = Directions(dir.props as Parameters<typeof Directions>[0])
+      const preventDefault = vi.fn()
+      ;(link.props as { onClick: (e: { preventDefault: () => void }) => void }).onClick({ preventDefault })
+      expect(preventDefault).not.toHaveBeenCalled()
+      expect(onShow).not.toHaveBeenCalled()
+    })
+
+    it('stays in Tandem and focuses the stay on the saved map when offline', () => {
+      const t = trip((raw) => {
+        setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE')
+        setCell(raw, 'Stays', 'st-0001', 'Place ID', 'pl-gion')
+      })
+      const onShow = vi.fn()
+      vi.stubGlobal('navigator', { onLine: false })
+      const dir = findElement(Booked({ trip: t, row: stayRow(t), cachedFiles: null, now: Date.parse('2027-03-01'), actions: { ...actions, onShow } }), (el) => el.type === Directions)!
+      const link = Directions(dir.props as Parameters<typeof Directions>[0])
+      const preventDefault = vi.fn()
+      ;(link.props as { onClick: (e: { preventDefault: () => void }) => void }).onClick({ preventDefault })
+      expect(preventDefault).toHaveBeenCalledOnce()
+      expect(onShow).toHaveBeenCalledWith('pl-gion')
+
+      const noPin = trip((raw) => setCell(raw, 'Bookings', 'bk-0003', 'Booked', 'TRUE'))
+      const onShowNoPin = vi.fn()
+      const dirNoPin = findElement(Booked({ trip: noPin, row: stayRow(noPin), cachedFiles: null, now: Date.parse('2027-03-01'), actions: { ...actions, onShow: onShowNoPin } }), (el) => el.type === Directions)!
+      const linkNoPin = Directions(dirNoPin.props as Parameters<typeof Directions>[0])
+      const preventDefaultNoPin = vi.fn()
+      ;(linkNoPin.props as { onClick: (e: { preventDefault: () => void }) => void }).onClick({ preventDefault: preventDefaultNoPin })
+      expect(preventDefaultNoPin).toHaveBeenCalledOnce()
+      expect(onShowNoPin).toHaveBeenCalledWith(null)
+    })
   })
 })

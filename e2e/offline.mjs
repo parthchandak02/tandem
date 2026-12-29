@@ -101,6 +101,33 @@ check('offline tick synced after reconnecting', row(d, 'it-0005').Done === 'TRUE
 const samRows = d.tabs.Outfits.filter((r) => r.Who === 'Sam' && r.Day === 'Day 2' && r.Deleted !== 'TRUE')
 check('offline outfit edits sync as one row with the final pieces', samRows.length === 1 && samRows[0].Pieces === 'Red raincoat')
 check('offline stay Undo synced as Backup Inn', d.tabs.Stays.find((r) => r.ID === 'st-0002')?.Pick === 'Pick')
+
+// The Undo check above leaves Backup Inn chosen, so the booking is for it.
+await fetch(`${base}/api/trips/sample/changes`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    who: 'Alex',
+    changes: [
+      { id: crypto.randomUUID(), op: 'set', tab: 'Bookings', rowId: 'bk-0003', column: 'Booked', newValue: 'TRUE', oldValue: 'FALSE', at: new Date().toISOString() },
+      { id: crypto.randomUUID(), op: 'set', tab: 'Stays', rowId: 'st-0002', column: 'Place ID', newValue: 'pl-gion', oldValue: '', at: new Date().toISOString() },
+    ],
+  }),
+})
+await page.goto(`${base}${now}#Bookings/Booked`)
+await page.reload()
+await page.getByRole('button', { name: /Backup Inn/ }).click()
+const stayDirections = page.getByRole('link', { name: 'Directions' }).first()
+await stayDirections.waitFor()
+check('online booked stay Directions opens the maps app', ((await stayDirections.getAttribute('href')) ?? '').includes('maps.apple.com') && (await stayDirections.getAttribute('target')) === '_blank')
+
+await ctx.setOffline(true)
+await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+const stayPopup = page.waitForEvent('popup', { timeout: 1500 }).then(() => true).catch(() => false)
+await stayDirections.click()
+await page.locator('.maplibregl-marker').waitFor({ timeout: 8000 })
+check('offline booked stay Directions stays in Tandem and focuses the stay on the map', !(await stayPopup) && page.url().startsWith(base) && page.url().endsWith('#Map') && (await page.locator('.maplibregl-marker').count()) > 0)
+
 check('no page errors', errors.length === 0)
 if (errors.length) console.log(errors)
 await ctx.close()
