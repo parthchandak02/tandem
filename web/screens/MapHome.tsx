@@ -228,7 +228,7 @@ function PlaceCard({ trip, pin, onClose, onOpen, onMove, onConfirm }: { trip: Tr
   )
 }
 
-export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onFocused, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
+export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onFocused, goTo, onWent, dropFor, onDropped, spot, onSpotDone }: { trip: Trip; trips: TripChoice[]; onTrip: (id: string) => void; now: number; actions: MapActions; visible: boolean; focus: string | null; onFocused: () => void; goTo: { placeId: string | null; day: number } | null; onWent: () => void; dropFor: Item | null; onDropped: () => void; spot: Spot | null; onSpotDone: () => void }) {
   const stored = useLiveQuery(() => db.lines.get(trip.id), [trip.id])
   const lines = stored?.lines ?? NO_LINES
   const root = useRef<HTMLDivElement>(null)
@@ -386,6 +386,13 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
     const place = placeId ? trip.places.find((p) => p.id === placeId) : undefined
     if (place) mapRef.current?.mark(place)
   }
+  // Offline Directions from the Plan or search. Runs after the plan-day effect above, so this day wins.
+  useEffect(() => {
+    if (!goTo || !visible) return
+    showOnMap(goTo.placeId, goTo.day)
+    onWent()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo, visible])
   const sheetActions: TripSheetActions = { onOpen: setOpen, onTick: actions.onTick, onPlanIn: actions.onPlanIn, onRate: actions.onRate, onWear: actions.onWear, onDoc: actions.onDoc, onBookFlow: actions.onBookFlow, onShow: showOnMap }
 
   return (
@@ -446,7 +453,7 @@ export function MapHome({ trip, trips, onTrip, now, actions, visible, focus, onF
       {spot && spotOpen && <SpotCard trip={trip} spot={spot} onClose={() => { setSpotOpen(false); onSpotDone() }} onAdd={(day) => { setSpotOpen(false); actions.onAddSpot(spot, day); onSpotDone() }} />}
       {leg && <LegCard trip={trip} lines={lines} leg={leg} onClose={() => setLeg(null)} onDay={(day) => { setLeg(null); showDay(day) }}/>}
       {pin && <PlaceCard trip={trip} pin={pin} onClose={() => setPin(null)} onOpen={(i) => { setPin(null); setOpen(i) }} onMove={startMove} onConfirm={() => { const place = pin.place; setPin(null); actions.onPlace(place, { Checked: 'TRUE' }) }} />}
-      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={!!open && open.day === today} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} onDoc={actions.onDoc} onBookFlow={actions.onBookFlow} />}
+      {open && <ItemSheet trip={trip} items={days} startId={open.id} completes={!!open && open.day === today} onClose={() => setOpen(null)} onTick={actions.onTick} onEdit={actions.onEdit} onSwap={actions.onSwap} places={actions.places} onDoc={actions.onDoc} onBookFlow={actions.onBookFlow} onShow={showOnMap} />}
     </div>
     </main>
   )

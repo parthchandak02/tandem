@@ -49,6 +49,14 @@ describe('ItemSheet page', () => {
     expect(html).not.toMatch(/>Book<\/button>/)
     expect(html).toContain('Not booked yet')
   })
+
+  it('keeps Directions as a maps-app link', () => {
+    const { t, item } = tea()
+    const html = render(t, item)
+    expect(html).toContain('>Directions<')
+    expect(html).toMatch(/href="https:\/\/maps\.apple\.com\/[^"]+"/)
+    expect(html).toContain('target="_blank"')
+  })
 })
 
 describe('activeItemIndex', () => {

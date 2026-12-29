@@ -8,7 +8,7 @@ import { itemCost } from '../../shared/budget'
 import { ENUMS } from '../../shared/format'
 import { mealOf, mixOf } from '../../shared/balance'
 import { docsFor } from '../../shared/documents'
-import { directionsUrl } from '../../shared/map'
+import { directionsUrl, pinForDirections } from '../../shared/map'
 import { dayLabel, itemDate, whenLabel } from '../../shared/time'
 import { parseMapLink, SHORT_LINK_HOSTS, type LinkedPlace } from '../../shared/maplink'
 import type { Item, Trip, TripDocument } from '../../shared/trip'
@@ -17,7 +17,7 @@ import { Chip } from './Chip'
 import { Choice, dayOptions } from './Choice'
 import { DocLinks } from './Documents'
 import { Icon } from './Icon'
-import { ui } from './ui'
+import { Directions, ui } from './ui'
 import { SwipeCard, type Dir, type SwipeHandle } from './SwipeCard'
 
 export type Edit = (item: Item, column: string, value: string) => void
@@ -30,6 +30,8 @@ export interface DocActions {
   onDoc?: (d: TripDocument) => void
   onBookFlow?: (bookingId?: string) => void
 }
+/** Offline Directions: focus this pin, or the day's map when there is none. */
+export type ShowOnMap = (placeId: string | null, day: number) => void
 
 const UNDO_MS = 5000
 
@@ -136,7 +138,7 @@ function Editor({ trip, item, onEdit, places }: { trip: Trip; item: Item; onEdit
   )
 }
 
-export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions } & DocActions) {
+export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc, onBookFlow, onShow }: { trip: Trip; item: Item; onTick: (i: Item) => void; onDone?: () => void; onEdit: Edit; onSwap: (i: Item) => void; places?: PlaceActions; onShow?: ShowOnMap } & DocActions) {
   const [editing, setEditing] = useState(false)
   const cost = itemCost(trip, item)
   const booking = trip.bookings.find((b) => b.id === item.bookingId) ?? trip.bookings.find((b) => b.itemIds.includes(item.id))
@@ -184,7 +186,7 @@ export function Page({ trip, item, onTick, onDone, onEdit, onSwap, places, onDoc
             </div>
           )}
           <div className={`mt-4 grid gap-2 ${item.link ? 'grid-cols-2' : ''}`}>
-            <a href={directionsUrl(trip, item)} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="directions" size={18} />Directions</a>
+            <Directions href={directionsUrl(trip, item)} className={ui.secondary} onStay={() => onShow?.(pinForDirections(trip, item.placeId), item.day)}><Icon name="directions" size={18} />Directions</Directions>
             {item.link && <a href={item.link} target="_blank" rel="noreferrer" className={ui.secondary}><Icon name="link" size={18} />Open link</a>}
           </div>
         </>
@@ -208,7 +210,7 @@ export function activeItemIndex(items: Item[], currentId: string, fallbackIndex:
   return found >= 0 ? found : Math.min(Math.max(fallbackIndex, 0), items.length - 1)
 }
 
-export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow }: {
+export function ItemSheet({ trip, items, startId, completes: canComplete = false, onClose, onTick, onEdit, onSwap, places, onDoc, onBookFlow, onShow }: {
   trip: Trip
   items: Item[]
   startId: string
@@ -219,6 +221,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
   onEdit: Edit
   onSwap: (item: Item) => void
   places?: PlaceActions
+  onShow?: ShowOnMap
 } & DocActions) {
   // Swiping a card done is an edit, so the view-only copy only browses.
   const completes = canComplete && !VIEW
@@ -349,7 +352,7 @@ export function ItemSheet({ trip, items, startId, completes: canComplete = false
             leftLabel={completes ? 'Later' : undefined}
             className="deck-rise flex min-h-0 flex-col bg-card"
           >
-            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={handleEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} />
+            <Page trip={trip} item={item} onTick={onTick} onDone={completes && !item.done ? () => swiper.current?.fling('right') : undefined} onEdit={handleEdit} onSwap={onSwap} places={pinning} onDoc={onDoc} onBookFlow={onBookFlow} onShow={onShow && ((placeId, day) => { onClose(); onShow(placeId, day) })} />
           </SwipeCard>
         </div>
       </div>

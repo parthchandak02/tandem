@@ -212,6 +212,7 @@ const Kept = memo(function Kept({ children }: { visible: boolean; children: Reac
 
 export function App() {
   const [focus, setFocus] = useState<string | null>(null)
+  const [goTo, setGoTo] = useState<{ placeId: string | null; day: number } | null>(null)
   const update = useUpdate()
   const [tripId, setTripId] = useState<string | null>(null)
   const [who, setWho] = useState<string | null | undefined>(undefined)
@@ -405,6 +406,11 @@ export function App() {
       location.hash = 'Map'
     },
   }
+  /** Offline Directions from a plan: that day's map, focused on the pin when there is one. */
+  const showOnMap = (placeId: string | null, day: number) => {
+    setGoTo({ placeId, day })
+    location.hash = 'Map'
+  }
   const reorder = (list: Item[]) =>
     change('New order saved', list.flatMap((item, i) => (item.order === i ? [] : [{ tab: 'Itinerary' as const, rowId: item.id, column: 'Order', value: String(i) }])))
   const swap = (item: Item) => {
@@ -550,7 +556,7 @@ export function App() {
       {wearDay !== null && trip.days.find((d) => d.day === wearDay) && <Suspense fallback={null}><WearSheet trip={trip} day={trip.days.find((d) => d.day === wearDay)!} onSet={setOutfit} onClose={() => setWearDay(null)} /></Suspense>}
       {searching && <Suspense fallback={null}><Search trip={trip} onClose={() => setSearching(false)} onPick={pick} /></Suspense>}
       {adding && <Suspense fallback={null}><AddSheet start={adding.kind} day={adding.day} trip={trip} who={who} now={now} actions={{ onActivity: (plan, day, optional) => { const d = trip.days.find((x) => x.day === day); if (d) add(d, plan, optional) }, onSpending: addSpend, onChecklist: addCheck }} onClose={() => setAdding(false)} /></Suspense>}
-      {openItem && !VIEW && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} />}
+      {openItem && !VIEW && <ItemSheet trip={trip} items={sheetItems(trip, trip.items.find((i) => i.id === openItem.id) ?? openItem)} startId={openItem.id} completes={onTheDay(openItem)} onClose={() => setOpenItem(null)} onTick={tick} onEdit={edit} onSwap={swap} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} onShow={showOnMap} />}
       {toast && (
         <div role="status" className="enter glass shadow-card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+66px)] z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl px-4 py-1 md:bottom-6">
           <p className="min-w-0 truncate text-sm font-semibold">{toast.text}</p>
@@ -588,8 +594,8 @@ export function App() {
         <div key={t} hidden={t !== tab} className="min-h-0 min-w-0 flex-1">
           <Kept visible={t === tab}>
           <Suspense fallback={<Loading />}>
-          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
-          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={(day) => openAdd('Activity', day)} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
+          {t === 'Map' && <MapHome trip={trip} now={now} trips={trips} onTrip={(id) => { void setPref('trip', id); setTripId(id) }} actions={actions} visible={tab === 'Map'} focus={focus} onFocused={() => setFocus(null)} goTo={goTo} onWent={() => setGoTo(null)} dropFor={dropFor} onDropped={() => setDropFor(null)} spot={spot} onSpotDone={() => setSpot(null)} />}
+          {t === 'Plan' && <Trip trip={trip} now={now} onTick={tick} onEdit={edit} onAdd={(day) => openAdd('Activity', day)} onPlanIn={planIn} onWear={setWearDay} onSwap={swap} onOrder={reorder} places={places} onDoc={setDocOpen} onBookFlow={actions.onBookFlow} onShow={showOnMap} visible={tab === 'Plan'} jump={jumpDay} onJumped={() => setJumpDay(null)} />}
           {t === 'Bookings' && <Bookings trip={trip} who={who} now={now} booked={route.booked} openId={route.id} actions={booking} />}
           {t === 'Lists' && <Lists trip={trip} who={who} now={now} part={route.list} actions={lists} />}
           {t === 'Money' && <Money trip={trip} now={now} onOpen={openRef} onLog={() => openAdd('Spending')} onDelete={(e) => remove('Expenses', e.id, e.description)} />}
