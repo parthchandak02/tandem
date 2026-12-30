@@ -1,6 +1,6 @@
 // The date bar and day headers (Parth, 25 Nov 2026; drawings 16 Dec 2026): a date bar on top, a
-// header with the day's drawing, "8 · SAT" pill, where and what, the day you're on lifted, and one
-// gold ring when you jump to a day that traces the header's rounded corners exactly.
+// header with the day's drawing, "8 · SAT" pill, where and what, the day you're on lifted. The
+// date tile alone is ringed: a card never flashes a ring as you jump to it (Parth, 30 Dec 2026).
 import { chromium } from 'playwright'
 const base = `http://127.0.0.1:${process.env.PORT}`
 const browser = await chromium.launch()
@@ -32,32 +32,23 @@ for (const [width, height, scheme] of [[390, 844, 'light'], [1024, 768, 'dark'],
   const pic = await head.locator('img').first().evaluate((img) => ({ src: img.getAttribute('src'), ok: img.complete && img.naturalWidth > 0 }))
   check(/svg/.test(pic.src) && pic.ok, `${width}px: the header shows the day's drawing (${pic.src.slice(0, 40)})`)
   check(/Kyoto/.test(await head.textContent()) && /Temples/.test(await head.locator('h1').textContent()), `${width}px: the header says where (Kyoto) and what (Temples and tofu)`)
-  const ring = await page.evaluate(() => {
-    const pulse = document.querySelector('.day-pulse')
-    if (!pulse) return null
-    const card = pulse.closest('[data-day-card]')
-    const a = card.getBoundingClientRect(), b = pulse.getBoundingClientRect()
-    const cs = getComputedStyle(card), ps = getComputedStyle(pulse)
-    return {
-      day: card.closest('section').getAttribute('aria-label'),
-      sameBox: Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5,
-      sameCorners: ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].every((c) => cs[`border${c}Radius`] === ps[`border${c}Radius`]),
-      inset: ps.boxShadow.includes('inset'),
-      // Same thickness and colour as the strip's ring around the day you're on.
-      // The date bar's ring and the card's pulse are the same inset ring.
-      sameRing: (() => { const t = document.querySelector('button[aria-current="true"][aria-label^="Day"]'); return getComputedStyle(t).boxShadow === ps.boxShadow })(),
-      sameTileCorners: getComputedStyle(document.querySelector('button[aria-current="true"][aria-label^="Day"]')).borderTopLeftRadius === cs.borderTopLeftRadius,
-      running: document.getAnimations().some((x) => x.animationName === 'day-pulse'),
+  const look = await page.evaluate(async () => {
+    const card = (n) => document.querySelector(`section[aria-label="Day ${n}"] [data-day-card]`)
+    const rings = new Set()
+    document.querySelector('button[aria-label^="Day 3, "]').click()
+    const end = performance.now() + 1600
+    while (performance.now() < end) {
+      for (const n of [2, 3]) for (const el of [card(n), ...card(n).querySelectorAll('*')]) if (getComputedStyle(el).boxShadow.includes('inset')) rings.add(`Day ${n} ${el.className}`)
+      await new Promise(requestAnimationFrame)
     }
+    document.querySelector('button[aria-label^="Day 2, "]').click()
+    const tile = getComputedStyle(document.querySelector('button[aria-label^="Day 2, "]'))
+    return { rings: [...rings], corners: tile.borderTopLeftRadius === getComputedStyle(card(2)).borderTopLeftRadius }
   })
-  check(ring?.day === 'Day 2', `${width}px: jumping to Day 2 rings Day 2's card (${ring?.day})`)
-  check(ring?.sameBox && ring?.sameCorners, `${width}px: the ring has the card's exact box and rounded corners`)
-  check(ring?.inset, `${width}px: the ring is drawn inside the card, so nothing clips it`)
-  check(ring?.sameRing, `${width}px: the card ring matches the strip ring's thickness and colour`)
-  check(ring?.sameTileCorners, `${width}px: strip tiles have the same corners as the day cards`)
-  check(ring?.running, `${width}px: the ring plays`)
-  await page.waitForTimeout(1800)
-  check(await page.evaluate(() => document.getAnimations().every((x) => x.animationName !== 'day-pulse')), `${width}px: the ring finishes and goes`)
+  await page.waitForTimeout(1200)
+  check(!look.rings.length, `${width}px: jumping to a day never rings its card (${look.rings.join(', ')})`)
+  check(await page.getByRole('button', { name: /^Day 2, / }).first().evaluate((t) => getComputedStyle(t).boxShadow.includes('inset')), `${width}px: the date tile carries the ring`)
+  check(look.corners, `${width}px: strip tiles have the same corners as the day cards`)
   check(await page.evaluate(() => document.querySelector('section[aria-label="Day 2"] [data-day-card]')?.hasAttribute('data-active')), `${width}px: Day 2's card is the lifted one`)
   check(await page.locator('section[aria-label="Day 2"] [data-day-card] h1').evaluate((h) => h.scrollHeight <= h.clientHeight + 1), `${width}px: Day 2's title is not cut off`)
   // Each plan's icon takes its mix colour, the same colour as that mix's hours on the day bar.

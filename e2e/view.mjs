@@ -81,4 +81,31 @@ for (const [w, viewport] of [['phone', { width: 390, height: 844 }], ['wide', { 
   check(`${w}: no page errors`, !errors.length, errors.join(' | '))
   await ctx.close()
 }
+{
+  // Signed out, a day opens with its photo (Parth, 30 Dec 2026), or its drawing when it has none,
+  // and nothing on it opens. A stand-in picture is added on the way; the server is left alone.
+  for (const [w, viewport, colorScheme] of [['phone', { width: 390, height: 844 }, 'dark'], ['wide', { width: 1280, height: 820 }, 'light']]) {
+    const ctx = await browser.newContext({ viewport, colorScheme, serviceWorkers: 'block' })
+    await ctx.addInitScript(() => localStorage.setItem('dayCard', '"drawing"'))
+    await ctx.route(/\/api\/trips\/sample(\?|$)/, async (route) => {
+      const res = await route.fetch()
+      const body = await res.json()
+      for (const row of body.tabs.Places) if (row.ID === 'pl-fushimi') Object.assign(row, { Photo: '/photos/test/a.jpg', 'Photo credit': 'Test hills, CC0' })
+      await route.fulfill({ response: res, json: body })
+    })
+    await ctx.route(/\/photos\/test\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#9cc3cf"/><path d="M0 400 260 160 480 380 700 120 960 390V540H0Z" fill="#4c6b58"/></svg>' }))
+    const p = await ctx.newPage()
+    await p.goto(`${view}/?now=2027-03-01T18:00:00Z#Plan`)
+    await p.getByRole('region', { name: 'Day 2' }).waitFor({ timeout: 15000 })
+    await p.getByRole('button', { name: /^Day 2, / }).first().click()
+    await p.waitForTimeout(1200)
+    const card = (n) => p.locator(`section[aria-label="Day ${n}"] [data-day-card]`)
+    check(`${w}: a day shows its photo, whatever was chosen here before`, await card(2).locator('img[src="/photos/test/a.jpg"]').count() === 1 && await card(2).locator('img.drawing').count() === 0)
+    check(`${w}: the photo is credited`, await card(2).getByText('Test hills, CC0').isVisible())
+    check(`${w}: a day with no photo keeps its drawing`, await card(4).locator('img.drawing').count() > 0)
+    check(`${w}: there is nothing to tap on it`, await card(2).getByRole('button').count() === 0)
+    await p.screenshot({ path: `local/shots/view-photos-${w}.png` })
+    await ctx.close()
+  }
+}
 await browser.close()

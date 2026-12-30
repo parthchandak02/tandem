@@ -62,8 +62,8 @@ A plan's mix (Travel, Adventure, Explore, Relax) has one colour token (`--travel
 
 ### "You are here"
 One ring: `var(--ring-w)` thick in `var(--teal)` (gold in dark, ink in light). The selected day
-tile, the pulse on a day you jump to, a found search result and a night opened from the Plan all
-use it. Nothing else draws a ring in that colour.
+tile, a found search result and a night opened from the Plan all use it. The day card itself never gets
+one: it faded in and out over the picture on every jump (Parth, 30 Dec 2026), and the date tile already says it. Nothing else draws a ring in that colour.
 
 ### Shapes
 - Cards, tiles, headers and list boxes: `rounded-card` (14 px). Sheets: `rounded-sheet` (22 px).
@@ -101,7 +101,7 @@ Each person picks their day card in the menu, under Display (Parth, 24 Dec 2026)
 - **Text**: the date and area on one muted line over the title, on the page itself, no box or picture.
 
 Nothing on a day card changes size as the day changes; the day you're on lifts on its shadow alone.
-Signed out always shows the drawings.
+Signed out always shows the photos (Parth, 30 Dec 2026), with no count and nothing to tap.
 
 ### The day's sheet over the map
 Closed, it says only which day it is: "Day 2 · Kyoto" over the title. On the day itself the title gives way

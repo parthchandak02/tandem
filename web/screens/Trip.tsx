@@ -45,20 +45,19 @@ function MovingDrawing({ src }: { src: string }) {
 
 /** The top of a day, the same on a phone and in each wide column (Parth, 16 Dec 2026): where it is
  * and what you do, over the day's drawing or a photo, or as plain words (Parth, 24 Dec 2026). */
-const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPhotos }: { trip: TripData; day: Day; card: DayCard; active: boolean; pulse: number; onPhotos: (day: number) => void }) {
+const DayHeader = memo(function DayHeader({ trip, day, card, active, onPhotos }: { trip: TripData; day: Day; card: DayCard; active: boolean; onPhotos: (day: number) => void }) {
   const parts = dateParts(day.date)
   const photo = useMemo(() => (card === 'photos' ? dayCardPhoto(trip, day) : null), [card, trip, day])
-  const places = useMemo(() => (card === 'photos' ? dayPlacePhotos(trip, day).length : 0), [card, trip, day])
+  // Signed out, nothing opens (Parth, 16 Dec 2026), so the photo is just a picture there.
+  const places = useMemo(() => (card === 'photos' && !VIEW ? dayPlacePhotos(trip, day).length : 0), [card, trip, day])
   // The date shows once, in the pill; the area and title sit on the picture, so nothing repeats
   // (Parth, 17 Dec 2026).
   const when = [day.day, `${parts.weekday} ${parts.date} ${parts.month}`.toUpperCase()].filter((x) => x !== '').join(' · ')
-  const ring = pulse > 0 && <span key={pulse} className="day-pulse" aria-hidden />
   if (card === 'text') {
     return (
       <header data-day-card data-active={active || undefined} className="relative mb-2 rounded-card px-3 py-2">
         <p className="truncate text-[13px] font-semibold text-muted">{when}{day.area && ` · ${day.area}`}</p>
         <h1 className="text-[22px] leading-tight font-semibold">{day.title}</h1>
-        {ring}
       </header>
     )
   }
@@ -67,7 +66,7 @@ const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPh
     <header data-day-card data-active={active || undefined} className="day-card shadow-card relative mb-2 overflow-hidden rounded-card bg-card">
       <div className="relative h-[clamp(132px,40cqw,176px)] overflow-hidden bg-photo-a @min-[600px]:h-[clamp(120px,15cqw,160px)]">
         {photo ? (
-          <img src={photo.src} alt="" decoding="async" className="absolute inset-0 size-full object-cover" />
+          <img src={photo.src} alt="" decoding="sync" className="absolute inset-0 size-full object-cover" />
         ) : (
           <>
             {/* Only the day in view moves; the still copy sits under it. */}
@@ -88,20 +87,17 @@ const DayHeader = memo(function DayHeader({ trip, day, card, active, pulse, onPh
         </div>
       </div>
       {places > 0 && <button onClick={() => onPhotos(day.day)} aria-label={`Photos of Day ${day.day}, ${places} ${places === 1 ? 'place' : 'places'}`} className="absolute inset-0 rounded-card" />}
-      {ring}
     </header>
   )
 })
 
 /** Swiping changes which day is active, so only the two days whose active state changed render
  * again; the rest keep what they drew. Every callback it gets is stable for that reason. */
-const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active, pulse, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
+const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active, onOpen, onTick, onAdd, onOrder, onPlanIn, onWear }: {
   card: DayCard
   onPhotos: (day: number) => void
   /** The day you're on: its card lifts and its drawing moves. */
   active: boolean
-  /** Goes up each time you jump to this day, which plays the gold ring once. */
-  pulse: number
   trip: TripData
   day: Day
   style: CardStyle
@@ -122,7 +118,7 @@ const DayPage = memo(function DayPage({ trip, day, style, card, onPhotos, active
   const optional = useMemo(() => optionalItems(trip, day.day), [trip, day.day])
   return (
     <section data-here={active || undefined} className="scroller day-page h-full w-full shrink-0 snap-center snap-always px-(--gutter) pb-24 @min-[600px]:w-1/2 @min-[600px]:snap-start @min-[600px]:px-2.5 @min-[960px]:w-1/3 @min-[1380px]:w-1/4 md:pb-6" aria-label={`Day ${day.day}`}>
-      <DayHeader trip={trip} day={day} card={card} onPhotos={onPhotos} active={active} pulse={pulse} />
+      <DayHeader trip={trip} day={day} card={card} onPhotos={onPhotos} active={active} />
       <DayKit trip={trip} day={day} onOpen={onWear} />
       {items.length > 0 ? (
         <Reorder items={left} canMove={canReorder} onOrder={(next) => onOrder([...done, ...next])} label={(i) => i.plan} render={(i, handle) => <ItemRow trip={trip} zone={trip.timeZone} key={i.id} item={i} showStatus handle={handle} scale={scale?.get(i.id)} onOpen={() => onOpen(i.id, day.day)} onTick={() => onTick(i)} />} header={<DoneFold trip={trip} items={done} zone={trip.timeZone} onOpen={(i) => onOpen(i.id, day.day)} onTick={onTick} />} footer={<NightRow trip={trip} day={day} stubs onOpen={() => { location.hash = nightHash(day) }} />} />
@@ -163,14 +159,12 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   const [index, setIndex] = useState(() => Math.max(trip.days.findIndex((d) => d.day === todayView(trip, now).day?.day), 0))
   const indexNow = useRef(index)
   indexNow.current = index
-  const [pulse, setPulse] = useState({ i: -1, n: 0 })
-  const ring = (i: number) => setPulse((p) => ({ i, n: p.n + 1 }))
   const [style, setStyle] = useState<CardStyle>(cardStyle)
   // Changed from the profile, which sits on top, so it switches straight away with no animation.
   useEffect(() => onCardStyle(setStyle), [])
   useEffect(readyFonts, [])
-  // Signed out there is no profile to choose in, so guests always get the drawings.
-  const [card, setCard] = useState<DayCard>(() => (VIEW ? 'drawing' : dayCard()))
+  // Signed out there is no menu to choose in, so guests always get the photos (Parth, 30 Dec 2026).
+  const [card, setCard] = useState<DayCard>(() => (VIEW ? 'photos' : dayCard()))
   useEffect(() => onDayCard(setCard), [])
   const [photosOf, setPhotosOf] = useState<number | null>(null)
   const photoDay = trip.days.find((d) => d.day === photosOf)
@@ -228,7 +222,6 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
   useEffect(() => { if (visible && placed.current) setPlanDay(trip.days[index]?.day ?? 0) }, [index, visible]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (i: number) => {
-    ring(i)
     const el = pager.current
     if (el) el.scrollTo({ left: pageWidth(el) * i, behavior: 'smooth' })
   }
@@ -239,7 +232,6 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
     const i = trip.days.findIndex((d) => d.day === jump)
     if (i < 0) return onJumped?.()
     setIndex(i)
-    ring(i)
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = pager.current
       if (el) el.scrollLeft = pageWidth(el) * i
@@ -268,7 +260,7 @@ export function Trip({ trip, now, onTick, onEdit, onAdd, onSwap, onOrder, onPlan
         className="pager relative flex min-h-0 min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto @min-[600px]:scroll-px-2.5 @min-[600px]:px-2.5"
       >
         {trip.days.map((d, i) => (
-          <DayPage key={d.id} trip={trip} day={d} style={style} card={card} onPhotos={setPhotosOf} active={i === index} pulse={pulse.i === i ? pulse.n : 0} {...dayActions} />
+          <DayPage key={d.id} trip={trip} day={d} style={style} card={card} onPhotos={setPhotosOf} active={i === index} {...dayActions} />
         ))}
         <NightThreads pager={pager} version={`${style}-${trip.days.map((d) => d.nightAt).join()}`} />
       </div>
